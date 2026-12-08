@@ -142,7 +142,7 @@ function hostile(mission: Pick<Mission, 'nextItem'>, rng: Rng, id: number, kind:
     stats, tu: stats.timeUnits, energy: stats.stamina, health: stats.health, morale: 100,
     reserve: 'none', kills: 0, post, goal: null, soldierId: null,
     armor: { ...KINDS[kind].armor },
-    hands: [makeItem(mission, arms.gun, arms.clip), null], belt: [makeItem(mission, arms.clip)], pack: [],
+    hands: [{ ...makeItem(mission, arms.gun, arms.clip), theirs: true }, null], belt: [makeItem(mission, arms.clip)], pack: [],
     hand: 0, wounds: {}, stun: 0, exp: freshExp(), done: false,
   };
 }
@@ -388,6 +388,8 @@ export interface Recovery {
   lost: number[];
   /** Gear, by kind: a gun counts once, and so does any clip still at least half full. */
   gear: Partial<Record<ItemKind, number>>;
+  /** Of that gear, the weapons they came with. */
+  theirs: number;
   /** Hostiles brought back dead, and alive. */
   dead: { skitter: number; warder: number; drifter: number };
   live: { skitter: number; warder: number; drifter: number };
@@ -416,7 +418,7 @@ function tally(gear: Partial<Record<ItemKind, number>>, item: Item): void {
 }
 
 export function recovery(mission: Mission): Recovery {
-  const result: Recovery = { home: [], lost: [], gear: {}, dead: { skitter: 0, warder: 0, drifter: 0 }, live: { skitter: 0, warder: 0, drifter: 0 }, alloys: 0, cores: 0 };
+  const result: Recovery = { home: [], lost: [], gear: {}, theirs: 0, dead: { skitter: 0, warder: 0, drifter: 0 }, live: { skitter: 0, warder: 0, drifter: 0 }, alloys: 0, cores: 0 };
   const squad = mission.units.filter((u) => u.faction === 'squad');
   if (mission.outcome === 'lost' || mission.outcome === null) {
     result.lost = squad.map((u) => u.id);
@@ -434,12 +436,14 @@ export function recovery(mission: Mission): Recovery {
       lifted.add(item);
       if (item.kind === 'body') bodies.push(item);
       else tally(result.gear, item);
+      if (item.theirs) result.theirs++;
     }
   }
   for (const g of mission.items) {
     if (!won && !pad(g)) continue;
     if (g.item.kind === 'body') bodies.push(g.item);
     else tally(result.gear, g.item);
+    if (g.item.theirs) result.theirs++;
   }
   for (const body of bodies) {
     const who = mission.units.find((u) => u.id === body.unitId);
@@ -495,7 +499,7 @@ export function summarize(mission: Mission): Summary {
   const back = recovery(mission);
   const down = crew.filter((u) => !isUp(u)).length;
   const killed = (kind: UnitKind): number => crew.filter((u) => u.kind === kind && u.health <= 0).length;
-  const theirs = (back.gear.needler ?? 0) + (back.gear.lance ?? 0);
+  const { theirs } = back;
   const lostOps = squad.filter((u) => back.lost.includes(u.id) && u.kind === 'operative');
   const lostPlatforms = squad.filter((u) => back.lost.includes(u.id) && u.kind === 'platform').length;
   const officers = lostOps.filter((u) => rankIndex(u.rank) >= 2).length;
@@ -554,7 +558,7 @@ export function objectiveMet(mission: Mission, id: ObjectiveId): boolean {
   if (id === 'civilians') return !mission.units.some((u) => u.faction === 'hostile' && isUp(u)) && mission.units.some((u) => u.faction === 'civilian' && u.health > 0);
   if (id === 'enter') {
     return mission.units.some(
-      (u) => u.faction === 'squad' && isUp(u) && map.floor[idx(map, u.x, u.y, u.z)] === F.Hull,
+      (u) => u.faction === 'squad' && u.kind === 'operative' && isUp(u) && map.floor[idx(map, u.x, u.y, u.z)] === F.Hull,
     );
   }
   for (let i = 0; i < map.floor.length; i++) {

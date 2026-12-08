@@ -1,4 +1,4 @@
-/* The art drawn by hand. Sheets made with an image model (in assets/in-use/) are cut up, cleaned and brought to the
+/* The art drawn by hand. Sheets made with an image model (in assets/sheets/) are cut up, cleaned and brought to the
  * game's own size by scripts/import-art (npm run art), which puts them all into one picture, src/art/atlas.png,
  * and writes where each one lies into src/art/index.ts. Where the picture has a sprite, it takes the place of the
  * one drawn in code (sprites.ts, baseView.ts); where it has none, or the picture cannot be loaded, the code's stays.
@@ -61,8 +61,11 @@ export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKin
  * 3 kneeling. Bodies are fallen:kind:row (two poses); fire flames:0 and :1, smoke smoke:0 and :1; the base's
  * rooms room:kind and its aircraft craft:kind, at twice the plan's scale. The benches of the Research and Workshop
  * tabs are bench:lab:pose and bench:workshop:pose, every one the same size: 0 empty, 1 someone at it with nothing to
- * do, 2 to 4 someone at work. The laboratories' projects have a card each, tech:project, and tech:unknown is the card
- * of one not yet open to them. */
+ * do, 2 to 4 someone at work. The other rooms' places, for the Rooms tab: bed:0 empty, 1 and 2 an operative asleep
+ * or awake, 3 a scientist, 4 an engineer; shelf:0 to 4, empty to full; cell:0 empty, 1 to 3 a skitter, a warder, a
+ * drifter; psi:0 empty, 1 training, 2 a strong mind, 3 away; station:kind:0 quiet and :1 at work, for the three
+ * radars and the missile defence. The laboratories' projects have a card each, tech:project, and tech:unknown is the card
+ * of one that cannot be started yet. */
 
 let sheet: { data: Uint8ClampedArray; width: number } | null = null;
 
@@ -85,8 +88,6 @@ export async function loadArt(): Promise<boolean> {
     return false;
   }
 }
-
-export const hasArt = (): boolean => sheet !== null;
 
 interface Pixels { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number; ox: number; oy: number }
 
@@ -216,8 +217,10 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
   const coded = { unit: atlas.unit, hostile: atlas.hostile, civilian: atlas.civilian, platform: atlas.platform };
 
   const corpses = { ...atlas.corpses };
+  // a townsperson's body wears what the code's does, not the sheet's green shirt, which no townsperson wears
+  const dressed = [{ ...SHIRT, to: palette.shirts[0]! }, { ...TROUSERS, to: palette.legs[1 % palette.legs.length]! }];
   for (const kind of Object.keys(corpses) as UnitKind[]) {
-    const poses = [0, 1].flatMap((row) => [false, true].map((mirror) => artSprite(`fallen:${kind}:${row}`, mirror)));
+    const poses = [0, 1].flatMap((row) => [false, true].map((mirror) => artSprite(`fallen:${kind}:${row}`, mirror, kind === 'civilian' ? dressed : [])));
     const found = poses.filter((s): s is Sprite => s !== null);
     if (found.length) corpses[kind] = found;
   }

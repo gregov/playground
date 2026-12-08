@@ -301,13 +301,15 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
   const fought = new Set<number>();
   let alloyVests = 0;
   let flightSuits = 0;
+  // a base lost or given up is gone with everyone in it, those who got to the lift too
+  const fallen = mission.kind === 'defence' && mission.outcome !== 'won';
   for (const unit of mission.units) {
     const soldier = world.soldiers.find((s) => s.id === unit.soldierId);
     if (unit.faction !== 'squad' || !soldier) continue;
     soldier.missions++;
     soldier.kills += unit.kills;
     report.kills += unit.kills;
-    const home = back.home.includes(unit.id);
+    const home = !fallen && back.home.includes(unit.id);
     soldier.alive = home && unit.health > 0;
     if (!soldier.alive) {
       // whatever they carried stays where they fell
@@ -329,7 +331,7 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
   // the platforms that came home go back on the shelves; the ones that did not are gone
   for (const unit of mission.units.filter((u) => u.kind === 'platform')) {
     const item = unit.name.startsWith('Cannon') ? 'cannonPlatform' : 'rocketPlatform';
-    if (back.home.includes(unit.id)) shelf(item, 1);
+    if (!fallen && back.home.includes(unit.id)) shelf(item, 1);
     else report.lost.push(unit.name);
   }
 
@@ -374,7 +376,7 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
       note(world, `${here(world).name} has held. The raiders are dead or taken.`, 'good');
     } else {
       world.tally.lost++;
-      loseBase(world, mission.outcome === 'withdrawn' ? 'Those who could got out by the lift, and left it to them.' : 'Nobody who stood in its corridors is left.');
+      loseBase(world, mission.outcome === 'withdrawn' ? 'It was given up by the lift, and nobody in it is left.' : 'Nobody who stood in its corridors is left.');
     }
   } else if (mission.kind === 'terror') {
     const city = nearestCity(site ?? here(world))?.name ?? report.where;

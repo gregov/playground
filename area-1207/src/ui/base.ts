@@ -4,15 +4,15 @@
 
 import type { AirWeaponId, AmmoId, Campaign, CraftKind, Facility, FacilityKind, IntruderKind, ItemKind, KitSlot, PlatformKind, Soldier, World } from '../state/types.ts';
 import {
-  DELIVERY, FACILITIES, GRID, STAFF, armBay, build, canDismantle, canPlace, capacityOf, claimed, craftComing, dismantle, facilityAt,
+  DELIVERY, FACILITIES, GRID, HOLDS, RADAR_KM, STAFF, armBay, build, canDismantle, canPlace, cannotSpare, capacityOf, claimed, craftComing, dismantle, facilityAt,
   free, hangarsOf, headcount, held, hire, monthlyCosts, orderCraft, release, shelved, type Transfer, transfer, transferTerms,
 } from '../engine/base.ts';
 import { distanceKm } from '../engine/geo.ts';
 import { monthOf, squadFor } from '../engine/world.ts';
 import { AIR_WEAPONS, COMES_FROM, CRAFT, INTRUDERS, packOf } from '../engine/fleet.ts';
 import {
-  COLOURS, type KitPlace, PLATFORM_ITEM, PLATFORM_SEATS, VESTS, applyPreset, cannotIssue, deletePreset, roomIn, discharge, renameSoldier, savePreset, setColour, setHold, setKitSlot,
-  setPlatforms, setSquad, setVest, shortages, squadNeeds, stock as stockOf,
+  COLOURS, type KitPlace, PLATFORM_ITEM, PLATFORM_SEATS, VESTS, applyPreset, cannotIssue, cannotTrainPsi, deletePreset, roomIn, discharge, renameSoldier, savePreset, setColour, setHold, setKitSlot,
+  VEST_ITEM, setPlatforms, setPsiTraining, setSquad, setVest, shortages, squadNeeds, stock as stockOf,
 } from '../engine/roster.ts';
 import { renameBase } from '../engine/campaign.ts';
 import { regionAt } from '../engine/earth.ts';
@@ -394,6 +394,7 @@ export class BaseScreen {
         this.placing = null;
         this.soldierId = null;
         this.slot = null;
+        this.holdSlot = null;
         this.renaming = null;
         break;
       case 'sendTo':
@@ -625,12 +626,8 @@ export class BaseScreen {
       case 'psiTrain': {
         const soldier = world.soldiers.find((x) => x.id === id);
         if (!soldier) break;
-        if (!soldier.psiTraining && soldiersAt(world).filter((x) => x.psiTraining).length >= capacityOf(world).psiSeats) {
-          this.done('The psi lab is full');
-          break;
-        }
-        soldier.psiTraining = !soldier.psiTraining;
-        this.done(null, soldier.psiTraining ? `${soldier.name} will train in the psi lab at the end of the month.` : '');
+        const on = !soldier.psiTraining;
+        this.done(setPsiTraining(world, id, on), on ? `${soldier.name} will train in the psi lab at the end of the month.` : '');
         break;
       }
       case 'vest':
@@ -750,7 +747,7 @@ export class BaseScreen {
         const c = hangar.craft;
         text = `${c.name}${c.status === 'ready' ? '' : c.status === 'refuelling' || c.status === 'rearming' || c.status === 'repairs' ? ` · ${c.status}` : ' · out'}`;
       }
-      else if (hangar?.coming) text = `On order · ${span(hangar.coming.time - world.time)}`;
+      else if (hangar?.coming) text = `${hangar.coming.craft ? `${hangar.coming.craft.name} · on the way` : 'On order'} · ${span(hangar.coming.time - world.time)}`;
       else if (hangar) text = 'Hangar · empty';
       // on a hangar the label goes along the bottom, out of the way of the doors
       const left = ((PAD + f.x * CELL + 3) / SIZE) * 100;
@@ -820,14 +817,101 @@ export class BaseScreen {
       const craft = hangar.craft;
       const where = craft.status === 'ready' ? 'in the hangar, ready' : craftLine(world, craft).toLowerCase();
       state = dim(`${craft.name} (${CRAFT[craft.kind].role.toLowerCase()}): ${where}.`);
-    } else if (hangar?.coming) state = dim(`An aircraft is on order for it: ${span(hangar.coming.time - world.time)}.`);
+    } else if (hangar?.coming) {
+      const { craft } = hangar.coming;
+      state = dim(craft ? `${craft.name} is on its way here from another base: ${span(hangar.coming.time - world.time)}.`
+        : `An aircraft is on order for it: ${span(hangar.coming.time - world.time)}.`);
+    }
     else if (hangar) state = dim('Empty. An aircraft can be ordered for it, below.');
     const refused = canDismantle(world, facility.id);
     const armed = this.armed === `dismantle ${facility.id}`;
     return `<p class="m-0 uppercase tracking-widest text-ice">${def.name}</p>
       ${dim(`${def.text} ${def.upkeep}K a month to run.`)}${state}
+      ${facility.doneAt === 0 ? this.placesIn(world, facility) : ''}
       ${button(armed ? 'Really take it down' : 'Dismantle', 'dismantle', facility.id, { off: refused, tone: armed ? '!text-alert' : '', cls: 'uppercase tracking-widest' })}
       ${refused ? dim(`It cannot be taken down: ${refused.charAt(0).toLowerCase()}${refused.slice(1)}.`) : ''}`;
+  }
+
+  /** The places in a room as drawn, with what is in each: its beds and who sleeps in them, its racks of shelves and how
+   *  full they are, its cells and what is held in them, its chairs and who trains in them; or a radar or the missile
+   *  defence, quiet or at work. Rooms of a kind are filled in the order they were built. Nothing without the art. */
+  private placesIn(world: World, facility: Facility): string {
+    const base = here(world);
+    const nth = base.facilities.filter((f) => f.kind === facility.kind && f.doneAt === 0).indexOf(facility);
+    const away = (s: Soldier): boolean => world.away?.soldierIds.includes(s.id) ?? false;
+    const tile = (name: string, caption: string, title: string, empty: boolean): string => {
+      const pic = this.pictures.place(name);
+      return pic ? `<span class="flex flex-col items-center gap-0.5 ${empty ? 'opacity-60' : ''}" style="width:${pic.width / 2}px" title="${title}">
+        <img src="${pic.src}" width="${pic.width / 2}" height="${pic.height / 2}" alt="">
+        <span class="w-full truncate text-center text-[10px] ${empty ? 'text-phos-dim' : 'text-ice'}">${caption}</span></span>` : '';
+    };
+    const tiles = (title: string, count: string, list: string[]): string =>
+      list.some(Boolean) ? `<div>${head(title, `<span class="tabular-nums">${count}</span>`)}<div class="flex flex-wrap gap-1">${list.join('')}</div></div>` : '';
+    // a radar or the missile defence: one picture, twice the size, quiet or at work
+    const station = (on: boolean, text: string): string => {
+      const pic = this.pictures.place(`station:${facility.kind}:${on ? 1 : 0}`);
+      return pic ? `<div class="flex items-center gap-3"><img src="${pic.src}" width="${pic.width}" height="${pic.height}" alt="" class="pixelated shrink-0">
+        <p class="m-0 ${on ? 'text-amber' : 'text-phos-dim'}">${text}</p></div>` : '';
+    };
+    switch (facility.kind) {
+      case 'quarters': {
+        // everyone at the base, a bed each: the operatives (asleep or awake, each always the same), then the scientists
+        // and the engineers; an operative away on a mission has left their bed made
+        const sleepers = [
+          ...soldiersAt(world).map((s) => ({ name: s.name, pose: away(s) ? 0 : 1 + ([...s.name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2), note: away(s) ? 'away on a mission' : 'an operative' })),
+          ...crew(world, 'scientist').map((p) => ({ name: p.name, pose: 3, note: 'a scientist' })),
+          ...crew(world, 'engineer').map((p) => ({ name: p.name, pose: 4, note: 'an engineer' })),
+        ].slice(nth * HOLDS.quarters, (nth + 1) * HOLDS.quarters);
+        return tiles('Beds', `${sleepers.length}/${HOLDS.quarters}`, Array.from({ length: HOLDS.quarters }, (_, n) => {
+          const who = sleepers[n];
+          return who ? tile(`bed:${who.pose}`, who.name, `${who.name}, ${who.note}`, who.pose === 0) : tile('bed:0', 'empty', 'Nobody sleeps here', true);
+        }));
+      }
+      case 'stores': {
+        // its shelves in five racks, each drawn as full as it is: the rooms are filled in the order they were built
+        const racks = 5;
+        const rack = HOLDS.stores / racks;
+        const used = Math.max(0, Math.min(HOLDS.stores, shelved(world) - nth * HOLDS.stores));
+        return tiles('Shelves', `${used}/${HOLDS.stores}`, Array.from({ length: racks }, (_, n) => {
+          const on = Math.max(0, Math.min(rack, used - n * rack));
+          return tile(`shelf:${Math.ceil((on / rack) * 4)}`, `${on}/${rack}`, `${plural(on, 'piece')} of gear on this rack`, on === 0);
+        }));
+      }
+      case 'containment': {
+        const live = [['liveSkitter', 'Skitter'], ['liveWarder', 'Warder'], ['liveDrifter', 'Drifter']] as const;
+        const inside = live.flatMap(([item, name], n) => Array.from({ length: base.stores[item] ?? 0 }, () => ({ pose: n + 1, name })))
+          .slice(nth * HOLDS.containment, (nth + 1) * HOLDS.containment);
+        return tiles('Cells', `${inside.length}/${HOLDS.containment}`, Array.from({ length: HOLDS.containment }, (_, n) => {
+          const it = inside[n];
+          return it ? tile(`cell:${it.pose}`, it.name, `A ${it.name.toLowerCase()}, held alive`, false) : tile('cell:0', 'empty', 'An empty cell', true);
+        }));
+      }
+      case 'psiLab': {
+        // the operatives sent to train, a chair each; a mind the lab has found strong (60 or more) glows brighter
+        const trainees = soldiersAt(world).filter((s) => s.psiTraining).slice(nth * HOLDS.psiLab, (nth + 1) * HOLDS.psiLab);
+        return tiles('Chairs', `${trainees.length}/${HOLDS.psiLab}`, Array.from({ length: HOLDS.psiLab }, (_, n) => {
+          const s = trainees[n];
+          if (!s) return tile('psi:0', 'empty', 'Nobody trains here', true);
+          const strong = (s.psiKnown ?? false) && (s.stats.psiStrength ?? 0) >= 60;
+          return tile(`psi:${away(s) ? 3 : strong ? 2 : 1}`, s.name, `${s.name}: ${away(s) ? 'away on a mission' : strong ? 'training, a strong mind' : 'training'}`, away(s));
+        }));
+      }
+      case 'radar':
+      case 'longRadar':
+      case 'deepRadar': {
+        const reach = RADAR_KM[facility.kind];
+        const seen = world.intruders.filter((i) => i.detected && distanceKm(i, base) <= reach).length;
+        return station(seen > 0, seen ? `${plural(seen, 'contact')} in its reach, ${reach.toLocaleString('en-US')} km.`
+          : `Quiet: nothing in its reach, ${reach.toLocaleString('en-US')} km.`);
+      }
+      case 'defence': {
+        const raid = world.raidBase === base.id || world.intruders.some((i) => i.errand === 'raid' && i.state === 'flying' && i.detected
+          && i.route[0] !== undefined && distanceKm(i.route[0], base) < 1);
+        return station(raid, raid ? 'A raid is coming: it fires at their craft as it comes in.' : 'Ready, and nothing coming.');
+      }
+      default:
+        return '';
+    }
   }
 
   private showSquad(world: World): void {
@@ -861,13 +945,16 @@ export class BaseScreen {
     const presets = world.presets ?? [];
     this.fill('rosterHead', head(`Operatives · ${alive.length}`, `<span class="${picked === 0 ? 'text-alert' : 'text-amber'}">Squad ${picked}/${roomIn(world).seats}</span>`));
 
-    // what the squad would be short of, if it went now
-    const needs = squadNeeds(world);
+    // what those who would go (those picked, or with nobody picked the fittest) would be short of, if they went now
+    const goingNow = squadFor(world);
+    const needs = squadNeeds(world, goingNow);
     const short = (Object.entries(needs) as [ItemKind, number][])
       .filter(([kind, n]) => !GEAR[kind].issue && n > stockOf(world, kind))
       .map(([kind, n]) => `${n - stockOf(world, kind)} × ${GEAR[kind].name.toLowerCase()}`);
-    const alloyShort = alive.filter((s) => s.squad && s.vest === 'alloy').length - stockOf(world, 'alloyVest');
-    if (alloyShort > 0) short.push(`${alloyShort} × alloy vest`);
+    for (const vest of ['alloy', 'flight'] as const) {
+      const lacking = goingNow.filter((s) => s.vest === vest).length - stockOf(world, VEST_ITEM[vest]);
+      if (lacking > 0) short.push(`${lacking} × ${VEST_NAMES[vest].toLowerCase()}`);
+    }
 
     const holdTotal = holdEntries(world).length;
     const holdSize = roomIn(world).hold;
@@ -1073,7 +1160,7 @@ export class BaseScreen {
         </div>${dim(`The number is what it takes off a hit from the front; less from the sides and behind. Free on the shelves: alloy vests ${Math.max(0, free(world, 'alloyVest'))}${world.research.done.includes('flight') ? `, flight suits ${Math.max(0, free(world, 'flightSuit'))}: whoever wears one flies` : ''}.`)}</div>
       ${capacityOf(world).psiSeats > 0 || s.psiKnown ? `<div>${head('Psi', button(s.psiTraining ? 'In the psi lab' : 'Train in the psi lab', 'psiTrain', s.id, {
         on: s.psiTraining === true, cls: '!px-2 !py-0',
-        off: !s.psiTraining && soldiersAt(world).filter((x) => x.psiTraining).length >= capacityOf(world).psiSeats ? 'The psi lab is full' : null,
+        off: cannotTrainPsi(world, s),
       }))}${dim(s.psiKnown
         ? `Strength ${s.stats.psiStrength ?? 0}, skill ${s.stats.psiSkill ?? 0}. With a psi lens in hand, the stronger and the better trained, the likelier a push gets through.`
         : 'How strong their mind is will be known after a month in the psi lab, which also trains it.')}</div>` : ''}
@@ -1196,7 +1283,7 @@ export class BaseScreen {
       ${dim(`${work} of them at ${plural(seats, 'bench', 'benches')}${many > seats ? ` <span class="text-alert">(${many - seats} with nowhere to work: build another ${what === 'scientist' ? 'laboratory' : 'workshop'})</span>` : ''}. ${STAFF[what].salary}K a month each.`)}
       <div class="flex flex-wrap gap-1 uppercase tracking-widest">
         ${button(`Hire one · ${money(STAFF[what].cost)}`, 'hire', what)}
-        ${button('Let one go', 'release', what, { off: many <= 0 ? 'There is nobody to let go' : null })}
+        ${button('Let one go', 'release', what, { off: ((why) => (why === 'nobody' ? 'There is nobody to let go' : why))(cannotSpare(here(world), what)) })}
       </div>
       <div class="flex flex-col gap-1">${rows || dim('Nobody.')}</div>
       ${coming.length ? `<div class="flex flex-col gap-0.5 text-phos-dim">${coming.map((a) => `<div class="flex justify-between gap-2"><span>${a.name ?? `A new ${what}`}, on the way</span><span>${span(a.time - world.time)}</span></div>`).join('')}</div>` : ''}
@@ -1231,6 +1318,8 @@ export class BaseScreen {
     const stateOf = (p: ProjectDef): State => done(p.id) ? 'known' : active.some((a) => a.id === p.id) ? 'active'
       : world.bases.some((b) => b.research.some((a) => a.id === p.id)) ? 'elsewhere' : canResearch(world, p.id) === null ? 'open'
       : p.after.every(done) ? 'needs' : 'locked';
+    // a project that cannot be started yet, for what it follows or for what it uses up, shows the covered card
+    const covered = (state: State): boolean => state === 'locked' || state === 'needs';
     const TONE: Record<State, [string, string]> = {
       known: ['text-ice', '#7fe9ff'], active: ['text-amber', '#ffb23f'], elsewhere: ['text-amber', '#a8782f'],
       open: ['text-phos', '#8dfba0'], needs: ['text-phos-dim', '#5a9469'], locked: ['text-[#4b6b55]', '#22342a'],
@@ -1256,8 +1345,8 @@ export class BaseScreen {
       const p = projectById(n.id)!;
       const state = states.get(n.id)!;
       const [tone, colour] = TONE[state];
-      // its card, at half the size it was drawn at; while what it follows is not known, the card of what is not
-      const card = this.pictures.card(state === 'locked' ? 'unknown' : p.id);
+      // its card, at half the size it was drawn at; while it cannot be started, the card of what is not yet known
+      const card = this.pictures.card(covered(state) ? 'unknown' : p.id);
       return `<button class="btn !absolute !items-center !justify-start !gap-2 !py-1 ${card ? '!pl-1.5' : '!pl-2.5'} !pr-2.5 text-left normal-case tracking-normal" data-act="project" data-arg="${p.id}"
         aria-pressed="${p.id === this.project}" title="${p.name}: ${word(p, state)}"
         style="left:${n.x}px;top:${n.y}px;width:${NODE_W}px;height:${NODE_H}px;box-shadow:0 0 0 1px #000, inset 3px 0 0 ${colour}">
@@ -1279,8 +1368,8 @@ export class BaseScreen {
       const spare = Math.max(0, free(world, item));
       return `<span class="${spare >= n ? '' : 'text-alert'}">${NEEDS[item]?.(n) ?? `${n} ${item}`} <span class="text-phos-dim">(${spare} here)</span></span>`;
     };
-    // its card, three times the size it was drawn at, or the card of what is not yet known
-    const card = this.pictures.card(state === 'locked' ? 'unknown' : p.id, 3);
+    // its card, three times the size it was drawn at, or while it cannot be started the card of what is not yet known
+    const card = this.pictures.card(covered(state) ? 'unknown' : p.id, 3);
     this.fill('labProject', `${head('Project', `<span class="${TONE[state][0]}">${word(p, state).split(' · ')[0]}</span>`)}
       ${card ? `<div class="bevel-in self-start bg-void p-1"><img src="${card.src}" width="${card.width}" height="${card.height}" alt="" class="pixelated block h-auto max-w-full"></div>` : ''}
       <p class="m-0 uppercase tracking-widest text-ice">${p.name}</p>
@@ -1520,7 +1609,7 @@ export class BaseScreen {
         chooser = `<div class="bevel-in flex flex-col gap-1 p-2">
           <p class="m-0 text-[10px] uppercase tracking-widest text-phos-dim">For bay ${bay + 1}: changing it takes half an hour, and the rounds come off the shelves</p>
           ${[...known, ...(now && !known.includes(now) ? [now] : [])].map(option).join('')}
-          ${button('Leave it empty', 'arm', `${craft.id}:${bay}:`, { on: now === null, off: now === null || !home ? 'Only at the base' : null, cls: '!justify-start normal-case tracking-normal' })}
+          ${button('Leave it empty', 'arm', `${craft.id}:${bay}:`, { on: now === null, off: now === null ? 'It is empty' : !home ? 'Only at the base' : null, cls: '!justify-start normal-case tracking-normal' })}
         </div>`;
       }
       const beam = known.includes('beamCannon') ? ' The beam cannon reaches 65 km, further than a spire\'s battery, and is charged at the base instead of rearmed.' : '';

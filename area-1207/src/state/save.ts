@@ -182,10 +182,13 @@ function upgrade(file: Old): void {
       if (by) stores[key] = (stores[key] ?? 0) + by;
     };
     for (const s of world.soldiers) {
-      // what was handed out goes back on the shelves: a kit only asks for it at take-off now
-      if (s.weapon === 'beamer') shelf('beamer', 1);
-      if (s.vest === 'alloy') shelf('alloyVest', 1);
-      shelf('grenade', s.grenades ?? 0);
+      // what was handed out goes back on the shelves: a kit only asks for it at take-off now. Not the gear of the dead,
+      // nor of those on a mission, who bring theirs home with them
+      if (s.alive && !world.away?.soldierIds.includes(s.id)) {
+        if (s.weapon === 'beamer') shelf('beamer', 1);
+        if (s.vest === 'alloy') shelf('alloyVest', 1);
+        shelf('grenade', s.grenades ?? 0);
+      }
       const kit: Kit = {
         hands: [s.weapon === 'beamer' ? { kind: 'beamer' } : { kind: 'carbine', clip: 'carbineClip' }, null],
         belt: [{ kind: 'carbineClip' }, ...Array.from({ length: s.grenades ?? 0 }, () => ({ kind: 'grenade' as const }))],

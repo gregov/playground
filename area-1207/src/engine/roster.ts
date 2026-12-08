@@ -13,7 +13,7 @@ import type { Rng } from '../state/rng.ts';
 import { capacityOf, free, shelved } from './base.ts';
 import { CRAFT } from './fleet.ts';
 import { BELT_SIZE, GEAR, PACK_SIZE, isGun } from './items.ts';
-import { baseById, craftAt, here, soldiersAt } from './here.ts';
+import { atBase, baseById, craftAt, here, soldiersAt } from './here.ts';
 
 export { VESTS } from './items.ts';
 
@@ -101,10 +101,11 @@ export function kitNeeds(kit: Kit): Partial<Record<ItemKind, number>> {
   return needs;
 }
 
-/** What the squad picked for the next mission would ask of the stores, all together, the hold included. */
-export function squadNeeds(world: World): Partial<Record<ItemKind, number>> {
+/** What those going on the next mission would ask of the stores, all together, the hold included: by default those
+ *  picked for the squad. */
+export function squadNeeds(world: World, going: readonly Soldier[] = soldiersAt(world).filter((x) => x.squad)): Partial<Record<ItemKind, number>> {
   const total: Partial<Record<ItemKind, number>> = { ...here(world).hold };
-  for (const s of soldiersAt(world).filter((x) => x.squad)) {
+  for (const s of going) {
     for (const [kind, n] of Object.entries(kitNeeds(s.kit)) as [ItemKind, number][]) total[kind] = (total[kind] ?? 0) + n;
   }
   return total;
@@ -165,6 +166,29 @@ export function setVest(world: World, soldierId: number, vest: VestId): string |
 }
 
 /** Puts someone on the squad for the next mission, or takes them off it. The transport has so many seats. */
+/** Why an operative cannot be put in the psi lab of their base, or null if they can (or are in it already). */
+export function cannotTrainPsi(world: World, soldier: Soldier): string | null {
+  if (soldier.psiTraining) return null;
+  return atBase(world, soldier.base, () => {
+    const seats = capacityOf(world).psiSeats;
+    if (seats === 0) return 'There is no psi lab at this base';
+    if (soldiersAt(world).filter((s) => s.psiTraining).length >= seats) return 'The psi lab is full';
+    return null;
+  });
+}
+
+/** Puts an operative in the psi lab of their base, to be tested and trained at the end of the month, or takes them out. */
+export function setPsiTraining(world: World, soldierId: number, on: boolean): string | null {
+  const soldier = find(world, soldierId);
+  if (!soldier) return 'Nobody of that name';
+  if (on) {
+    const refused = cannotTrainPsi(world, soldier);
+    if (refused) return refused;
+  }
+  soldier.psiTraining = on;
+  return null;
+}
+
 export function setSquad(world: World, soldierId: number, on: boolean): string | null {
   const soldier = find(world, soldierId);
   if (!soldier) return 'Nobody of that name';

@@ -105,6 +105,7 @@ export function cannotThrow(battle: Battle, thrower: Unit, cell: Cell): string |
   if (thrower.kind === 'platform') return 'A platform throws nothing';
   if (!item) return 'Nothing in hand to throw';
   if (item.kind === 'body') return 'Too heavy to throw';
+  if (GEAR[item.kind].gun) return 'A gun is not for throwing: put it down with I';
   if (thrower.tu < throwCost(thrower)) return 'Not enough time units';
   const { mission } = battle.game;
   if (Math.hypot(cell.x - thrower.x, cell.y - thrower.y) > throwRange(thrower, item, mission.units)) return 'Too far to throw that';

@@ -10,6 +10,7 @@ import { note } from './world.ts';
 import { MAX_BASES, atBase, craftAt, here, soldiersAt } from './here.ts';
 import { isLand, regionAt } from './earth.ts';
 import { distanceKm } from './geo.ts';
+import { cleanName } from './roster.ts';
 import { sendOff } from './staff.ts';
 
 export const GRID = 6;
@@ -125,27 +126,33 @@ export interface Capacity {
   defence: number;
 }
 
+/** How far each kind of radar sees, in kilometres. */
+export const RADAR_KM = { radar: 3200, longRadar: 4800, deepRadar: 5500 } as const;
+
+/** How many each room holds: beds, shelves, benches, cells, chairs in the psi lab. */
+export const HOLDS = { quarters: 20, stores: 50, lab: 10, workshop: 10, containment: 10, psiLab: 10 } as const;
+
 export function capacityOf(world: World, without?: Facility): Capacity {
   const count = (kind: FacilityKind): number =>
     here(world).facilities.filter((f) => f.kind === kind && f.doneAt === 0 && f !== without).length;
   // what a skitter said under questioning helps every radar pick their craft out
   const told = world.research.done.includes('skitterLive') ? 1.25 : 1;
   const radars = [
-    ...Array.from({ length: count('radar') }, () => ({ range: 3200, detect: told })),
-    ...Array.from({ length: count('longRadar') }, () => ({ range: 4800, detect: 0.9 * told })),
-    ...Array.from({ length: count('deepRadar') }, () => ({ range: 5500, detect: 1.6 * told })),
+    ...Array.from({ length: count('radar') }, () => ({ range: RADAR_KM.radar, detect: told })),
+    ...Array.from({ length: count('longRadar') }, () => ({ range: RADAR_KM.longRadar, detect: 0.9 * told })),
+    ...Array.from({ length: count('deepRadar') }, () => ({ range: RADAR_KM.deepRadar, detect: 1.6 * told })),
   ];
   return {
-    beds: count('quarters') * 20,
-    labSeats: count('lab') * 10,
-    workSeats: count('workshop') * 10,
+    beds: count('quarters') * HOLDS.quarters,
+    labSeats: count('lab') * HOLDS.lab,
+    workSeats: count('workshop') * HOLDS.workshop,
     hangars: count('hangar'),
-    shelves: count('stores') * 50,
+    shelves: count('stores') * HOLDS.stores,
     radar: Math.max(0, ...radars.map((r) => r.range)),
     detect: Math.max(0, ...radars.map((r) => r.detect)),
     radars,
-    cells: count('containment') * 10,
-    psiSeats: count('psiLab') * 10,
+    cells: count('containment') * HOLDS.containment,
+    psiSeats: count('psiLab') * HOLDS.psiLab,
     defence: count('defence') * 25,
   };
 }
@@ -289,8 +296,10 @@ export function canDismantle(world: World, id: number): string | null {
   const left = capacityOf(world, facility);
   if (craftAt(world).length + craftComing(world) > left.hangars) return 'An aircraft would have nowhere to stand';
   if (headcount(world) > left.beds) return 'People would have nowhere to sleep';
-  if (shelved(world) > left.shelves) return 'The gear on its shelves would have nowhere to go';
-  if (held(world) > left.cells) return 'The hostiles held in it would have nowhere to go';
+  // what is on its way counts, as it does when gear or hostiles are sent for
+  if (Math.ceil(onShelves(world) + promised(world)) > left.shelves) return 'The gear on its shelves would have nowhere to go';
+  const liveComing = here(world).arrivals.reduce((sum, a) => sum + (a.what === 'goods' && LIVE.includes(a.item ?? '') ? a.count ?? 1 : 0), 0);
+  if (held(world) + liveComing > left.cells) return 'The hostiles held in it would have nowhere to go';
   return null;
 }
 
@@ -316,9 +325,21 @@ export function hire(world: World, what: keyof typeof STAFF): string | null {
 
 /** Lets a scientist or an engineer go. */
 export function release(world: World, what: 'scientist' | 'engineer'): string | null {
+  const refused = cannotSpare(here(world), what);
+  if (refused) return refused === 'nobody' ? 'There is nobody to let go' : refused;
+  here(world).staff[what === 'scientist' ? 'scientists' : 'engineers']--;
+  // one of the free ones goes, by name, as when one is sent to another base
+  sendOff(here(world), what);
+  return null;
+}
+
+/** Why no scientist or engineer at a base can be spared, to be let go or sent away: 'nobody' if there is none at all,
+ *  or a reason if every one is at work; null if one can. */
+export function cannotSpare(base: Base, what: 'scientist' | 'engineer'): string | null {
   const key = what === 'scientist' ? 'scientists' : 'engineers';
-  if (here(world).staff[key] <= 0) return 'There is nobody to let go';
-  here(world).staff[key]--;
+  if (base.staff[key] <= 0) return 'nobody';
+  const busy = what === 'scientist' ? base.research.reduce((sum, p) => sum + p.scientists, 0) : base.jobs.reduce((sum, j) => sum + j.engineers, 0);
+  if (busy >= base.staff[key]) return `Every ${what} here is at work: take one off a ${what === 'scientist' ? 'project' : 'job'} first`;
   return null;
 }
 
@@ -349,17 +370,21 @@ export function costBreakdown(world: World): {
   rooms: { label: string; count: number; each: number }[];
   craft: { label: string; amount: number }[];
 } {
+  // those on their way from one base to another are paid, and their aircraft leased, as if they were there
+  const moving = world.bases.flatMap((b) => b.arrivals);
+  const onTheWay = (what: 'scientist' | 'engineer'): number => moving.filter((a) => a.what === what && a.moving).length;
   const staff = [
     { label: 'Operatives', count: world.soldiers.filter((s) => s.alive).length, each: STAFF.soldier.salary },
-    { label: 'Scientists', count: world.bases.reduce((sum, b) => sum + b.staff.scientists, 0), each: STAFF.scientist.salary },
-    { label: 'Engineers', count: world.bases.reduce((sum, b) => sum + b.staff.engineers, 0), each: STAFF.engineer.salary },
+    { label: 'Scientists', count: world.bases.reduce((sum, b) => sum + b.staff.scientists, 0) + onTheWay('scientist'), each: STAFF.scientist.salary },
+    { label: 'Engineers', count: world.bases.reduce((sum, b) => sum + b.staff.engineers, 0) + onTheWay('engineer'), each: STAFF.engineer.salary },
   ];
   const built = world.bases.flatMap((b) => b.facilities).filter((f) => f.doneAt === 0);
   const kinds = [...new Set(built.map((f) => f.kind))];
   const rooms = kinds.map((kind) => ({
     label: FACILITIES[kind].name, count: built.filter((f) => f.kind === kind).length, each: FACILITIES[kind].upkeep,
   }));
-  const craft = world.craft.map((c) => ({ label: `${c.name} (${CRAFT[c.kind].leased ? 'lease' : 'upkeep'})`, amount: CRAFT[c.kind].monthly }));
+  const craft = [...world.craft, ...moving.flatMap((a) => (a.craft ? [a.craft] : []))]
+    .map((c) => ({ label: `${c.name} (${CRAFT[c.kind].leased ? 'lease' : 'upkeep'})`, amount: CRAFT[c.kind].monthly }));
   return { staff, rooms, craft };
 }
 
@@ -444,7 +469,7 @@ export function cannotFound(world: World, at: LonLat): string | null {
 export function foundBase(world: World, at: LonLat, name: string): string | null {
   const refused = cannotFound(world, at);
   if (refused) return refused;
-  const called = name.replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+  const called = cleanName(name);
   if (!called) return 'The base needs a name';
   const cost = newBaseCost(at);
   world.funds -= cost;
@@ -509,19 +534,20 @@ export function transfer(world: World, what: Transfer, toId: number): string | n
       for (const [item, n] of Object.entries(gear)) from.stores[item] = (from.stores[item] ?? 0) - n;
       soldier.base = 0; // on the way
       soldier.squad = false;
+      // the psi lab they were down for is not the one where they are going
+      soldier.psiTraining = false;
       to.arrivals.push({ from: world.time, time, what: 'soldier', soldierId: soldier.id, ...(Object.keys(gear).length ? { gear } : {}) });
       return null;
     }
     const key = what.kind === 'scientist' ? 'scientists' : 'engineers';
-    if (from.staff[key] <= 0) return `No ${what.kind} here to send`;
-    const busy = what.kind === 'scientist' ? from.research.reduce((sum, p) => sum + p.scientists, 0) : from.jobs.reduce((sum, j) => sum + j.engineers, 0);
-    if (busy >= from.staff[key]) return `Every ${what.kind} here is at work: take one off a ${what.kind === 'scientist' ? 'project' : 'job'} first`;
+    const spare = cannotSpare(from, what.kind);
+    if (spare) return spare === 'nobody' ? `No ${what.kind} here to send` : spare;
     const refused = pay(terms.person);
     if (refused) return refused;
     from.staff[key]--;
     // one of the free ones goes, by name, if the base knows them by name
     const name = sendOff(from, what.kind);
-    to.arrivals.push({ from: world.time, time, what: what.kind, ...(name ? { name } : {}) });
+    to.arrivals.push({ from: world.time, time, what: what.kind, moving: true, ...(name ? { name } : {}) });
     return null;
   }
   if (what.kind === 'item') {

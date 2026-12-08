@@ -134,11 +134,13 @@ export class Renderer {
     return null;
   }
 
-  /** The unit whose picture is under a point of the canvas, if any: an operative, or a hostile in view. */
+  /** The unit whose picture is under a point of the canvas, if any: an operative, or a hostile in view. A hostile
+   *  above the level shown is not drawn, so it is not there to point at either (an operative shows through). */
   unitAt(sx: number, sy: number): Unit | null {
     const [wx, wy] = this.camera.toWorld(sx, sy);
     let found: Placed | null = null;
     for (const p of this.placed) {
+      if (p.unit.faction !== 'squad' && p.unit.z > this.camera.level) continue;
       const half = p.unit.kind === 'skitter' ? 12 : 9;
       const top = p.unit.kind === 'skitter' ? 4 : p.unit.kind === 'warder' ? -28 : -16;
       if (Math.abs(wx - p.wx) > half || wy < p.wy + top || wy > p.wy + 22) continue;
@@ -217,7 +219,7 @@ export class Renderer {
     const marks = atlas.overlays(scale);
 
     const unitsAt = this.place(mission, scene);
-    const selected = mission.units.find((u) => u.id === mission.selectedId && u.health > 0);
+    const selected = mission.units.find((u) => u.id === mission.selectedId && isUp(u));
     const walking = scene.walk !== null;
     const reach = walking ? null : scene.reach;
     const marker = scene.aim?.cell ?? scene.hover;

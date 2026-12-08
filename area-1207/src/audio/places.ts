@@ -1,7 +1,7 @@
-/* The sound of each place, under everything else. On the map, nothing but the music; in the base, the air in the
- * vents, and the workshop when it has work. On the ground, the ground itself, with no wind: its birds by day and
- * its insects at night, a town's traffic and dogs and, when the town is under attack, its sirens; under it, their
- * outpost, dripping and throbbing in their tuning. A place is a bed: layers that never stop, and calls that come now and then. Going from
+/* The sound of each place, under everything else. On the map, the wind; in the base, the air in the vents, and the
+ * workshop when it has work. On the ground, the ground itself: its wind, its birds by day and its insects at night,
+ * a town's traffic and dogs and, when the town is under attack, its sirens; under it, their outpost, dripping and
+ * throbbing in their tuning. A place is a bed: layers that never stop, and calls that come now and then. Going from
  * one place to another fades one bed into the next. */
 
 import type { Mission } from '../state/types.ts';
@@ -110,8 +110,14 @@ export function runBed(bed: Bed, dt: number, at = 0): void {
 
 /* ---------- the places ---------- */
 
-/** The map and the title: quiet. The wind there was once ran on under every menu and never let up. */
-function mapBed(_k: Kit): void {}
+/** The map and the title: the wind that has always been there, rising and falling slowly; and under it, deeper than
+ *  the music goes, a drone on A, the note the tune never comes home from, the size of the world. */
+function mapBed(k: Kit): void {
+  k.keep(k.s.loopNoise(k.out, 'bandpass', 420, 0.6, 0.045, { cutoff: 180, rate: 0.11 }));
+  // a triangle at 55 Hz, its pitch drifting a few cents over a minute or so, and its lowpass letting the overtones
+  // in and shutting them out again over most of one: E and C sharp above the A, the chord the title waits on
+  k.keep(k.s.loopDrone(k.out, 'triangle', 55, 0.08, { drift: 0.25, driftRate: 0.012, cutoff: 150, open: 100, openRate: 0.018, q: 2 }));
+}
 
 /** The base: air in the vents, a fan somewhere, the mains; a door now and then; and, when the workshop has work,
  *  the workshop through the rock. */
@@ -157,6 +163,7 @@ function outpostBed(k: Kit): void {
 /** The ground, by its terrain, by day or at night, and a town under attack. */
 const GROUND: Record<Terrain, (k: Kit, night: boolean, terror: boolean) => void> = {
   farmland: (k, night) => {
+    wind(k, 500, 0.5, night ? 0.022 : 0.032, 0.09);
     if (night) crickets(k, [4300, 4700, 5100]);
     else {
       k.every(1.5, 4, (at) => larks(k, at));
@@ -165,6 +172,9 @@ const GROUND: Record<Terrain, (k: Kit, night: boolean, terror: boolean) => void>
   },
 
   forest: (k, night) => {
+    wind(k, 380, 0.6, 0.028, 0.08);
+    // the wind in the pines, high and swelling
+    k.keep(k.s.loopNoise(k.out, 'bandpass', 1800, 0.5, 0.016, { cutoff: 300, rate: 0.05, swell: 0.8, swellRate: 0.06 }));
     k.every(8, 16, (at) => creak(k, at, 95));
     if (night) {
       k.every(7, 14, (at) => owl(k, at));
@@ -176,6 +186,7 @@ const GROUND: Record<Terrain, (k: Kit, night: boolean, terror: boolean) => void>
   },
 
   jungle: (k, night) => {
+    wind(k, 600, 0.4, 0.012, 0.05);
     // insects, buzzing, thicker at night
     k.keep(k.s.loopNoise(k.out, 'bandpass', 5600, 4, night ? 0.02 : 0.013, { flutter: [38, 0.8], swell: 0.5, swellRate: 0.04 }));
     if (night) k.keep(k.s.loopNoise(k.out, 'bandpass', 4200, 5, 0.012, { flutter: [27, 0.9], swell: 0.6, swellRate: 0.03 }));
@@ -185,16 +196,27 @@ const GROUND: Record<Terrain, (k: Kit, night: boolean, terror: boolean) => void>
   },
 
   desert: (k, night) => {
-    // still by day; a few crickets at night
+    // a dry wind, higher than elsewhere, with the sand hissing in it, and gusts
+    k.keep(k.s.loopNoise(k.out, 'bandpass', 1200, 1.2, night ? 0.02 : 0.03, { cutoff: 300, rate: 0.07, swell: 0.7, swellRate: 0.04 }));
+    k.keep(k.s.loopNoise(k.out, 'highpass', 5000, 0.7, 0.006, { swell: 0.7, swellRate: 0.05 }));
+    k.every(6, 12, (at) => gust(k, at, 700, 1600, 0.06, 'bandpass'));
     if (night) crickets(k, [3800], [0.9, 1.6], 0.014);
   },
 
-  snow: (k) => {
-    // ice or a branch creaking, now and then, in the quiet
+  snow: (k, night) => {
+    // the wind low and muffled; a hiss of blown snow; ice or a branch creaking
+    k.keep(k.s.loopNoise(k.out, 'lowpass', 300, 0.8, night ? 0.045 : 0.06, { cutoff: 80, rate: 0.05, swell: 0.6, swellRate: 0.03 }));
+    k.every(7, 15, (at) => k.s.shapedNoise('highpass', [[0, 5000], [1.5, 4000]], [[0, 0], [0.6, 0.012], [1.5, 0]], at, 0.7, k.out));
     k.every(12, 25, (at) => creak(k, at, 180));
   },
 
   mountains: (k, night) => {
+    k.keep(k.s.loopNoise(k.out, 'bandpass', 700, 0.8, 0.035, { cutoff: 250, rate: 0.1, swell: 0.9, swellRate: 0.06 }));
+    // gusts, whistling over the rocks
+    k.every(5, 10, (at) => {
+      gust(k, at, 400, 1200, 0.07, 'lowpass');
+      k.s.shapedNoise('bandpass', [[0, 900], [1, 1400], [2, 1000]], [[0, 0], [0.8, 0.03], [2, 0]], at, 9, k.out);
+    });
     k.every(15, 30, (at) => pebbles(k, at));
     if (!night) k.every(20, 40, (at) => raptor(k, at));
   },
@@ -209,6 +231,10 @@ const GROUND: Record<Terrain, (k: Kit, night: boolean, terror: boolean) => void>
 };
 
 /* ---------- what is heard in them ---------- */
+
+function wind(k: Kit, centre: number, q: number, volume: number, rate: number): void {
+  k.keep(k.s.loopNoise(k.out, 'bandpass', centre, q, volume, { cutoff: centre * 0.4, rate, swell: 0.4, swellRate: rate * 0.6 }));
+}
 
 /** Crickets, one at each pitch, each chirping in threes at its own pace. */
 function crickets(k: Kit, pitches: readonly number[], every: readonly [number, number] = [0.45, 0.8], volume = 0.02): void {
@@ -272,6 +298,11 @@ function trill(k: Kit, at: number): void {
     type: 'sine', pitch: [[0, f], [0.35, f * 1.2]], vibrato: { rate: [[0, 22], [0.35, 22]], depth: 250 },
     volume: [[0, 0], [0.03, 0.025], [0.3, 0.02], [0.38, 0]],
   }, at, k.out);
+}
+
+/** A gust of wind, rising and falling. */
+function gust(k: Kit, at: number, lo: number, hi: number, volume: number, filter: BiquadFilterType): void {
+  k.s.shapedNoise(filter, [[0, lo], [1.2, hi], [2.4, lo * 1.2]], [[0, 0], [1, volume], [2.4, 0]], at, 1, k.out);
 }
 
 /** Wood or ice under strain, creaking. */

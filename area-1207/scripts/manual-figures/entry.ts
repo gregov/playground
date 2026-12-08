@@ -24,7 +24,8 @@ import type { Dir, FacilityKind, GameState, Unit } from '../../src/state/types.t
 const out: Record<string, string> = {};
 const WIDE = 800;
 
-await loadArt();
+// what the game shows is the imported art: without it, what is drawn here would not be what the game shows
+if (!(await loadArt())) throw new Error('the art (src/art/atlas.png) did not load: run npm run art');
 const atlas = buildAtlas();
 
 const put = (name: string, canvas: HTMLCanvasElement): void => {

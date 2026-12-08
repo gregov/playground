@@ -5,8 +5,8 @@
  * name → string, and sets globalThis.done when it has finished. */
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'vite';
 
@@ -30,12 +30,20 @@ ${prelude ? `<script>${prelude}</script>` : ''}
 <script type="module">\n${code.replace(/<\/script>/g, '<\\/script>')}\n</script></body></html>`;
 }
 
+/** Playwright's headless Chromium, the newest there is: where Playwright keeps its browsers on this system, unless
+ *  PLAYWRIGHT_BROWSERS_PATH says otherwise. */
 function chromium() {
-  const cache = join(homedir(), 'Library/Caches/ms-playwright');
-  const shell = readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).sort().pop();
-  if (!shell) throw new Error(`no headless Chromium under ${cache}: run "npx playwright install chromium-headless-shell" once`);
+  const os = platform();
+  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH
+    || join(homedir(), os === 'darwin' ? 'Library/Caches' : os === 'win32' ? 'AppData/Local' : '.cache', 'ms-playwright');
+  const missing = `no headless Chromium under ${cache}: run "npx playwright install chromium-headless-shell" once`;
+  if (!existsSync(cache)) throw new Error(missing);
+  const version = (d) => Number(d.split('-').pop()) || 0;
+  const shell = readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).sort((a, b) => version(a) - version(b)).pop();
+  if (!shell) throw new Error(missing);
   const folder = readdirSync(join(cache, shell)).find((d) => d.startsWith('chrome-headless-shell'));
-  return join(cache, shell, folder, 'chrome-headless-shell');
+  if (!folder) throw new Error(missing);
+  return join(cache, shell, folder, os === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell');
 }
 
 /** Opens the page in headless Chromium, waits for it to finish, and returns everything it put on globalThis.out. */

@@ -6,7 +6,7 @@
 
 import type { Rng } from '../state/rng.ts';
 import type { Soldier, Unit, World } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, look } from './actions.ts';
+import { type Battle, type GameEvent, checkOutcome, denied, freeCharmed, look, seesUnit } from './actions.ts';
 import { atBase, soldiersAt } from './here.ts';
 import { capacityOf } from './base.ts';
 import { heldBy, isUp } from './items.ts';
@@ -44,7 +44,7 @@ export function cannotPsi(battle: Battle, unit: Unit, target: Unit, how: 'panic'
   if (heldBy(unit)?.kind !== 'psiLens') return 'No psi lens in hand';
   if (!(unit.stats.psiSkill ?? 0)) return 'Their mind has not been trained';
   if (!isUp(target) || !areFoes(unit.faction, target.faction) || target.charmed) return 'Nobody to push at there';
-  if (!canSeeUnit(battle.game.mission.map, unit, target)) return 'Out of sight';
+  if (!seesUnit(battle, unit, target)) return 'Out of sight';
   if (unit.tu < PSI_TU[how]) return 'Not enough time units';
   return null;
 }
@@ -62,19 +62,16 @@ export function psiAttack(battle: Battle, unit: Unit, target: Unit, how: 'panic'
     target.charmed = true;
     target.faction = 'squad';
     target.tu = target.stats.timeUnits;
-    events.push(...look(battle));
+    // the last of them taken over is the last of them
+    events.push(...look(battle), ...checkOutcome(battle));
   }
   return events;
 }
 
 /** The squad's turn is over: those it took over go back to their own side. */
 export function releaseControl(battle: Battle): GameEvent[] {
-  const freed = battle.game.mission.units.filter((u) => u.charmed);
-  for (const unit of freed) {
-    unit.charmed = false;
-    unit.faction = 'hostile';
-  }
-  return freed.length > 0 ? [{ type: 'released', unitIds: freed.map((u) => u.id) }] : [];
+  const freed = freeCharmed(battle.game.mission);
+  return freed.length > 0 ? [{ type: 'released', unitIds: freed }] : [];
 }
 
 /** At the start of their turn, each warder pushes at one operative it can see, now and then. */

@@ -54,7 +54,8 @@ const put = (path: string, canvas: HTMLCanvasElement, k = SCALE): void => {
 
 // ---- the battlescape atlas ----
 // as the game shows them: the imported art where there is some, the code's drawing elsewhere
-await loadArt();
+// what the game shows is the imported art: without it, what is drawn here would not be what the game shows
+if (!(await loadArt())) throw new Error('the art (src/art/atlas.png) did not load: run npm run art');
 const atlas = buildAtlas();
 for (const [name, id] of Object.entries(F)) {
   const variants = atlas.floors[id];

@@ -7,7 +7,7 @@
  * a generator to its end. */
 
 import type { Cell, FireMode, Unit, WeaponId } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, hostilesOf, look, stepUnit } from './actions.ts';
+import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, seesUnit, stepUnit } from './actions.ts';
 import {
   type Flight, type Vec3, accuracyOf, bodiesOf, bodyOf, centreOf, fly, modesOf, muzzleOf, shotCost,
 } from './ballistics.ts';
@@ -49,6 +49,8 @@ export function withdraw(battle: Battle): GameEvent[] {
   const { mission } = battle.game;
   if (mission.outcome) return [];
   mission.outcome = 'withdrawn';
+  // a hostile the squad holds is not one of the squad, and does not go home with it
+  freeCharmed(mission);
   return [{ type: 'ended', outcome: 'withdrawn' }];
 }
 
@@ -148,7 +150,7 @@ export function* shoot(battle: Battle, shooter: Unit, aim: Vec3, mode: FireMode,
     }
     yield beat(
       [...(round === 0 ? turned : []), { type: 'fired', unitId: shooter.id, mode, weapon: gun.kind as WeaponId, reaction }],
-      { kind: 'shot', from: flight.from, to: flight.to, hostile: shooter.faction === 'hostile', beam: gun.kind === 'beamer', rocket: gun.kind === 'launcher' },
+      { kind: 'shot', from: flight.from, to: flight.to, hostile: shooter.faction === 'hostile', beam: gun.kind === 'beamer', rocket: gun.kind === 'launcher' || gun.kind === 'platformLauncher' },
     );
     const events = strike(battle, shooter, flight, base, ammo);
     const pause = events.some((e) => e.type === 'died' || e.type === 'blast') ? 0.55 : round < def.rounds - 1 ? 0.04 : 0.2;
@@ -165,12 +167,20 @@ export function alertness(unit: Unit): number {
   return (unit.stats.reactions * unit.tu) / unit.stats.timeUnits;
 }
 
-/** Can this unit take a snap shot at that one right now: on its feet, a gun in hand with rounds in it,
- *  the time units for it, and the other in sight? */
+/** The hand a unit would take a snap shot from: the one in use, or else the other, as keeping time units back
+ *  reckons (`keepCost`); null if neither holds a gun with rounds in it and the time units to fire it. */
+function snapHand(unit: Unit): 0 | 1 | null {
+  for (const hand of [unit.hand, unit.hand === 0 ? 1 : 0] as const) {
+    const held = gunIn(unit, hand);
+    if (held && roundsIn(held.item) > 0 && modesOf(unit, held.item).includes('snap') && unit.tu >= shotCost(unit, 'snap', held.item)) return hand;
+  }
+  return null;
+}
+
+/** Can this unit take a snap shot at that one right now: on its feet, a gun in a hand with rounds in it,
+ *  the time units for it, and the other in sight (as the squad counts it, for one of the squad: `seesUnit`)? */
 function ready(battle: Battle, unit: Unit, at: Unit): boolean {
-  const held = gunIn(unit);
-  return isUp(unit) && isUp(at) && held !== null && roundsIn(held.item) > 0 && modesOf(unit).includes('snap') &&
-    unit.tu >= shotCost(unit, 'snap') && canSeeUnit(battle.game.mission.map, unit, at);
+  return isUp(unit) && isUp(at) && snapHand(unit) !== null && seesUnit(battle, unit, at);
 }
 
 /** Reaction fire, as an exchange. When a unit moves in sight of one of the other side that is more
@@ -189,6 +199,8 @@ function* reactions(battle: Battle, mover: Unit): Script {
     let next: Unit | null = alertness(watcher) > alertness(mover) ? watcher : null;
     for (let shots = 0; next && shots < 4; shots++) {
       const target = next === watcher ? mover : watcher;
+      // the gun in the other hand is brought up if the one in use cannot fire
+      next.hand = snapHand(next) ?? next.hand;
       yield* shoot(battle, next, aimAt(battle, target), 'snap', true);
       if (!isUp(mover) || !isUp(watcher) || mission.outcome) break;
       if (ready(battle, target, next) && alertness(target) > alertness(next)) next = target;

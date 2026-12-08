@@ -69,7 +69,8 @@ export function harm(
   const wasUp = isUp(victim);
 
   if (how.kind === 'stun' || how.kind === 'smoke') {
-    const dealt = Math.max(0, Math.round(raw - armor));
+    // a platform has no breath to lose and nothing to knock out
+    const dealt = victim.kind === 'platform' ? 0 : Math.max(0, Math.round(raw - armor));
     victim.stun += dealt;
     const events: GameEvent[] = [{ type: 'hit', unitId: victim.id, by: byId, damage: dealt, at, stun: true }];
     if (wasUp && isOut(victim)) events.push(...fall(battle, victim, by, false));
@@ -81,13 +82,14 @@ export function harm(
   victim.morale = Math.max(0, victim.morale - Math.round((damage / victim.stats.health) * 30));
   if (victim.faction === 'squad') victim.exp.hurt++;
   let wound: BodyPart | undefined;
-  // only a hard hit opens a wound that bleeds: a graze does not
-  if (how.kind !== 'fire' && victim.health > 0 && damage >= 10 && battle.rng.chance(Math.min(0.7, (damage - 6) / 30))) {
+  // only a hard hit opens a wound that bleeds: a graze does not; and a platform does not bleed
+  if (how.kind !== 'fire' && victim.kind !== 'platform' && victim.health > 0 && damage >= 10 && battle.rng.chance(Math.min(0.7, (damage - 6) / 30))) {
     wound = partHit(battle, victim, at, how.kind);
     victim.wounds[wound] = (victim.wounds[wound] ?? 0) + (damage >= 30 && battle.rng.chance(0.5) ? 2 : 1);
   }
   const events: GameEvent[] = [{ type: 'hit', unitId: victim.id, by: byId, damage, at, wound }];
-  if (by && by.faction === 'squad' && victim.faction === 'hostile') {
+  // a hit is a shot that found its mark: a throw, a blast, a fire or a blow is not one
+  if (by && by.faction === 'squad' && victim.faction === 'hostile' && (how.kind === 'shot' || how.kind === 'pierce')) {
     mission.stats.hits++;
     by.exp.hits++;
   }
@@ -100,15 +102,18 @@ export function harm(
   return events;
 }
 
-/** Puts something on the ground. A body put down takes its unit with it. */
+/** Puts something on the ground: let go of in mid-air (by someone flying), it comes down to the first floor under
+ *  it. A body put down takes its unit with it. */
 export function putDown(mission: Mission, item: Item, at: Cell): void {
-  mission.items.push({ x: at.x, y: at.y, z: at.z, item });
+  let { z } = at;
+  while (z > 0 && !hasFloor(mission.map, at.x, at.y, z)) z--;
+  mission.items.push({ x: at.x, y: at.y, z, item });
   if (item.kind === 'body') {
     const unit = mission.units.find((u) => u.id === item.unitId);
     if (unit) {
       unit.x = at.x;
       unit.y = at.y;
-      unit.z = at.z;
+      unit.z = z;
     }
   }
 }
@@ -214,10 +219,16 @@ export function startOfTurn(battle: Battle, side: Faction): GameEvent[] {
     unit.done = false;
     const bleed = totalWounds(unit);
     if (bleed > 0) {
+      const wasUp = isUp(unit);
       unit.health = Math.max(0, unit.health - bleed);
       events.push({ type: 'bleed', unitId: unit.id, damage: bleed });
       if (unit.health <= 0) {
         events.push(...fall(battle, unit, null, true));
+        continue;
+      }
+      // bled down to what stuns it: it goes down where it stands
+      if (wasUp && isOut(unit)) {
+        events.push(...fall(battle, unit, null, false));
         continue;
       }
     }
@@ -225,8 +236,9 @@ export function startOfTurn(battle: Battle, side: Faction): GameEvent[] {
     if (isOut(unit)) {
       unit.stun = Math.max(0, unit.stun - 4);
       if (unit.stun < unit.health) {
-        events.push(...wake(battle, unit));
-        woke = true;
+        const came = wake(battle, unit);
+        events.push(...came);
+        woke = came.length > 0;
       }
       if (!isUp(unit)) continue;
     } else {

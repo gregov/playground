@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Dir, GameState, Item, MapState, Mission, Soldier, Unit, UnitKind } from '../src/state/types.ts';
-import { type Battle, type GameEvent, canKeep, keepCost, openBattle, reachOf, reserveOf } from '../src/engine/actions.ts';
+import { type Battle, type GameEvent, canKeep, keepCost, openBattle, reachOf, reserveOf, seesUnit } from '../src/engine/actions.ts';
 import { modesOf, shotCost } from '../src/engine/ballistics.ts';
 import { endTurn } from '../src/engine/ai.ts';
 import { fall, harm, sideFacing, startOfTurn } from '../src/engine/body.ts';
@@ -23,7 +23,7 @@ import { RANKS, placesFor, promote } from '../src/engine/ranks.ts';
 import { learn } from '../src/engine/roster.ts';
 import { makeRng } from '../src/state/rng.ts';
 import { deserialize } from '../src/state/save.ts';
-import { F, KINDS, O } from '../src/engine/tiles.ts';
+import { F, KINDS, O, W } from '../src/engine/tiles.ts';
 
 function field(w = 14, h = 10, levels = 2): MapState {
   const map = emptyMap(w, h, levels);
@@ -316,6 +316,58 @@ test('someone knocked out comes round once the stun wears off, out of the arms o
   assert.ok(isUp(b), 'awake');
   assert.equal(a.hands[1], null, 'out of the arms that carried them');
   assert.ok(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) <= 1, 'and on their feet next to them');
+});
+
+test('a medkit brings round someone knocked out, and their body is gone from where it lay', () => {
+  const map = field();
+  const medic = soldier(0, 4, 4);
+  const b = soldier(1, 5, 4);
+  const battle = battleOn(map, medic, b);
+  b.stun = 40;
+  fall(battle, b, null, false);
+  assert.ok(isOut(b));
+  medic.hands = [makeItem(counter, 'medkit'), null];
+  medic.hand = 0;
+  const events = heal(battle, medic, b);
+  assert.ok(types(events).includes('woke'), 'brought round');
+  assert.ok(isUp(b));
+  assert.ok(!battle.game.mission.items.some((g) => g.item.kind === 'body'), 'no body left lying');
+});
+
+test('reaction fire comes from the gun in the other hand when the one in use has none, as the time kept back reckons', () => {
+  const map = field();
+  const a = soldier(0, 2, 4, 2);
+  const foe = hostile(10, 9, 4, 6);
+  const battle = battleOn(map, a, foe);
+  a.hands = [makeItem(counter, 'medkit'), a.hands[0]];
+  a.hand = 0;
+  const events = run(walk(battle, foe, [tryStep(map, foe.x, foe.y, 0, 6)!]));
+  assert.ok(events.some((e) => e.type === 'fired' && e.unitId === a.id), 'it fires');
+  assert.equal(a.hand, 1, 'with the carbine, brought up');
+});
+
+test('a hostile the squad has in view is seen by whoever faces it, to react to: behind a hedge too', () => {
+  const map = field();
+  for (let y = 0; y < map.h; y++) map.wallW[idx(map, 8, y, 0)] = W.Hedge;
+  const a = soldier(0, 2, 4, 2);
+  const away = soldier(1, 2, 5, 6);
+  const foe = hostile(10, 8, 4, 6);
+  const battle = battleOn(map, a, away, foe);
+  assert.ok(battle.spotted.has(foe.id), 'in view');
+  assert.ok(!canSeeUnit(map, a, foe), 'though the hedge hides it from a clear line');
+  assert.ok(seesUnit(battle, a, foe), 'it is seen by the one who faces it');
+  assert.ok(!seesUnit(battle, away, foe), 'and not by the one who faces away');
+});
+
+test('a platform does not bleed, and smoke does nothing to it', () => {
+  const map = field();
+  const battle = battleOn(map, soldier(0, 2, 2));
+  const platform: Unit = { ...soldier(5, 6, 6), kind: 'platform', name: 'Cannon platform', health: 90, stats: { ...soldier(5, 6, 6).stats, health: 90 } };
+  battle.game.mission.units.push(platform);
+  for (let n = 0; n < 20; n++) harm(battle, platform, null, 40, { x: 6.5, y: 6.5, z: 0.5 }, { kind: 'shot' });
+  assert.deepEqual(platform.wounds, {});
+  harm(battle, platform, null, 200, { x: 6.5, y: 6.5, z: 0.5 }, { kind: 'smoke' });
+  assert.equal(platform.stun, 0);
 });
 
 test('kneeling: harder to make out at a distance', () => {

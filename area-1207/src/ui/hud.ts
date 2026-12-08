@@ -144,7 +144,7 @@ function kitBox(g: KitGroup, locked: boolean): string {
   const orders = g.orders.map((o) =>
     `<button class="btn" data-act="${o.act}" data-arg="${g.at}" aria-pressed="${o.on}" title="${o.title}${o.why ? ` ${o.why}.` : ''}" ${locked || o.why ? 'disabled' : ''}>${o.mark ? '› ' : ''}${o.label} ${o.cost}</button>`).join('');
   const fuses = g.fusing
-    ? `<span class="text-phos-dim">Turns:</span>${FUSES.map((n) => `<button class="btn !px-2" data-act="fuse" data-arg="${n}" title="${n === 0 ? 'Goes off at the end of this turn' : `Goes off at the end of the turn ${n} after this one`}">${n}</button>`).join('')}`
+    ? `<span class="text-phos-dim">Turns:</span>${FUSES.map((n) => `<button class="btn !px-2" data-act="fuse" data-arg="${n}" title="${n === 0 ? 'Goes off at the end of this turn' : `Goes off at the end of the turn ${n} after this one`}" ${locked ? 'disabled' : ''}>${n}</button>`).join('')}`
     : '';
   return `<span class="bevel-in flex flex-wrap items-center gap-1 p-[2px]" role="group" aria-label="${g.where}">${head}${orders}${fuses}</span>`;
 }
@@ -233,7 +233,7 @@ const TEMPLATE = `
       <!-- the turn's own orders, at the bottom right -->
       <span class="ml-auto flex flex-wrap items-center gap-1">
         <button class="btn" data-act="done" data-ref="doneBtn" title="Done with this one for the turn: Tab passes it by until the next (N)">Done</button>
-        <button class="btn" data-act="next" title="The next operative with time left (Tab)">Next</button>
+        <button class="btn" data-act="next" title="The next operative not marked done (Tab)">Next</button>
         <button class="btn btn-go" data-act="endTurn" data-ref="endTurn" title="The squad's turn is over: theirs begins (Enter)">End turn</button>
       </span>
     </div>

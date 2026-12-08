@@ -2,11 +2,7 @@
  * its column level with what it follows, as far as the room allows; and what finishing each one opens up. Pure: the
  * Research tab draws it (ui/base.ts), and the archive lists what a finding opened. */
 
-import type { AirWeaponId, CraftKind, FacilityKind, ItemKind } from '../state/types.ts';
-import { PROJECTS, type ProjectDef, ITEMS } from '../engine/tech.ts';
-import { FACILITIES } from '../engine/base.ts';
-import { AIR_WEAPONS, CRAFT } from '../engine/fleet.ts';
-import { ALL_KINDS, GEAR } from '../engine/items.ts';
+import { PROJECTS, type ProjectDef, opensUp } from '../engine/tech.ts';
 
 /** A project's box, in pixels: its card on the left (shown at half the size it was imported at, 115 × 84), its name
  *  and how it stands beside it. And the room between boxes. */
@@ -94,15 +90,9 @@ export function layout(projects: readonly ProjectDef[] = PROJECTS): Tree {
 /** What finishing a project opens up, by name: other projects, things the workshop can make, gear operatives can be
  *  sent out with, rooms, aircraft and their weapons. Each named once. */
 export function opens(id: string): { projects: string[]; things: string[] } {
-  const things = [
-    ...ITEMS.filter((i) => i.after === id).map((i) => i.name),
-    ...ALL_KINDS.filter((k: ItemKind) => GEAR[k].after === id).map((k) => GEAR[k].name),
-    ...(Object.keys(FACILITIES) as FacilityKind[]).filter((k) => FACILITIES[k].after === id).map((k) => FACILITIES[k].name),
-    ...(Object.keys(CRAFT) as CraftKind[]).filter((k) => CRAFT[k].after === id).map((k) => CRAFT[k].name),
-    ...(Object.keys(AIR_WEAPONS) as AirWeaponId[]).filter((k) => AIR_WEAPONS[k].after === id).map((k) => AIR_WEAPONS[k].name),
-  ];
+  const { items, gear, rooms } = opensUp(id);
   return {
     projects: PROJECTS.filter((p) => p.after.includes(id)).map((p) => p.name),
-    things: [...new Set(things)],
+    things: [...new Set([...items, ...gear, ...rooms])],
   };
 }

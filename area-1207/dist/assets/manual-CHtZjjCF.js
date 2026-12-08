@@ -95,7 +95,8 @@ recent save, whichever it was.
 ### The menu and settings
 
 Esc opens the menu at any time; the game stands still while it is open. It has Resume, Save, Load,
-*Withdraw the squad* (on the ground: press it twice) and *Leave for the title screen*, and these
+*Withdraw the squad* (on the ground, once nothing is playing out: press it twice if anyone would be left
+behind, or to give up a base) and *Leave for the title screen*, and these
 settings:
 
 | Setting | Values | What it changes |
@@ -550,7 +551,10 @@ containment are kept elsewhere and take no shelf space. **Without containment, h
 on the way home.**
 
 The Rooms tab also lets you **rename** the base, and shows what the base holds against what it has room
-for: beds, benches, shelves, hangars, containment, defence.
+for: beds, benches, shelves, hangars, containment, defence. Click a room to see what is in it: the
+living quarters' beds and who sleeps in each, the stores' racks and how full they are, the cells and
+what is held in them, the psi lab's chairs and who trains in them. A radar shows whether a contact is in
+its reach, and the missile defence whether a raid is on its way.
 
 ![Every room a base can have, as the plan shows it](images/rooms.png)
 *Every room, as the plan shows it: the hangar; along the top, the access lift, living quarters,
@@ -959,6 +963,10 @@ answers if it can see the shooter and is now the more alert, and so on, up to fo
 Alertness is reactions multiplied by the share of time units still unspent. So a unit that keeps time
 units back covers its ground, and one that has spent everything is helpless until its next turn.
 
+An operative sees a hostile, to fire at it and to push at it with the psi lens, whenever the squad has it
+in view (it is drawn, and walks stop on it) and it is in front of them, within their 12 tiles and not lost
+in the dark: through a hedge too. A shot at one behind a hedge may of course hit the hedge.
+
 ### Carrying: hands, belt, pack, ground
 
 Each operative has two **hands**, a **belt** for up to four small things (clips, grenades, the
@@ -1104,8 +1112,9 @@ four of the transport's seats, and goes in with a load for its weapon and a spar
 
 A platform has 90 health, 56 time units, and armour all round: 30 at the front, 24 at the sides, 18
 behind, 14 underneath. It has no nerve to lose: it never panics, and the fall of others does not shake
-it. It carries only its weapon, so it cannot kneel, throw or strike. It comes home with what is left of
-its load. A platform lost costs 40 points.
+it. It does not bleed, and neither smoke nor a stun baton does anything to it. It carries only its
+weapon, so it cannot kneel, throw or strike. It comes home with what is left of its load. A platform
+lost costs 40 points.
 
 ### Ending a mission
 

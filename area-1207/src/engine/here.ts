@@ -21,7 +21,8 @@ export function atBase<T>(world: World, base: Base | number, run: () => T): T {
   try {
     return run();
   } finally {
-    world.here = before;
+    // back to the base looked at before, unless it fell in the meantime
+    world.here = world.bases.some((b) => b.id === before) ? before : world.bases[0]?.id ?? before;
   }
 }
 

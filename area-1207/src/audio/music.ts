@@ -115,7 +115,11 @@ export class Music extends Synth {
 
   override setEnabled(on: boolean): void {
     this.enabled = on;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? VOLUME : 0, this.ctx.currentTime, 0.3);
+    if (this.master && this.ctx) {
+      // a duck's way back up is not to bring the music back after it is turned off
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(on ? VOLUME : 0, this.ctx.currentTime, 0.3);
+    }
     if (!on && this.playing) this.stopPlaying();
   }
 

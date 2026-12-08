@@ -56,7 +56,7 @@ export type WorldEvent =
   | { type: 'siteGone'; siteId: number; cause: Site['cause']; region: string | null }
   | { type: 'delivered'; craftId: number }
   /** People taken on have arrived; so have goods bought in. */
-  | { type: 'joined'; what: 'soldier' | 'scientist' | 'engineer' }
+  | { type: 'joined'; what: 'soldier' | 'scientist' | 'engineer'; soldierId?: number }
   | { type: 'goods'; item: string; count: number }
   | { type: 'built'; facilityId: number }
   | { type: 'researched'; project: string }
@@ -112,6 +112,19 @@ export function sway(world: World, regionId: string | null, by: number, score = 
   world.score += score;
   const region = world.regions.find((r) => r.id === regionId);
   if (region) region.mood += by;
+}
+
+/** One of their craft brought down, by fighters or by a base's missiles: the tally and the month count it, and the
+ *  region it came down in counts it as the unit's doing, takes heart (more if it left a wreck) and loses some of their
+ *  hold. Taking the craft out of the world is the caller's. */
+export function bookDowned(world: World, intruder: Intruder, wreck: boolean): void {
+  const regionId = regionAt(intruder)?.id ?? intruder.region;
+  world.tally.downed++;
+  world.monthly.downed++;
+  tallyActivity(world, regionId, 'ours');
+  sway(world, regionId, wreck ? 8 : 6);
+  const region = world.regions.find((r) => r.id === regionId);
+  if (region) region.infiltration = Math.max(0, region.infiltration - 1);
 }
 
 /** Counts something the others did in a region, or something the unit did there, for the month's graphs. */
@@ -450,8 +463,7 @@ function defend(world: World, rng: Rng, intruder: Intruder, base: Base, events: 
   const site = destroyed && leavesWreck(intruder) ? crashSite(world, rng, intruder) : null;
   events.push({ type: 'defenceFired', hits, shots, destroyed, siteId: site?.id ?? null });
   if (destroyed) {
-    world.tally.downed++;
-    world.monthly.downed++;
+    bookDowned(world, intruder, site !== null);
     removeIntruder(world, intruder);
   }
 }
@@ -718,11 +730,13 @@ export function ratingParts(world: World): { label: string; points: number }[] {
  *  upkeep and leases come out of what is paid; and the month goes into the history. */
 function reckon(world: World, rng: Rng, ended: number, events: WorldEvent[]): MonthReport {
   const lines: MonthReport['lines'] = [];
+  const paidBefore: Record<string, number> = {};
   const parts = ratingParts(world);
   const rating = parts.reduce((sum, p) => sum + p.points, 0);
   for (const region of world.regions) {
     const name = regionById(region.id)?.name ?? region.id;
     const before = region.funding;
+    paidBefore[region.id] = before;
     let note = '';
     if (region.withdrawn) {
       lines.push({ region: name, before, after: 0, mood: region.mood, note: 'has made its deal with them' });
@@ -775,6 +789,7 @@ function reckon(world: World, rng: Rng, ended: number, events: WorldEvent[]): Mo
   world.history.push({
     month: ended, title,
     income: Object.fromEntries(world.regions.map((r) => [r.id, r.funding])),
+    before: paidBefore,
     maintenance: salaries + upkeep + leases,
     spending: ledger.purchases + ledger.construction + ledger.manufacture + ledger.transfers + ledger.fuel + ledger.repairs,
     sales: ledger.sales,
@@ -821,13 +836,13 @@ function hourAt(world: World, rng: Rng, events: WorldEvent[]): void {
       if (soldier) soldier.base = here(world).id;
       // the gear of their kit, which came with them
       for (const [item, n] of Object.entries(arrival.gear ?? {})) here(world).stores[item] = (here(world).stores[item] ?? 0) + n;
-      events.push({ type: 'joined', what: 'soldier' });
+      events.push({ type: 'joined', what: 'soldier', soldierId: arrival.soldierId });
     } else if (arrival.what === 'soldier') {
       const taken = new Set(world.soldiers.filter((s) => s.alive).map((s) => s.name.split(' ').pop()!));
       const soldier = recruit(rng, world.nextId++, taken, here(world).id);
       soldier.color = freeColour(world);
       world.soldiers.push(soldier);
-      events.push({ type: 'joined', what: 'soldier' });
+      events.push({ type: 'joined', what: 'soldier', soldierId: soldier.id });
     } else if (arrival.what === 'scientist' || arrival.what === 'engineer') {
       const key = arrival.what === 'scientist' ? 'scientists' : 'engineers';
       here(world).staff[key]++;

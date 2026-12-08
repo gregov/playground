@@ -265,9 +265,10 @@ export type Slot = { at: 'hand'; hand: 0 | 1 } | { at: 'belt' } | { at: 'pack' }
 export const TAKE_OUT: Record<Place['at'], number> = { hand: 0, belt: 4, pack: 10, ground: 6 };
 export const PUT_IN: Record<Place['at'], number> = { hand: 2, belt: 4, pack: 8, ground: 2 };
 
-/** Time units to move something from one place to another. */
+/** Time units to move something from one place to another: nothing within the belt, the pack or the ground, which
+ *  is no move at all, but from one hand to the other as from anywhere into a hand. */
 export function moveCost(from: Place['at'], to: Place['at']): number {
-  return from === to ? 0 : TAKE_OUT[from] + PUT_IN[to];
+  return from === to && from !== 'hand' ? 0 : TAKE_OUT[from] + PUT_IN[to];
 }
 
 export const isUp = (unit: Unit): boolean => unit.health > 0 && unit.stun < unit.health;

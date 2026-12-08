@@ -53,6 +53,9 @@ type Waiting =
   | { kind: 'finding'; project: string }
   | { kind: 'end'; why: string };
 
+/** What the map says while it waits for a click to say where a new base goes. */
+const FOUND_HINT = 'Click on land where the new base is to go. Esc to stop.';
+
 export class WorldScreen {
   active = false;
   /** Index into SPEEDS: 0 is stopped. */
@@ -67,6 +70,8 @@ export class WorldScreen {
   private readonly sfx: Sfx;
   /** Dialogs that are due but have to wait for the one on screen. */
   private waiting: Waiting[] = [];
+  /** The campaign the dialogs waiting were for: back from a mission, they are still to be read. */
+  private waitingFor: World | null = null;
   private fightClock = 0;
   private glide: LonLat | null = null;
   /** Choosing where a new base goes: a click on land offers to dig it there. */
@@ -92,15 +97,26 @@ export class WorldScreen {
     return this.host.campaign()?.world ?? null;
   }
 
+  /** Waits for a click on land to say where a new base goes, or stops waiting. */
+  private setFounding(on: boolean): void {
+    this.founding = on;
+    this.hud.setFounding(on);
+    this.hud.readout(on ? FOUND_HINT : '');
+  }
+
   /** Puts the map on screen. */
   enter(): void {
     this.active = true;
     this.root.hidden = false;
     this.speed = 0;
     this.selected = null;
-    this.waiting = [];
-    this.hud.closeDialog();
+    this.setFounding(false);
     const world = this.world;
+    if (world !== this.waitingFor) {
+      this.waiting = [];
+      this.waitingFor = world;
+    }
+    this.hud.closeDialog();
     this.hud.setSiting(world !== null && !world.sited);
     if (world) {
       this.globe.lon = here(world).lon;
@@ -112,6 +128,8 @@ export class WorldScreen {
       else if (fight) this.hud.showFight(world, fight);
       else this.reopenArrival();
     }
+    // what was still to be read when the squad went down comes up now, if nothing else is open
+    this.nextDialog();
     this.refresh();
   }
 
@@ -281,7 +299,7 @@ export class WorldScreen {
           if (event.siteId !== null) this.select({ kind: 'site', id: event.siteId });
           break;
         case 'baseAttack':
-          note(world, `${here(world).name} is under attack.`, 'bad');
+          note(world, `${(baseById(world, world.raidBase) ?? here(world)).name} is under attack.`, 'bad');
           this.sfx.alarm();
           this.speed = 0;
           this.hud.showBaseAttack(world);
@@ -315,7 +333,7 @@ export class WorldScreen {
           note(world, `${craftById(world, event.craftId)?.name ?? 'A craft'} has been delivered and is in its hangar.`, 'good');
           break;
         case 'joined':
-          note(world, event.what === 'soldier' ? `${world.soldiers.at(-1)?.name ?? 'A recruit'} has reported for duty.` : `${STAFF[event.what].name === 'Engineer' ? 'An engineer' : 'A scientist'} has arrived.`, 'good');
+          note(world, event.what === 'soldier' ? `${world.soldiers.find((s) => s.id === event.soldierId)?.name ?? 'A recruit'} has reported for duty.` : `${STAFF[event.what].name === 'Engineer' ? 'An engineer' : 'A scientist'} has arrived.`, 'good');
           break;
         case 'built':
           this.sfx.ping();
@@ -371,11 +389,11 @@ export class WorldScreen {
     if (action === 'quit') return this.host.quit();
     if (action === 'base') {
       if (arg > 0 && baseById(world, arg)) world.here = arg;
+      this.setFounding(false);
       return this.openBase();
     }
     if (action === 'newBase') {
-      this.founding = !this.founding;
-      this.hud.readout(this.founding ? 'Click on land where the new base is to go. Esc to stop.' : '');
+      this.setFounding(!this.founding);
       this.setSpeed(0);
       return;
     }
@@ -396,7 +414,7 @@ export class WorldScreen {
           this.hud.readout(`${refused}.`);
           return;
         }
-        this.founding = false;
+        this.setFounding(false);
         this.foundAt = null;
         this.hud.closeDialog();
         this.sfx.objective();
@@ -566,7 +584,9 @@ export class WorldScreen {
       }
       const lat = `${Math.abs(spot.lat).toFixed(1)}°${spot.lat >= 0 ? 'N' : 'S'}`;
       const lon = `${Math.abs(spot.lon).toFixed(1)}°${spot.lon >= 0 ? 'E' : 'W'}`;
-      this.hud.readout(`${regionAt(spot)?.name ?? 'Open sea'} · ${lat} ${lon} · ${inDaylight(spot, world.time) ? 'day' : 'night'}`);
+      const where = `${regionAt(spot)?.name ?? 'Open sea'} · ${lat} ${lon} · ${inDaylight(spot, world.time) ? 'day' : 'night'}`;
+      // while a new base is being placed, what to do stays in view
+      this.hud.readout(this.founding ? `${FOUND_HINT} · ${where}` : where);
     });
     const release = (event: PointerEvent): void => {
       const drag = this.drag;
@@ -619,10 +639,8 @@ export class WorldScreen {
       return true;
     }
     if (code === 'Escape') {
-      if (this.founding && !this.hud.dialogOpen) {
-        this.founding = false;
-        this.hud.readout('');
-      } else if (this.selected && !this.hud.dialogOpen) this.select(null);
+      if (this.founding && !this.hud.dialogOpen) this.setFounding(false);
+      else if (this.selected && !this.hud.dialogOpen) this.select(null);
       else this.host.openMenu();
       return true;
     }

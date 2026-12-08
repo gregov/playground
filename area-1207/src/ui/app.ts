@@ -90,7 +90,10 @@ export class App {
         return;
       }
       this.sfx.unlock();
-      if (this.onKey(event.code, event.shiftKey, event.repeat)) event.preventDefault();
+      // keys go by where they are on the keyboard, except + and −, which go by what is printed on them: on many
+      // keyboards they are not where they are on an American one (on a Swiss one, + is shift and 1)
+      const code = event.key === '+' ? 'NumpadAdd' : event.key === '-' ? 'NumpadSubtract' : event.code;
+      if (this.onKey(code, event.shiftKey, event.repeat)) event.preventDefault();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.save(false);
@@ -155,7 +158,7 @@ export class App {
     this.shell.showMenu({
       hasSave: hasSave(),
       canSave: this.canSave(),
-      canWithdraw: this.mode === 'tactical' && this.campaign.world !== null && this.campaign.mission?.outcome === null,
+      canWithdraw: this.mode === 'tactical' && this.tactical.settled && this.campaign.world !== null && this.campaign.mission?.outcome === null,
       leftBehind: this.campaign.mission?.kind === 'defence' ? 'Giving up the base ends the campaign.'
         : left.length ? `Not on the way out, and so left behind: ${left.join(', ')}.` : '',
       settings: this.settings,

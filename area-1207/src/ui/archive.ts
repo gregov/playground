@@ -118,7 +118,7 @@ export class ArchivePictures {
     return this.made.get(memo)!;
   }
 
-  /** The card of one of the laboratories' projects, or of one not yet open to them (`unknown`), `k` times its size,
+  /** The card of one of the laboratories' projects, or of one that cannot be started yet (`unknown`), `k` times its size,
    *  or null without the art. The tree shows it at half its size: on a sharp screen, one of the screen's pixels to
    *  each of the card's. */
   card(id: string, k = 1): Picture | null {
@@ -134,12 +134,17 @@ export class ArchivePictures {
    *  4 someone at work: made twice its size and shown at its own, so that a sharp screen gives each of the drawing's
    *  pixels two of its own. Every pose is the same size, the bench in the same place. Null without the art. */
   bench(room: 'lab' | 'workshop', pose: number): Picture | null {
-    const memo = `bench:${room}:${pose}`;
-    if (!this.made.has(memo)) {
-      const art = artPicture(memo);
-      this.made.set(memo, art ? picture(scaled(art, 2)) : null);
+    return this.place(`bench:${room}:${pose}`);
+  }
+
+  /** One of the places in the base's rooms as drawn, by its name in the art ("bed:0", "cell:2", "station:radar:1"),
+   *  made twice its size as a bench is; null without the art. */
+  place(name: string): Picture | null {
+    if (!this.made.has(name)) {
+      const art = artPicture(name);
+      this.made.set(name, art ? picture(scaled(art, 2)) : null);
     }
-    return this.made.get(memo)!;
+    return this.made.get(name)!;
   }
 
   private draw(subject: string): HTMLCanvasElement {

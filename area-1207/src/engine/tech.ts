@@ -3,8 +3,8 @@
  * workshop can have several jobs going, each with its engineers and the number to be made. Things
  * bought arrive a day or two later; things sold are paid for at once. */
 
-import type { CraftKind, ItemKind, World } from '../state/types.ts';
-import { DELIVERY, SHELVED, capacityOf, craftComing, free, refreshBase, roomFor } from './base.ts';
+import type { AirWeaponId, CraftKind, FacilityKind, ItemKind, World } from '../state/types.ts';
+import { DELIVERY, FACILITIES, SHELVED, capacityOf, craftComing, free, refreshBase, roomFor } from './base.ts';
 import { AIR_WEAPONS, BOUGHT_WEAPONS, CRAFT, packOf } from './fleet.ts';
 import { ALL_KINDS, GEAR } from './items.ts';
 import { craftAt, here } from './here.ts';
@@ -16,7 +16,7 @@ export interface ProjectDef {
   days: number;
   /** Projects that have to be finished first. */
   after: readonly string[];
-  /** What the laboratory uses up: taken from the stores when the project is queued. */
+  /** What the laboratory uses up: taken from the stores when the project is started. */
   uses: Readonly<Record<string, number>>;
   /** What is said when it is done. */
   finding: string;
@@ -265,12 +265,24 @@ export function researchHour(world: World): ProjectDef[] {
 }
 
 /** What finishing a project opens up: projects that can now be started, things that can be made, rooms that can be built. */
-export function unlocks(world: World, id: string): { projects: string[]; items: string[]; rooms: string[] } {
+export function unlocks(world: World, id: string): { projects: string[]; items: string[]; gear: string[]; rooms: string[] } {
   return {
     projects: PROJECTS.filter((p) => p.after.includes(id) && p.after.every((a) => world.research.done.includes(a)) && !world.research.done.includes(p.id)).map((p) => p.name),
-    items: ITEMS.filter((i) => i.after === id).map((i) => i.name),
-    rooms: id === 'deepRadar' ? ['Deep radar'] : id === 'psionics' ? ['Psi lab'] : [],
+    ...opensUp(id),
   };
+}
+
+/** What a finding opens up besides projects, by name: what the workshop can make (aircraft and their weapons too), the
+ *  gear the squad can be given, and the rooms that can be built. */
+export function opensUp(id: string): { items: string[]; gear: string[]; rooms: string[] } {
+  const items = [
+    ...ITEMS.filter((i) => i.after === id).map((i) => i.name),
+    ...(Object.keys(CRAFT) as CraftKind[]).filter((k) => CRAFT[k].after === id).map((k) => CRAFT[k].name),
+    ...(Object.keys(AIR_WEAPONS) as AirWeaponId[]).filter((k) => AIR_WEAPONS[k].after === id).map((k) => AIR_WEAPONS[k].name),
+  ];
+  const gear = ALL_KINDS.filter((k: ItemKind) => GEAR[k].after === id).map((k) => GEAR[k].name);
+  const rooms = (Object.keys(FACILITIES) as FacilityKind[]).filter((k) => FACILITIES[k].after === id).map((k) => FACILITIES[k].name);
+  return { items: [...new Set(items)], gear: gear.filter((g) => !items.includes(g)), rooms };
 }
 
 /* ---------- the workshop ---------- */
@@ -345,22 +357,28 @@ export function workshopHour(world: World): ItemDef[] {
   for (const job of [...here(world).jobs]) {
     const item = itemById(job.id);
     if (!item || job.engineers === 0) continue;
-    if (!job.paid) {
-      // the next one is paid for as work on it begins, or it waits until it can be
-      if (world.funds < item.cost || !has(world, item.uses)) continue;
+    // the next one is paid for as work on it begins, or it waits until it can be
+    const pay = (): boolean => {
+      if (world.funds < item.cost || !has(world, item.uses)) return false;
       world.funds -= item.cost;
       world.ledger.manufacture += item.cost;
       take(world, item.uses);
       job.paid = true;
-    }
+      return true;
+    };
+    if (!job.paid && !pay()) continue;
     job.progress += job.engineers;
-    if (job.progress < item.hours) continue;
-    job.progress = 0;
-    job.paid = false;
-    job.made++;
-    if (!item.craft) here(world).stores[item.id] = (here(world).stores[item.id] ?? 0) + 1;
-    made.push(item);
-    if (job.made >= job.quantity) here(world).jobs = here(world).jobs.filter((j) => j !== job);
+    // the hours left over from one go on to the next, as many as they finish
+    while (job.paid && job.progress >= item.hours) {
+      job.progress -= item.hours;
+      job.paid = false;
+      job.made++;
+      if (!item.craft) here(world).stores[item.id] = (here(world).stores[item.id] ?? 0) + 1;
+      made.push(item);
+      if (job.made >= job.quantity) here(world).jobs = here(world).jobs.filter((j) => j !== job);
+      else if (pay()) continue;
+      job.progress = 0;
+    }
   }
   return made;
 }

@@ -6,7 +6,7 @@
 import type { Cell, Dir, FireMode, Item, Unit, ViewState } from '../state/types.ts';
 import { type Settings, saveSettings } from '../state/save.ts';
 import {
-  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, planMove, reachOf, reserveOf,
+  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, planLift, planMove, reachOf, reserveOf,
   selectedUnit, squadOf, toggleKneel, turnUnit, useDoor,
 } from '../engine/actions.ts';
 import { endTurn } from '../engine/ai.ts';
@@ -18,10 +18,10 @@ import { type Beat, type Script, shoot, walk, withdraw } from '../engine/combat.
 import { arcOf, cannotThrow, prime, throwAim, throwCost, throwItem } from '../engine/explosives.ts';
 import { dirTowards, idx, isIndoors, turnSteps, unitAt } from '../engine/grid.ts';
 import {
-  BELT_SIZE, GEAR, HEAL_TU, PACK_SIZE, PRIME_TU, type Place, RELOAD_TU, SCAN_RANGE, type Slot, canFly, describe, gunIn, heldBy, isUp,
+  BELT_SIZE, GEAR, HEAL_TU, PACK_SIZE, PRIME_TU, type Place, RELOAD_TU, SCAN_RANGE, type Slot, describe, gunIn, heldBy, isUp,
   moveCost, roundsIn,
 } from '../engine/items.ts';
-import { type Step, tryLift } from '../engine/movement.ts';
+import type { Step } from '../engine/movement.ts';
 import { PSI_TU, cannotPsi, psiAttack, psiChance } from '../engine/psi.ts';
 import {
   cannotHeal, cannotMove, cannotStrike, clipFor, groundAt, heal, itemIn, meleeCost, moveItem, reload, reloadCost, scan, scanCost, strikeAt,
@@ -346,8 +346,8 @@ export class Game {
       reach: this.settings.showReach,
       turnMode: this.turnMode,
       door: door ? (door.open ? 'open' : 'closed') : null,
-      rise: selected ? this.lift(selected, true)?.cost ?? null : null,
-      sink: selected ? this.lift(selected, false)?.cost ?? null : null,
+      rise: selected ? this.lift(selected, true)?.total ?? null : null,
+      sink: selected ? this.lift(selected, false)?.total ?? null : null,
       busy: this.script !== null || mission.outcome !== null,
       kit: selected ? this.kitGroups(battle, selected) : [],
       strike: { cost: selected ? meleeCost(selected) : 0, ok: selected !== undefined && selected.kind !== 'platform' && selected.tu >= meleeCost(selected) },
@@ -411,10 +411,13 @@ export class Game {
       });
     };
     if (def.gun) {
-      for (const mode of modesOf(as, item)) {
+      // a plain click fires the kind of shot last chosen, or the gun's first if it has not that kind
+      const modes = modesOf(as, item);
+      const usual = modes.includes(this.settings.fireMode) ? this.settings.fireMode : modes[0];
+      for (const mode of modes) {
         const shot = SHOTS[mode];
         add(mode, shot.label, shotCost(as, mode, item), roundsIn(item) <= 0 ? 'Out of ammunition: reload' : null, this.armed === mode,
-          `${def.gun.modes[mode]!.name}: ${shot.text}. Arm it, then click a target (${shot.key}).`, this.armed === null && this.settings.fireMode === mode);
+          `${def.gun.modes[mode]!.name}: ${shot.text}. Arm it, then click a target (${shot.key}).`, this.armed === null && usual === mode);
       }
       if (def.gun.clips.length > 0) {
         const cost = reloadCost(mission, as);
@@ -434,7 +437,7 @@ export class Game {
     }
     if (item.kind === 'medkit') {
       add('use', 'Treat', HEAL_TU, (item.uses ?? 0) <= 0 ? 'It is used up' : null, this.pending === 'use',
-        'Stop the worst wound bleeding and give some health back: then click the operative, or someone right next to them (Y).');
+        'Stop the two worst wounds bleeding and give some health back: then click the operative, or someone right next to them (Y).');
     }
     if (item.kind === 'sensor') {
       add('use', 'Sweep', scanCost(unit), null, false, `Where anything of theirs moved in their last turn, within ${SCAN_RANGE} cells, even through walls (Y).`);
@@ -646,7 +649,10 @@ export class Game {
       this.hud.readout(`${where}: ${plan.total} TU to walk there, ${selected.tu - plan.total} left.`, 'good');
     } else if (plan.affordable > 0) {
       this.hoverOk = true;
-      this.hud.readout(`${where}: ${plan.total} TU, more than can be spent${kept}. ${selected.name.split(' ')[0]} will stop on the way.`, 'warn');
+      const short = plan.tired ? 'more than there is energy for' : `more than can be spent${kept}`;
+      this.hud.readout(`${where}: ${plan.total} TU, ${short}. ${selected.name.split(' ')[0]} will stop on the way.`, 'warn');
+    } else if (plan.tired) {
+      this.hud.readout(`${where}: ${plan.total} TU. ${selected.name.split(' ')[0]} is too tired to go on.`, 'bad');
     } else {
       this.hud.readout(`${where}: ${plan.total} TU, and only ${selected.tu} left this turn${kept}.`, 'bad');
     }
@@ -674,11 +680,13 @@ export class Game {
     let text: string;
     if (target && body) {
       const each = hitChance(map, bodies, shooter.id, from, body, accuracyOf(shooter, mode));
-      const chance = 1 - (1 - each) ** def.rounds;
+      // a burst stops when the clip runs dry
+      const fired = Math.max(1, Math.min(def.rounds, roundsIn(gunIn(shooter)!.item)));
+      const chance = 1 - (1 - each) ** fired;
       label = `${Math.round(chance * 100)}%`;
       tone = chance >= 0.5 ? 'good' : chance >= 0.2 ? 'warn' : 'bad';
       const friend = blocker && blocker.faction === 'squad' ? ` ${blocker.name.split(' ').pop()} is in the line of fire.` : '';
-      const rounds = def.rounds > 1 ? `, ${Math.round(each * 100)}% a round` : '';
+      const rounds = fired > 1 ? `, ${Math.round(each * 100)}% a round` : '';
       text = `${def.name} at the ${target.name.toLowerCase()}: ${cost} TU, ${label} to hit${rounds}.${friend}${short}`;
       if (friend) tone = 'bad';
     } else {
@@ -884,7 +892,8 @@ export class Game {
       // show where it is going, if that is off to one side
       const tx = Math.min(battle.game.mission.map.w - 1, Math.max(0, Math.floor(anim.to.x)));
       const ty = Math.min(battle.game.mission.map.h - 1, Math.max(0, Math.floor(anim.to.y)));
-      if (!this.camera.inComfortZone(tx, ty, Math.max(0, Math.floor(anim.to.z)))) this.camera.lookAt(tx, ty, 0);
+      const tz = Math.max(0, Math.floor(anim.to.z));
+      if (!this.camera.inComfortZone(tx, ty, tz)) this.camera.lookAt(tx, ty, tz);
       return true;
     }
     if (anim.kind === 'throw') {
@@ -894,7 +903,8 @@ export class Game {
       // show where it is going, if that is off to one side
       const tx = Math.min(battle.game.mission.map.w - 1, Math.max(0, Math.floor(anim.to.x)));
       const ty = Math.min(battle.game.mission.map.h - 1, Math.max(0, Math.floor(anim.to.y)));
-      if (!this.camera.inComfortZone(tx, ty, Math.max(0, Math.floor(anim.to.z)))) this.camera.lookAt(tx, ty, 0);
+      const tz = Math.max(0, Math.floor(anim.to.z));
+      if (!this.camera.inComfortZone(tx, ty, tz)) this.camera.lookAt(tx, ty, tz);
       return true;
     }
     if (anim.seconds <= 0) return false;
@@ -1139,14 +1149,11 @@ export class Game {
 
   /* ---------- orders ---------- */
 
-  /** A single action that takes no time on screen: kneel, turn, work a door. */
-  /** A step straight up or down for a unit: flying, or on a lift pad; null if there is none. */
-  private lift(unit: Unit, up: boolean): Step | null {
+  /** A step straight up or down for an operative, and what it costs; null if there is none. */
+  private lift(unit: Unit, up: boolean): { step: Step; total: number } | null {
     const battle = this.battle;
     if (!battle || unit.faction !== 'squad') return null;
-    const { mission } = battle.game;
-    const blocked = (x: number, y: number, z: number): boolean => mission.units.some((u) => u !== unit && isUp(u) && u.x === x && u.y === y && u.z === z);
-    return tryLift(mission.map, unit.x, unit.y, unit.z, up, { flying: canFly(unit), blocked });
+    return planLift(battle, unit, up);
   }
 
   private order(run: (battle: Battle, unit: Unit) => GameEvent[]): void {
@@ -1201,7 +1208,7 @@ export class Game {
     const plan = planMove(battle, unit, cell);
     if (!plan || plan.affordable === 0) {
       this.sfx.deny();
-      this.hud.log(plan ? 'Not enough time units.' : 'No way there.', 'bad');
+      this.hud.log(!plan ? 'No way there.' : plan.tired ? 'Too tired to go on.' : 'Not enough time units.', 'bad');
       return;
     }
     this.tapped = null;
@@ -1233,6 +1240,7 @@ export class Game {
   private setLevel(by: number): void {
     const battle = this.battle;
     if (!battle) return;
+    this.allLevels = false;
     this.camera.autoLevel = false;
     this.camera.level = Math.min(battle.game.mission.map.levels - 1, Math.max(0, this.camera.level + by));
     this.afterChange();
@@ -1309,7 +1317,15 @@ export class Game {
       }
       case 'contact': {
         const unit = battle?.game.mission.units.find((u) => u.id === Number(arg));
-        if (unit) this.camera.lookAt(unit.x, unit.y, unit.z);
+        if (!unit) return;
+        // a contact above the level shown would not be drawn: the view comes up to it
+        if (unit.z > this.camera.level) {
+          this.allLevels = false;
+          this.camera.autoLevel = false;
+          this.camera.level = unit.z;
+        }
+        this.camera.lookAt(unit.x, unit.y, unit.z);
+        this.afterChange();
         return;
       }
       case 'map':
@@ -1340,13 +1356,13 @@ export class Game {
       case 'rise':
       case 'sink': {
         if (!unit) break;
-        const step = this.lift(unit, action === 'rise');
-        if (!step || unit.tu < step.cost) {
+        const lift = this.lift(unit, action === 'rise');
+        if (!lift || unit.tu < lift.total) {
           this.sfx.deny();
-          this.hud.log(step ? 'Not enough time units.' : `No way ${action === 'rise' ? 'up' : 'down'} from here.`, 'bad');
+          this.hud.log(lift ? 'Not enough time units.' : `No way ${action === 'rise' ? 'up' : 'down'} from here.`, 'bad');
           break;
         }
-        this.play(walk(battle, unit, [step]));
+        this.play(walk(battle, unit, [lift.step]));
         break;
       }
       case 'door':
@@ -1392,7 +1408,7 @@ export class Game {
         break;
       case 'throw':
       case 'strike':
-        if (!unit || (action === 'throw' && (!held || held.kind === 'body' || GEAR[held.kind].gun || unit.tu < throwCost(unit))) || (action === 'strike' && unit.tu < meleeCost(unit))) {
+        if (!unit || (action === 'throw' && (!held || held.kind === 'body' || GEAR[held.kind].gun || unit.tu < throwCost(unit))) || (action === 'strike' && (unit.kind === 'platform' || unit.tu < meleeCost(unit)))) {
           this.sfx.deny();
           if (action === 'throw' && unit && !held) this.hud.log('Nothing in hand to throw.', 'bad');
           else if (action === 'throw' && held && GEAR[held.kind].gun) this.hud.log('A gun is not for throwing: put it down with I.', 'bad');
@@ -1799,7 +1815,7 @@ export class Game {
       where: mission.kind === 'terror' ? 'terror' : mission.kind === 'outpost' ? 'outpost' : mission.kind === 'defence' ? 'defence' : 'open',
       aboard: !!unit && mission.map.floor[idx(mission.map, unit.x, unit.y, unit.z)] === F.Hull,
       night: !!mission.map.night,
-      contact: battle.spotted.size > 0,
+      contact: mission.units.some((u) => u.faction === 'hostile' && battle.spotted.has(u.id)),
       theirTurn: this.theirTurn,
     };
   }

@@ -7,7 +7,7 @@ import { type Rng, bindRng } from '../state/rng.ts';
 import { type Vec3, shotCost } from './ballistics.ts';
 import { dirTowards, edgeWall, idx, opposite, turnSteps } from './grid.ts';
 import { canFly, isUp } from './items.ts';
-import { type Sight, makeSight, updateSight } from './los.ts';
+import { type Sight, canSeeUnit, inViewCone, makeSight, tooDark, updateSight } from './los.ts';
 import { type Step, affordableSteps, energyCost, findPath, findReach, tryLift, tryStep } from './movement.ts';
 import { knowTheWayOut, objectiveMet } from './mission.ts';
 import { COST, F, FLOORS, type Surface, WALLS } from './tiles.ts';
@@ -67,7 +67,7 @@ export interface Battle {
   sight: Sight;
   /** The game's dice. Its state is the `rng` field of the saved game. */
   rng: Rng;
-  /** The hostiles the squad can see right now, by id. */
+  /** Everyone not of the squad that it can see right now, by id: hostiles and townspeople. */
   spotted: Set<number>;
   /** What the motion sensor picked up this turn: shown until the turn ends. */
   blips: Cell[];
@@ -81,6 +81,8 @@ export interface MovePlan {
   total: number;
   /** How many of the steps the unit can pay for right now, keeping back what it has been told to reserve. */
   affordable: number;
+  /** Whether energy, not time units, is what stops the route short. */
+  tired: boolean;
 }
 
 export function openBattle(game: GameState): Battle {
@@ -91,7 +93,7 @@ export function openBattle(game: GameState): Battle {
 }
 
 export function selectedUnit(mission: Mission): Unit | undefined {
-  return mission.units.find((u) => u.id === mission.selectedId && isUp(u));
+  return mission.units.find((u) => u.id === mission.selectedId && u.faction === 'squad' && isUp(u));
 }
 
 /** The operatives on their feet: not dead, not knocked out. */
@@ -112,8 +114,30 @@ export function checkOutcome(battle: Battle): GameEvent[] {
   if (squadOf(mission).every((u) => u.charmed)) mission.outcome = 'lost';
   else if (hostilesOf(mission).length === 0) mission.outcome = 'won';
   // whatever the end, those the squad took over are theirs again
-  if (mission.outcome) for (const u of mission.units) if (u.charmed) Object.assign(u, { charmed: false, faction: 'hostile' });
+  if (mission.outcome) freeCharmed(mission);
   return mission.outcome ? [{ type: 'ended', outcome: mission.outcome }] : [];
+}
+
+/** Those the squad took over go back to their own side, and out of its hands if one was selected: at the end of
+ *  the squad's turn, and when the mission ends, however it ends. Returns their ids. */
+export function freeCharmed(mission: Mission): number[] {
+  const freed = mission.units.filter((u) => u.charmed);
+  for (const unit of freed) {
+    unit.charmed = false;
+    unit.faction = 'hostile';
+  }
+  if (freed.some((u) => u.id === mission.selectedId)) mission.selectedId = squadOf(mission)[0]?.id ?? null;
+  return freed.map((u) => u.id);
+}
+
+/** Does one unit see another, to react to it or push at it with the psi lens? With a clear line to it; or, for one of
+ *  the squad, when the squad has it in view (as `look` counts it: through a hedge, on a roof that is in view) and it is
+ *  in front of them, within their sight and not lost in the dark. */
+export function seesUnit(battle: Battle, viewer: Unit, target: Unit): boolean {
+  const { map } = battle.game.mission;
+  if (canSeeUnit(map, viewer, target)) return true;
+  return viewer.faction === 'squad' && battle.spotted.has(target.id) && inViewCone(viewer, target.x, target.y)
+    && !tooDark(map, viewer, target.x, target.y, target.z);
 }
 
 /** Refreshes what the squad sees: new ground, hostiles coming into view, objectives met. */
@@ -198,7 +222,19 @@ export function planMove(battle: Battle, unit: Unit, to: Cell): MovePlan | null 
   const total = standCost + steps.reduce((sum, s) => sum + s.cost, 0);
   const budget = unit.tu - standCost - reserveOf(unit);
   const affordable = budget > 0 ? affordableSteps(steps, budget, unit.energy) : 0;
-  return { steps, standCost, total, affordable };
+  const tired = budget > 0 && affordable < affordableSteps(steps, budget, Infinity);
+  return { steps, standCost, total, affordable, tired };
+}
+
+/** A step straight up or down: flying, or on a lift pad; null if there is none. Like a route, it goes round only
+ *  what the squad can see, and `total` counts standing up first. */
+export function planLift(battle: Battle, unit: Unit, up: boolean): { step: Step; total: number } | null {
+  const step = tryLift(battle.game.mission.map, unit.x, unit.y, unit.z, up, {
+    blocked: knownBlockers(battle, unit),
+    givesWay: knownGivers(battle, unit),
+    flying: canFly(unit),
+  });
+  return step && { step, total: (unit.kneeling ? COST.stand : 0) + step.cost };
 }
 
 /** Where the unit can get to with what it has left: time units per cell, or -1.

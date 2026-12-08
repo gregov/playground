@@ -14,7 +14,7 @@ import type { Dogfight, Site, Stance, World } from '../state/types.ts';
 import type { Rng } from '../state/rng.ts';
 import { isLand, regionAt } from './earth.ts';
 import { AIR, AIR_WEAPONS, CRAFT, INTRUDERS } from './fleet.ts';
-import { craftById, crashSite, intruderById, leavesWreck, note, sway, tallyActivity } from './world.ts';
+import { bookDowned, craftById, crashSite, intruderById, leavesWreck, note, sway } from './world.ts';
 
 /** Seconds an intruder takes to come about before it starts to pull away. */
 const TURNING = 12;
@@ -171,12 +171,7 @@ export function concludeDogfight(world: World, rng: Rng, fight: Dogfight | undef
 
   if ((fight.result === 'downed' || fight.result === 'destroyed') && intruder) {
     world.intruders = world.intruders.filter((i) => i !== intruder);
-    world.tally.downed++;
-    world.monthly.downed++;
-    tallyActivity(world, where?.id ?? intruder.region, 'ours');
-    sway(world, where?.id ?? intruder.region, fight.result === 'downed' ? 8 : 6);
-    const region = world.regions.find((r) => r.id === (where?.id ?? intruder.region));
-    if (region) region.infiltration = Math.max(0, region.infiltration - 1);
+    bookDowned(world, intruder, fight.result === 'downed');
     if (fight.result === 'downed') {
       site = crashSite(world, rng, intruder);
       note(world, `${names} brought a ${def.name.toLowerCase()} down${where ? ` in ${where.name}` : ''}. The wreck can be reached.`, 'good');

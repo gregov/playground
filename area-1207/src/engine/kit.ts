@@ -6,7 +6,7 @@
 import type { BodyPart, Cell, GroundItem, Item, Mission, Unit } from '../state/types.ts';
 import { type Battle, type GameEvent, denied, look } from './actions.ts';
 import { bodyOf, centreOf } from './ballistics.ts';
-import { bodyPlace, harm, wake } from './body.ts';
+import { bodyPlace, harm, putDown, wake } from './body.ts';
 import { dirTowards } from './grid.ts';
 import {
   BELT_SIZE, GEAR, HEAL_TU, MEDKIT, MELEE_TU, PACK_SIZE, type Place, RELOAD_TU, SCAN_RANGE, SCAN_TU, type Slot, TAKE_OUT, aimFactor,
@@ -39,7 +39,7 @@ function putIn(mission: Mission, unit: Unit, item: Item, slot: Slot): void {
   if (slot.at === 'hand') unit.hands[slot.hand] = item;
   else if (slot.at === 'belt') unit.belt.push(item);
   else if (slot.at === 'pack') unit.pack.push(item);
-  else mission.items.push({ x: unit.x, y: unit.y, z: unit.z, item });
+  else putDown(mission, item, unit);
 }
 
 /** Why an item cannot go from one place to another, or null if it can. */
@@ -66,10 +66,6 @@ export function moveItem(battle: Battle, unit: Unit, from: Place, to: Slot): Gam
   unit.tu -= moveCost(from.at, to.at);
   takeOut(mission, unit, from, item);
   putIn(mission, unit, item, to);
-  if (to.at === 'ground' && item.kind === 'body') {
-    const lying = mission.units.find((u) => u.id === item.unitId);
-    if (lying) Object.assign(lying, { x: unit.x, y: unit.y, z: unit.z });
-  }
   const what = from.at === 'ground' ? 'picked' : to.at === 'ground' ? 'dropped' : 'moved';
   return [{ type: 'handled', unitId: unit.id, kind: item.kind, what }];
 }
@@ -77,13 +73,7 @@ export function moveItem(battle: Battle, unit: Unit, from: Place, to: Slot): Gam
 /** Lets go of whatever is in both hands: what a unit does when it panics and runs. */
 export function dropHands(mission: Mission, unit: Unit): Item[] {
   const dropped = unit.hands.filter((i): i is Item => i !== null);
-  for (const item of dropped) {
-    mission.items.push({ x: unit.x, y: unit.y, z: unit.z, item });
-    if (item.kind === 'body') {
-      const lying = mission.units.find((u) => u.id === item.unitId);
-      if (lying) Object.assign(lying, { x: unit.x, y: unit.y, z: unit.z });
-    }
-  }
+  for (const item of dropped) putDown(mission, item, unit);
   unit.hands = [null, null];
   return dropped;
 }
@@ -139,7 +129,7 @@ export function reload(battle: Battle, unit: Unit): GameEvent[] {
     else unit.pack.splice(place.index, 1);
   } else {
     mission.items = mission.items.filter((g) => g.item !== source.item);
-    if (spent) mission.items.push({ x: unit.x, y: unit.y, z: unit.z, item: spent });
+    if (spent) putDown(mission, spent, unit);
   }
   return [{ type: 'handled', unitId: unit.id, kind: held.item.kind, what: 'reloaded' }];
 }
@@ -166,7 +156,7 @@ export function cannotStrike(battle: Battle, attacker: Unit, target: Unit): stri
   return null;
 }
 
-/** A blow with whatever is in hand: a stun baton knocks out, the butt of a gun hurts, a fist does a little of both. */
+/** A blow with whatever is in hand: a stun baton knocks out, the butt of a gun hurts, a fist stuns a little. */
 export function strikeAt(battle: Battle, attacker: Unit, target: Unit): GameEvent[] {
   const refused = cannotStrike(battle, attacker, target);
   if (refused) return denied(refused);
@@ -220,6 +210,7 @@ export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   const refused = cannotHeal(battle, medic, patient);
   if (refused) return denied(refused);
   const kit = heldBy(medic)!;
+  const wasOut = isOut(patient);
   medic.tu -= HEAL_TU;
   kit.uses = (kit.uses ?? 1) - 1;
   const worst = (Object.entries(patient.wounds) as [BodyPart, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
@@ -230,7 +221,7 @@ export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   patient.stun = Math.max(0, patient.stun - MEDKIT.stun);
   patient.morale = Math.min(100, patient.morale + MEDKIT.morale);
   const events: GameEvent[] = [{ type: 'healed', unitId: medic.id, patient: patient.id, parts: worst.map(([part]) => part) }];
-  if (isOut(patient) && patient.stun < patient.health) events.push(...wake(battle, patient));
+  if (wasOut && isUp(patient)) events.push(...wake(battle, patient));
   return events;
 }
 

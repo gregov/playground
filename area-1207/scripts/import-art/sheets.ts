@@ -1,4 +1,4 @@
-/** The hand-drawn sheets the game's art is cut from, under assets/in-use/ (assets/README.md says what each one is
+/** The hand-drawn sheets the game's art is cut from, under assets/sheets/ (assets/README.md says what each one is
  *  for, and what is still to be redone). How each one is laid out, and what each of its pictures serves, is in
  *  entry.ts. */
 export const SHEETS: Record<string, string> = {
@@ -21,5 +21,8 @@ export const SHEETS: Record<string, string> = {
   aircraft: 'base/aircraft.webp',
   rooms: 'base/rooms.webp',
   benches: 'base/benches.webp',
+  'quarters-stores': 'base/living-quarter-store.webp',
+  'containment-psi': 'base/containment-psi-lab.webp',
+  'radars-defence': 'base/radars-missile-defence.webp',
   technologies: 'base/technologies.webp',
 };

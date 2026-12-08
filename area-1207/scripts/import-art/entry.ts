@@ -190,6 +190,38 @@ function despill(px: Pixels, w: number, h: number, everywhere = false): void {
   }
 }
 
+/** A pixel of a saturated pink or rose, which a sheet drawn without any (as it was asked) has only where the key mixed
+ *  into a glow or a spark: it takes the colour of the pixels round it that are not, or the outline's if it is dark or
+ *  has none. A lavender glow is bluer and paler, and stays. */
+function depink(px: Pixels, w: number, h: number): void {
+  const pink = (q: number): boolean => {
+    const r = px[q]! / 255, g = px[q + 1]! / 255, b = px[q + 2]! / 255;
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    if (!px[q + 3] || d === 0 || max === g) return false;
+    const hue = max === r ? (((g - b) / d) * 60 + 360) % 360 : ((r - g) / d) * 60 + 240;
+    // and, against the outline, a dark violet far stronger than any violet drawn; and a pale rose spark (the missiles'
+    // red is deeper)
+    return (hue >= 295 && hue <= 350 && d / max > 0.4) || (hue >= 280 && hue <= 350 && d / max > 0.7 && max < 0.45)
+      || (hue >= 340 && d / max >= 0.25 && d / max <= 0.5 && max > 0.8);
+  };
+  const found: number[] = [];
+  for (let q = 0; q < px.length; q += 4) if (pink(q)) found.push(q);
+  for (const q of found) {
+    const i = (q / 4) % w;
+    const j = Math.floor(q / 4 / w);
+    const near: number[] = [];
+    for (let y = j - 1; y <= j + 1; y++) {
+      for (let x = i - 1; x <= i + 1; x++) {
+        const p = (y * w + x) * 4;
+        if (x >= 0 && y >= 0 && x < w && y < h && px[p + 3] && !found.includes(p)) near.push(p);
+      }
+    }
+    const dark = px[q]! + px[q + 1]! + px[q + 2]! < 240;
+    for (let c = 0; c < 3; c++) px[q + c] = dark || !near.length ? OUTLINE[c]! : near.reduce((sum, p) => sum + px[p + c]!, 0) / near.length;
+  }
+}
+
 /* ---------- the sprites the game draws in code ---------- */
 
 interface Read { w: number; h: number; d: Uint8ClampedArray }
@@ -459,7 +491,7 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
 /* ---------- what was painted over a template: walls, ramps, stairs, raised ground ---------- */
 
 /** Pieces painted over a template made from the game's own sprites (the *-template.png beside each sheet in
- *  in-use/battlefield/), so that each has the shape of the sprite it was painted over: each takes that sprite's box
+ *  sheets/battlefield/), so that each has the shape of the sprite it was painted over: each takes that sprite's box
  *  exactly. The sheet's scale is checked to be the same for every piece, which it is when the image model has
  *  kept the template's shapes, as it is asked to. */
 function painted(sheet: string, pieces: [name: string, sprite: Sprite, b: Box, finish?: (px: Pixels, w: number, h: number) => void][], s: Sheet): void {
@@ -591,8 +623,8 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
 
 {
   // 5 by 4, in the order of ITEM_ART. The drawings are not to one scale: each is brought to the width it has in
-  // the game, in game pixels (in-use/battlefield/items-prompt.txt asked for these), and lies where the code's
-  // shapes lie, in the middle of the cell, over the code's shadow
+  // the game, in game pixels (ACROSS), and lies where the code's shapes lie, in the middle of the cell, over the
+  // code's shadow
   const ACROSS: Record<string, number> = {
     sidearm: 8, carbine: 14, 'heavy-gun': 18, launcher: 18, beamer: 14, needler: 9, lance: 16, 'charge-cell': 5, clip: 5,
     'heavy-rounds': 7, rocket: 9, grenade: 5, smoke: 5, mine: 6, charge: 10, medkit: 8, sensor: 7, 'psi-lens': 6, baton: 10, pile: 14,
@@ -638,31 +670,46 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   report.push('aircraft: 4');
 }
 {
-  // 5 by 2: the laboratory's bench along the top, the workshop's below; in each row the bench empty, someone at it
-  // with nothing to do, and three ways of being at work. The whole sheet takes one scale, the size it was drawn at
-  // (its benches drawn 55 pixels across), and every picture stands in one box, at the foot of it and in the middle,
-  // so that a bench stays where it is when whoever is at it starts work
-  const ACROSS = 55;
-  const s = await open('benches');
-  const boxes = grid(s, 2, 5);
-  const k = ACROSS / median(boxes.flat().map((b) => b.w));
-  const sizes = boxes.map((row) => row.map((b) => sized(b, k)));
-  const W = Math.max(...sizes.flat().map(([w]) => w));
-  const H = Math.max(...sizes.flat().map(([, h]) => h));
-  (['lab', 'workshop'] as const).forEach((room, r) => boxes[r]!.forEach((b, n) => {
-    const [w, h] = sizes[r]![n]!;
-    const px = shrink(s, b, w, h);
-    despill(px, w, h, true);
-    const all = new Uint8ClampedArray(W * H * 4);
-    const x0 = Math.floor((W - w) / 2);
-    for (let j = 0; j < h; j++) all.set(px.subarray(j * w * 4, (j + 1) * w * 4), ((H - h + j) * W + x0) * 4);
-    keep(`bench:${room}:${n}`, all, W, H, 0, 0);
-  }));
-  report.push(`benches: 2 rows of 5, ${(1 / k).toFixed(1)} sheet pixels to a game pixel, each ${W} × ${H}`);
+  // The places in the base's rooms, as the Rooms, Research and Workshop tabs show them, each empty or with what is in
+  // it: the benches, the beds, the racks of shelves, the cells, the psi lab's chairs, the radars and the missile
+  // defence. These sheets were all drawn at one size, about 8.4 of their pixels to a pixel of the game's, and are
+  // brought down at that size; every picture of a sheet stands in one box, at the foot of it and in the middle, so
+  // that a place stays where it is whatever is in it. The key that showed through small gaps (between the legs of a
+  // stool) is taken out everywhere, except in a row that glows lavender, whose glow would be taken for it.
+  const DRAWN = 8.4;
+  const places = async (key: string, names: string[][], glowing: readonly number[] = []): Promise<void> => {
+    const s = await open(key);
+    const boxes = grid(s, names.length, names[0]!.length);
+    const sizes = boxes.map((row) => row.map((b) => sized(b, 1 / DRAWN)));
+    const W = Math.max(...sizes.flat().map(([w]) => w));
+    const H = Math.max(...sizes.flat().map(([, h]) => h));
+    names.forEach((row, r) => row.forEach((name, n) => {
+      const [w, h] = sizes[r]![n]!;
+      const px = shrink(s, boxes[r]![n]!, w, h);
+      if (!glowing.includes(r)) despill(px, w, h, true);
+      depink(px, w, h);
+      const all = new Uint8ClampedArray(W * H * 4);
+      const x0 = Math.floor((W - w) / 2);
+      for (let j = 0; j < h; j++) all.set(px.subarray(j * w * 4, (j + 1) * w * 4), ((H - h + j) * W + x0) * 4);
+      keep(name, all, W, H, 0, 0);
+    }));
+    report.push(`${key}: ${names.length} rows of ${names[0]!.length}, each ${W} × ${H}`);
+  };
+  const five = (name: string): string[] => [0, 1, 2, 3, 4].map((n) => `${name}:${n}`);
+  const four = (name: string): string[] => [0, 1, 2, 3].map((n) => `${name}:${n}`);
+  // the laboratory's bench, then the workshop's: empty, someone at it with nothing to do, three ways of being at work
+  await places('benches', [five('bench:lab'), five('bench:workshop')]);
+  // a bed: empty, an operative asleep, one awake, the scientist, the engineer; a rack of shelves, empty to full
+  await places('quarters-stores', [five('bed'), five('shelf')]);
+  // a cell: empty, a skitter, a warder, a drifter; a psi lab chair: empty, training, a strong mind, away on a mission
+  await places('containment-psi', [four('cell'), four('psi')], [1]);
+  // the radar, the long-range radar, the deep radar and the missile defence: quiet along the top, at work below
+  const STATIONS = ['radar', 'longRadar', 'deepRadar', 'defence'];
+  await places('radars-defence', [0, 1].map((r) => STATIONS.map((kind) => `station:${kind}:${r}`)));
 }
 {
-  // 5 by 4: a card for each of the laboratories' projects, in the order in-use/base/technologies-prompt.txt asked for
-  // them, and last the card of a project not yet open to the laboratories. The cards are painted, not drawn on a grid
+  // 5 by 4: a card for each of the laboratories' projects, in the order of ORDER, and last the card of a project not
+  // yet open to the laboratories. The cards are painted, not drawn on a grid
   // of pixels: each is brought down to a quarter of its size, the size of the smallest card the game shows (the tree
   // shows it at half that, which on a sharp screen is its own size)
   const ORDER = [

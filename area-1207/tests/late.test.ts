@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import type { AirWeaponId, Craft, Dir, Dogfight, Intruder, IntruderKind, MapState, Mission, Unit, UnitKind, World } from '../src/state/types.ts';
 import { type Rng, bindRng, makeRng } from '../src/state/rng.ts';
-import { type Battle, type GameEvent, checkOutcome, openBattle, stepUnit, toggleKneel } from '../src/engine/actions.ts';
+import { type Battle, type GameEvent, openBattle, stepUnit, toggleKneel } from '../src/engine/actions.ts';
 import { fall } from '../src/engine/body.ts';
 import { beginAssault, crewAt, endAssault, newCampaign } from '../src/engine/campaign.ts';
 import { stepDogfight, wantedGap } from '../src/engine/dogfight.ts';
@@ -196,16 +196,28 @@ test('psionics: a trained mind with a lens breaks a hostile\'s nerve, or takes i
   const weak = { ...op, stats: { ...op.stats, psiStrength: 20, psiSkill: 10 } };
   assert.ok(psiChance(weak, skitter, 'panic') < psiChance(op, skitter, 'panic'));
   // keep trying until it takes
-  let taken = false;
-  for (let n = 0; n < 40 && !taken; n++) {
-    op.tu = 70;
-    taken = psiAttack(battle, op, skitter, 'control').some((e) => e.type === 'psi' && e.success);
-  }
-  assert.ok(taken);
+  const takeOver = (): GameEvent[] => {
+    for (let n = 0; n < 40; n++) {
+      op.tu = 70;
+      const events = psiAttack(battle, op, skitter, 'control');
+      if (events.some((e) => e.type === 'psi' && e.success)) return events;
+    }
+    return [];
+  };
+  // with another of them still about, the one taken over fights for the squad until the turn ends
+  const spare = unitOf('warder', 12, 0, 0);
+  battle.game.mission.units.push(spare);
+  assert.ok(takeOver().length > 0);
   assert.deepEqual([skitter.charmed, skitter.faction, skitter.tu], [true, 'squad', skitter.stats.timeUnits]);
   assert.equal(op.tu, 70 - PSI_TU.control);
-  // the last of them taken over is the last of them: the mission is won, and it is theirs again
-  assert.ok(checkOutcome(battle).some((e) => e.type === 'ended'));
+  assert.equal(battle.game.mission.outcome, null);
+  battle.game.mission.selectedId = skitter.id;
+  assert.equal(releaseControl(battle).length, 1);
+  assert.deepEqual([skitter.charmed, skitter.faction], [false, 'hostile']);
+  assert.equal(battle.game.mission.selectedId, op.id, 'one handed back is no longer the one selected');
+  // the last of them taken over is the last of them: the mission is won there and then, and it is theirs again
+  spare.health = 0;
+  assert.ok(takeOver().some((e) => e.type === 'ended'));
   assert.equal(battle.game.mission.outcome, 'won');
   assert.deepEqual([skitter.charmed, skitter.faction], [false, 'hostile']);
   const other = unitOf('warder', 11, 4, 2, 0, 6);

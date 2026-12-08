@@ -6,12 +6,13 @@ export type Pt = readonly [number, number];
 
 const parsed = new Map<string, RGBA>();
 
-/** '#rrggbb' or '#rrggbbaa'. */
+/** '#rrggbb' or '#rrggbbaa', or the short '#rgb' and '#rgba'. */
 function rgba(hex: string): RGBA {
   let color = parsed.get(hex);
   if (!color) {
-    const n = (i: number): number => parseInt(hex.slice(i, i + 2), 16);
-    color = [n(1), n(3), n(5), hex.length >= 9 ? n(7) : 255];
+    const long = hex.length <= 5 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
+    const n = (i: number): number => parseInt(long.slice(i, i + 2), 16);
+    color = [n(1), n(3), n(5), long.length >= 9 ? n(7) : 255];
     parsed.set(hex, color);
   }
   return color;
@@ -196,16 +197,8 @@ export class Pix {
     }
   }
 
-  private canvas(data: Uint8ClampedArray<ArrayBuffer>): HTMLCanvasElement {
-    const canvas = document.createElement('canvas');
-    canvas.width = this.w;
-    canvas.height = this.h;
-    canvas.getContext('2d')!.putImageData(new ImageData(data, this.w, this.h), 0, 0);
-    return canvas;
-  }
-
   toSprite(): Sprite {
-    return { lit: this.canvas(this.data), dim: this.canvas(dimmed(this.data)), ox: this.x0, oy: this.y0 };
+    return { lit: canvasOf(this.data, this.w, this.h), dim: canvasOf(dimmed(this.data), this.w, this.h), ox: this.x0, oy: this.y0 };
   }
 }
 

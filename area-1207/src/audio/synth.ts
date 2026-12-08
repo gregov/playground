@@ -61,6 +61,9 @@ function silent(ctx: AudioContext): GainNode {
   return gain;
 }
 
+/** The effects' loudness, all together. */
+const VOLUME = 0.5;
+
 export class Synth {
   enabled = true;
   protected ctx: AudioContext | null = null;
@@ -75,7 +78,8 @@ export class Synth {
         if (!Ctor) return;
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.5;
+        // made silent if the sound is off: what loops (the wind, a fire) is made all the same, and must not be heard
+        this.master.gain.value = this.enabled ? VOLUME : 0;
         this.master.connect(this.ctx.destination);
         // four seconds of noise: long enough that what loops it, the wind and the rest, is not heard repeating
         const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 4, this.ctx.sampleRate);
@@ -92,7 +96,10 @@ export class Synth {
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (on) this.unlock();
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? 0.5 : 0, this.ctx.currentTime, 0.05);
+    if (this.master && this.ctx) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(on ? VOLUME : 0, this.ctx.currentTime, 0.05);
+    }
   }
 
   /** The audio clock, in seconds; 0 before there is sound. */
@@ -288,4 +295,36 @@ export class Synth {
     if (tremble) running.push(this.lfo(gain.gain, tremble[0], volume * tremble[1]));
     return running;
   }
+
+  /** A tone that never stops until what it returns is stopped, through a lowpass, both slowly on the move: for a
+   *  drone too deep and too big to stand still. */
+  loopDrone(out: AudioNode, type: OscillatorType, freq: number, volume: number, motion: Drone): AudioScheduledSourceNode[] {
+    const { ctx } = this;
+    if (!ctx) return [];
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freq;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = motion.cutoff;
+    filter.Q.value = motion.q ?? 0.7;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    osc.connect(filter).connect(gain).connect(out);
+    osc.start();
+    return [osc, this.lfo(osc.frequency, motion.driftRate, motion.drift), this.lfo(filter.frequency, motion.openRate, motion.open)];
+  }
+}
+
+/** How a drone moves: its pitch drifting, and the lowpass it goes through opening and closing, each at its own pace. */
+export interface Drone {
+  /** The pitch drifts this far either way, in Hz, this many times a second. */
+  drift: number;
+  driftRate: number;
+  /** The lowpass sits at this cutoff, in Hz, and opens and closes this far either way, this many times a second. */
+  cutoff: number;
+  open: number;
+  openRate: number;
+  /** How much the lowpass rings at its cutoff, picking out each overtone as it sweeps past. */
+  q?: number;
 }

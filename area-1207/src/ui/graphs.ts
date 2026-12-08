@@ -88,6 +88,9 @@ export function legendHtml(chart: Chart): string {
 /** Wires the crosshair and the readout of each chart inside a container. */
 export function bindCharts(root: HTMLElement): void {
   for (const svg of root.querySelectorAll<SVGSVGElement>('svg[data-chart]')) {
+    // a chart already listened to (the same one shown again) is not listened to twice
+    if (svg.dataset.bound) continue;
+    svg.dataset.bound = '1';
     const data = JSON.parse(svg.dataset.chart!) as { months: string[]; series: Series[]; n: number };
     const cross = svg.querySelector<SVGLineElement>('[data-ref=cross]')!;
     const hit = svg.querySelector<SVGRectElement>('[data-ref=hit]')!;

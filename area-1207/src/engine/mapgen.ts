@@ -647,7 +647,8 @@ function hedgerows(b: Builder, trackTop: readonly number[], keepOpen: readonly n
     for (let i = 0; i < run && x < SITE_W; i++, x++) {
       const level = trackTop[x] === trackTop[Math.max(0, x - 1)] && trackTop[x] === trackTop[Math.min(SITE_W - 1, x + 1)];
       const open = keepOpen.some((k) => Math.abs(k - x) <= 1);
-      if (level && !open && b.floorAt(x, trackTop[x]! - 1, 0) !== F.Scorch) b.edge(x, trackTop[x]!, 0, 0, kind);
+      const free = b.edgeAt(x, trackTop[x]!, 0, 0) === W.None;
+      if (level && !open && free && b.floorAt(x, trackTop[x]! - 1, 0) !== F.Scorch) b.edge(x, trackTop[x]!, 0, 0, kind);
     }
     x += rng.int(2, 4);
   }
@@ -1074,16 +1075,24 @@ function outpost(seed: number, night: boolean): { site: Site; ok: boolean } {
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) {
       const r = roomAt(col, row);
-      if (r !== control && !(col === 1 && row === 2)) {
+      const isControl = col === 1 && row === 0;
+      const isEntry = col === 1 && row === 2;
+      if (!isControl && !isEntry) {
         const stock = rng.pick([[O.Crate, O.Crate, O.Barrel], [O.Machine, O.Console], [O.Console, O.Crate]]);
         for (let n = rng.int(3, 6); n > 0; n--) {
           const x = r.x + rng.pick([0, r.w - 1]);
           const y = r.y + rng.int(0, r.h - 1);
-          if (b.objAt(x, y, 0) === O.None) b.obj(x, y, 0, rng.pick(stock));
+          // along the walls, but not in front of a passage's door
+          const passage = zone(x - 1, y) >= 20 || zone(x + 1, y) >= 20;
+          if (!passage && b.objAt(x, y, 0) === O.None) b.obj(x, y, 0, rng.pick(stock));
         }
       }
-      if (col === 1 && row === 2) continue;
-      b.posts.push({ x: r.x + rng.int(2, 5), y: r.y + rng.int(2, 5), z: 0 });
+      if (isEntry) continue;
+      // a guard's post is somewhere to stand: not on the power source, a console or a crate
+      let post: Cell;
+      do post = { x: r.x + rng.int(2, 5), y: r.y + rng.int(2, 5), z: 0 };
+      while (b.objAt(post.x, post.y, 0) !== O.None);
+      b.posts.push(post);
       b.waypoints.push({ x: r.x + 3, y: r.y + 3, z: 0 });
       b.mustReach.push({ x: r.x + 4, y: r.y + 4, z: 0 });
     }

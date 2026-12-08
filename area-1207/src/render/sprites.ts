@@ -855,8 +855,9 @@ function operative(accent: string, facing: Dir, kneeling: boolean, frame: number
   if (fy >= 0) {
     const from = fx > 0 ? (fy === 0 ? 1 : -1) : fx < 0 ? -4 : -3;
     const width = fx === 0 ? 6 : fy === 0 ? 3 : 5;
-    body.rect(from, head + 3, width, 2, '#ffcf6b');
-    body.px(from, head + 3, '#fff3c4');
+    // the visor is in the operative's colour, as on the imported art
+    body.rect(from, head + 3, width, 2, accent);
+    body.px(from, head + 3, shade(accent, 1.4));
   } else {
     body.rect(-2, head + 5, 4, 1, '#31404f');
   }

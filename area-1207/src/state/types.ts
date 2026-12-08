@@ -40,6 +40,8 @@ export interface Item {
   uses?: number;
   /** A body: the unit it is. */
   unitId?: number;
+  /** A weapon one of them came with: what scores as theirs recovered (the squad's own needlers do not). */
+  theirs?: boolean;
 }
 
 /** Something lying on the ground, and where. */
@@ -235,7 +237,7 @@ export interface Soldier {
   /** The base they are posted to. */
   base: number;
   alive: boolean;
-  /** Picked to go on the next mission. The transport takes four. */
+  /** Picked to go on the next mission, as many as the transport seats. */
   squad: boolean;
   /** What they take on a mission: spoken for on the shelves as it is put in, drawn from the stores at take-off, and
    *  what comes back goes back there. Standard issue (the carbine, its clips, the field vest) is never short. */
@@ -308,8 +310,10 @@ export interface Arrival {
   soldierId?: number;
   /** For an operative moving from another base: the gear of their kit that travels with them, by item. */
   gear?: Record<string, number>;
-  /** For a scientist or an engineer moving from another base: who. */
+  /** For a scientist or an engineer moving from another base: who, and that they are moving, not newly hired (they
+   *  are paid on the way, as an operative is). */
   name?: string;
+  moving?: boolean;
   /** For an aircraft moving from another base: the aircraft itself, kept here while it is on its way. */
   craft?: Craft;
 }
@@ -511,6 +515,8 @@ export interface MonthRecord {
   title: string;
   /** What each region paid, by id. */
   income: Record<string, number>;
+  /** What each region paid the month before, by id: the change is the month's. Missing from older saves. */
+  before?: Record<string, number>;
   /** Pay, upkeep and leases; and everything else spent. */
   maintenance: number;
   spending: number;

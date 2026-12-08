@@ -148,6 +148,17 @@ test('hiring: a bed first, the money second, and then a day or two until they co
   assert.equal(hire(world, 'engineer'), 'Not enough money');
 });
 
+test('letting someone go: one of those with nothing to do, never one at work', () => {
+  const { world } = fresh();
+  const staff = here(world).staff.scientists;
+  assert.equal(startProject(world, 'beam', staff), null);
+  assert.equal(release(world, 'scientist'), 'Every scientist here is at work: take one off a project first');
+  assert.equal(here(world).staff.scientists, staff);
+  setScientists(world, 'beam', staff - 1);
+  assert.equal(release(world, 'scientist'), null);
+  assert.deepEqual([here(world).staff.scientists, here(world).research[0]!.scientists], [staff - 1, staff - 1]);
+});
+
 test('an aircraft on order needs a hangar of its own, and comes in five days', () => {
   const { world, rng } = fresh();
   assert.equal(orderCraft(world, 'kestrel'), 'No hangar for it');
@@ -269,6 +280,20 @@ test('the workshop: several jobs at once, each paid for one by one as work on it
   here(world).stores.grenade = 0;
   assert.equal(buy(world, 'grenade'), 'Not enough money');
   assert.equal(canMake(world, 'beamer'), 'Not enough money');
+});
+
+test('the workshop: the hours left over when one is finished go on to the next', () => {
+  const { world, rng } = fresh();
+  here(world).stores = { alloys: 40 };
+  world.research.done.push('beam');
+  const beamer = ITEMS.find((i) => i.id === 'beamer')!;
+  assert.equal(startJob(world, 'beamer', 3, 4), null);
+  pass(world, rng, 1);
+  const job = here(world).jobs[0]!;
+  // two beam carbines' hours, all but this hour's: this hour finishes both, and the third is paid for and begun
+  job.progress = 2 * beamer.hours - job.engineers;
+  assert.equal(pass(world, rng, 1).filter((e) => e.type === 'made').length, 2);
+  assert.deepEqual([job.made, here(world).stores.beamer, here(world).stores.alloys], [2, 2, 40 - 3 * 4]);
 });
 
 /** Sends the transport to a wreck in France and waits until it is overhead. */

@@ -13,7 +13,7 @@ It is an original game in the tradition of the 1990s games of that shape: the ru
 and art are its own.
 
 Built with TypeScript, Vite, the HTML canvas and Tailwind CSS. Every sound, and the music, is made with the Web Audio API.
-The sprites are pixel art drawn by hand, with an image model, on sheets kept in `assets/in-use/`;
+The sprites are pixel art drawn by hand, with an image model, on sheets kept in `assets/sheets/`;
 `npm run art` cuts them to the game's own size and packs them into one picture, `src/art/atlas.png`. What
 has no picture there (the markers over the map, the glow of a lamp) is drawn in code when the page loads,
 as every sprite once was; so is everything, if the picture cannot be loaded. [assets/README.md](assets/README.md) lists the sheets, and what
@@ -27,7 +27,7 @@ npm run dev       # play at the address Vite prints
 npm test          # the rules, checked by Node's own test runner
 npm run build     # type-check, then write the static site to dist/
 npm run preview   # serve dist/ locally
-npm run art       # after a change to the sheets in assets/in-use/: cut them again into src/art/, then build
+npm run art       # after a change to the sheets in assets/sheets/: cut them again into src/art/, then build
 npm run assets    # one example of every sprite and sound, as the game shows it, into assets/generated/
 npm run figures   # the manual's pictures, drawn with the game's sprites and renderer, into docs/images/
 ```
@@ -112,7 +112,7 @@ src/
   audio/
     synth.ts               the instrument: oscillators and filtered noise, shaped; their tuning, thirteen to the octave
     sfx.ts                 footsteps, shots, doors, alarms, fire; the voices of the three kinds of them
-    places.ts              what runs under it all: the base's air, each terrain by day and night (the map is quiet)
+    places.ts              what runs under it all: the map's wind and drone, the base's air, each terrain by day and night
     music.ts               the music: one tune through all of it, each screen's piece, and what each follows
   ui/
     app.ts                 the top: which screen is showing, saving and loading
@@ -140,6 +140,7 @@ tests/
   staff.test.ts            scientists and engineers by name, through hiring, moving and transfers
   tree.test.ts             the research tree, what a finding opens, the archive's figures
   markdown.test.ts         the manual's renderer, and every link in the manual
+  sound.test.ts            what a mission sounds like: the ground, day or night, sirens in a town
 ```
 
 `state` is serialisable as it stands, `engine` changes it and reports what happened as a list of events,

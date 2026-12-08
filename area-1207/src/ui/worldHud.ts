@@ -83,7 +83,7 @@ const TEMPLATE = `
     <span class="ml-auto flex flex-wrap items-center gap-1" data-ref="speeds">
       <button class="btn" data-act="funding" title="What each region pays, and how that changed last month">Funding</button>
       <button class="btn" data-act="graphs" data-arg="0" title="Month by month: activity, income and the accounts">Graphs</button>
-      <button class="btn" data-act="newBase" title="Dig another base: choose where on the globe">New base</button>
+      <button class="btn" data-act="newBase" data-ref="newBase" aria-pressed="false" title="Dig another base: choose where on the globe">New base</button>
       <span class="mx-1 h-5 w-px bg-edge-hi"></span>
       ${SPEED_NAMES.map((name, n) => `<button class="btn" data-act="speed" data-arg="${n}" title="${n === 0 ? 'Stop the clock (Space)' : `Each second, the clock moves on by ${name} (${n})`}">${
         n === 0 ? '❚❚' : `<span class="short:hidden">${name}</span><span class="hidden short:inline">${SHORT_NAMES[n]}</span>`}</button>`).join('')}
@@ -189,8 +189,19 @@ export class WorldHud {
     this.root = root;
     root.innerHTML = TEMPLATE;
     for (const el of root.querySelectorAll<HTMLElement>('[data-ref]')) this.refs[el.dataset.ref!] = el;
+    // A button can be drawn again between the press and the release (the fight's, as the gap changes): the click then
+    // reaches neither, and goes to the one that took the place of the one pressed.
+    let pressed: HTMLElement | null = null;
+    root.addEventListener('pointerdown', (event) => {
+      pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    });
     root.addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      let button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      const was = pressed;
+      pressed = null;
+      if (!button && was && !was.isConnected) {
+        button = [...root.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.dataset.act === was.dataset.act && b.dataset.arg === was.dataset.arg) ?? null;
+      }
       if (!button || (button as HTMLButtonElement).disabled) return;
       (button as HTMLButtonElement).blur();
       onCommand(button.dataset.act!, Number(button.dataset.arg ?? 0));
@@ -293,15 +304,21 @@ export class WorldHud {
     } else if (selected?.kind === 'site') {
       const site = siteById(world, selected.id);
       if (site?.known) {
-        const squad = squadFor(world);
+        // each transport takes the squad of its own base: one line for each base that has one
+        const transports = world.craft.filter((c) => CRAFT[c.kind].seats > 0);
+        const bases = [...new Map(transports.map((c) => [homeOf(world, c).id, c])).values()];
+        const names = (craft?: Craft): string => squadFor(world, craft).map((s) => s.name.split(' ').pop()).join(', ') || 'nobody';
+        const squads = bases.length > 1
+          ? bases.map((c) => `<p class="m-0 text-phos-dim">Squad at ${homeOf(world, c).name}: ${names(c)}.</p>`).join('')
+          : `<p class="m-0 text-phos-dim">Squad: ${names(bases[0])}.</p>`;
         html = `
           <p class="m-0 uppercase tracking-widest ${siteWords(site).tone}">${siteWords(site).title}</p>
           <p class="m-0 text-phos-dim">${regionById(site.region)?.name ?? 'Open country'}: ${site.cause === 'outpost' ? 'underground' : GROUND_WORDS[site.cause === 'terror' ? 'town' : terrainAt(site)]}, ${site.cause === 'outpost' || inDaylight(site, world.time) ? 'in daylight' : 'in the dark'}.
             ${siteWords(site).line}
             ${Number.isFinite(site.expires) ? `Gone in ${span(site.expires - world.time)}.` : ''}</p>
-          <p class="m-0 text-phos-dim">Squad: ${squad.map((s) => s.name.split(' ').pop()).join(', ') || 'nobody'}.</p>
+          ${squads}
           <div class="flex flex-col gap-1 uppercase tracking-widest">
-            ${world.craft.filter((c) => CRAFT[c.kind].seats > 0).map((c) =>
+            ${transports.map((c) =>
               c.status === 'onStation' && c.target?.kind === 'site' && c.target.id === site.id
                 ? `<button class="btn btn-go" data-act="assault" data-arg="${c.id}">Begin the assault</button>`
                 : send(c, `Send ${c.name} with the squad`)).join('') || '<span class="text-phos-dim">No transport</span>'}
@@ -348,6 +365,11 @@ export class WorldHud {
   }
 
   /** The map while the base has no place yet: a word on what to do, and nothing else to look at. */
+  /** Shows whether the map is waiting for a click to say where a new base goes. */
+  setFounding(on: boolean): void {
+    this.ref('newBase').setAttribute('aria-pressed', String(on));
+  }
+
   setSiting(on: boolean): void {
     this.ref('siting').classList.toggle('hidden', !on);
     this.ref('siting').classList.toggle('flex', on);
@@ -524,7 +546,10 @@ export class WorldHud {
     const rows = AREAS.map((area) => {
       const regions = area.regions.map((id) => world.regions.find((r) => r.id === id)!).filter(Boolean);
       return `<tr><td colspan="3" class="pt-2 uppercase tracking-widest text-amber">${area.name}</td></tr>` + regions.map((r) => {
-        const change = last && before ? (last.income[r.id] ?? 0) - (before.income[r.id] ?? 0) : null;
+        // the change at the last reckoning: from what it paid before it, kept with the month, or in an older save
+        // from the month before that
+        const was = last?.before?.[r.id] ?? before?.income[r.id];
+        const change = last && was !== undefined ? (last.income[r.id] ?? 0) - was : null;
         const tone = change === null || change === 0 ? 'text-phos-dim' : change > 0 ? 'text-ice' : 'text-alert';
         return `<tr><td class="text-phos-dim">${regionById(r.id)?.name ?? r.id}${r.withdrawn ? ' <span class="text-alert">· has made its deal with them</span>' : ''}</td>
           <td class="text-right tabular-nums">${money(r.funding)}</td>
@@ -574,7 +599,8 @@ export class WorldHud {
 
   /** The transport has reached a site. */
   showArrival(world: World, craft: Craft, site: Site): void {
-    const squad = squadFor(world);
+    // those aboard are the squad of the transport's own base, whichever base is being looked at
+    const squad = squadFor(world, craft);
     const words = siteWords(site);
     const dark = site.cause !== 'outpost' && !inDaylight(site, world.time);
     this.dialog(`
@@ -589,11 +615,13 @@ export class WorldHud {
 
   /** A raider has landed at the base. */
   showBaseAttack(world: World): void {
+    const base = baseById(world, world.raidBase) ?? here(world);
+    const last = world.bases.length <= 1;
     this.dialog(`
-      ${titled(`${here(world).name} is under attack`, 'text-base text-alert [text-shadow:0_0_10px_currentColor]')}
+      ${titled(`${base.name} is under attack`, 'text-base text-alert [text-shadow:0_0_10px_currentColor]')}
       <p class="m-0 normal-case leading-relaxed tracking-normal">They have found the base, and a barge has put its crew down at the hangar doors.
         Everyone at the base who can carry a gun turns out, those picked for the squad first: up to twelve, with what their kits ask for.
-        If they are beaten, or the base is given up, it is lost, and with it the campaign.</p>
+        If they are beaten, or the base is given up, it is lost with everyone and everything in it${last ? ', and with it the campaign' : ''}.</p>
       ${actions('<button class="btn btn-go" data-act="defend">Defend the base</button>')}`);
   }
 
@@ -633,6 +661,7 @@ export class WorldHud {
     const list = [
       ...opens.projects.map((p) => `research: ${p.toLowerCase()}`),
       ...opens.items.map((i) => `the workshop: ${i.toLowerCase()}`),
+      ...opens.gear.map((g) => `the squad: ${g.toLowerCase()}`),
       ...opens.rooms.map((r) => `the base: ${r.toLowerCase()}`),
     ];
     this.dialog(`
@@ -670,7 +699,8 @@ export class WorldHud {
   /** The end of a month: the rating and what the regions make of it, what each region pays now, and what the base cost. */
   showMonth(world: World, report: MonthReport): void {
     const ledger = report.ledger;
-    const spent = ledger.purchases + ledger.construction + ledger.manufacture + ledger.transfers + ledger.fuel + ledger.repairs;
+    // what was spent besides the month's bill: fuel is in the bill, above
+    const spent = ledger.purchases + ledger.construction + ledger.manufacture + ledger.transfers + ledger.repairs;
     const net = report.income - report.salaries - report.upkeep - report.leases - ledger.fuel;
     const paid = world.regions.reduce((sum, r) => sum + r.funding, 0);
     const warn = paid < world.baseline * (CUTOFF + 0.15)
@@ -709,7 +739,7 @@ export class WorldHud {
           ${breakdown.rooms.map((x) => line(`${x.label} · ${x.count} at ${money(x.each)}`, money(-x.count * x.each))).join('')}
           ${breakdown.craft.map((x) => line(x.label, money(-x.amount))).join('')}
           ${line('Fuel, by the hour flown', money(-ledger.fuel))}
-          ${line('Repairs (paid when they are done)', money(-ledger.repairs))}
+          ${line('Repairs (paid when they begin)', money(-ledger.repairs))}
         </table></details>
       ${warn}
       ${actions('<button class="btn btn-go" data-act="closeDialog">Continue</button>')}`, 'report');
