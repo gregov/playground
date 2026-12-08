@@ -10,8 +10,9 @@ import { accuracyOf, bodiesOf, modeOf, modesOf, muzzleOf, shotCost, shotOdds } f
 import { INTRUDERS } from '../engine/fleet.ts';
 import { dirTowards } from '../engine/grid.ts';
 import { hostileInView } from '../engine/combat.ts';
-import { gunIn, roundsIn } from '../engine/items.ts';
-import { MAP_LEGEND, knownGround, mapText } from '../engine/known.ts';
+import { gunIn, isUp, roundsIn } from '../engine/items.ts';
+import { bodyPlace } from '../engine/body.ts';
+import { MAP_LEGEND, knownGround, mapText, shotsFrom } from '../engine/known.ts';
 import { canSeeUnit } from '../engine/los.ts';
 import { SPEED_NAMES } from '../engine/world.ts';
 import type { Game, JournalEntry } from './game.ts';
@@ -30,13 +31,38 @@ export interface AgentHost {
   roots: Record<'title' | 'map' | 'base' | 'ground', HTMLElement>;
 }
 
-/** What an order came to: whether it was taken, why not if not, what the game said, and what happened. */
+/** One of the squad, in short: where it stands and what it has left. */
+export interface Placed {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  facing: number;
+  tu: number;
+  energy: number;
+  health: number;
+  up: boolean;
+}
+
+/** What an order came to: whether it was carried out, why not if not, what the game said, what happened, and on the
+ *  ground, the unit given the order and the whole squad as they are afterwards (no need to ask `state()` again). */
 export interface Outcome {
   ok: boolean;
   reason?: string;
   said: string[];
   events: JournalEntry[];
+  unit?: Placed;
+  squad?: Placed[];
 }
+
+/** Every call, in a line each: `area1207.agent.help()`. */
+const HELP = [
+  'Anywhere: screen() · buttons() · press(act, arg?) · state() · events(since) · idle() · instant(on) · help()',
+  'Ground, looking: map(z, window?, compact?) · reach(id) · route(id, cell) · odds(id, targetId, { mode, from }) · lookFrom(id, cell, mode?)',
+  'Ground, orders: select(id) · move(id, cell) · moveSquad(id, cell, { leave, minHealth }) · fire(id, targetId or cell, mode) · throwAt(id, cell) · face(id, cell) · treat(medicId, patientId) · act(id, button, arg, cell?) · endTurn() · resetTurn()',
+  'Map: state() · dialog() · press(act, arg) · waitFor({ hours, speed })',
+  'A cell is { x, y, z }. A mode is snap, aimed or auto. Orders resolve once they have played out, with ok, reason, said, events, unit and squad.',
+] as const;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,6 +100,11 @@ export class Agent {
     });
   }
 
+  /** Every call, in a line each. */
+  help(): readonly string[] {
+    return HELP;
+  }
+
   /** Waits until nothing is playing out on the ground. */
   async idle(): Promise<void> {
     await this.host.game.whenSettled();
@@ -95,10 +126,36 @@ export class Agent {
   }
 
   /** One level of the site as text, as far as it has been seen, with what its characters mean; a window of it if
-   *  asked for. */
-  map(z = 0, window?: { x0: number; y0: number; x1: number; y1: number }): { legend: readonly string[]; rows: string[] } {
+   *  asked for. With walls, two characters to a cell each way; `compact`, one to a cell and no walls. The rows and
+   *  the legend hold letters and plain signs only. */
+  map(z = 0, window?: { x0?: number; y0?: number; x1?: number; y1?: number }, compact = false): {
+    layout: string; legend: readonly (readonly [string, string])[]; rows: string[];
+  } {
     const battle = this.need();
-    return { legend: MAP_LEGEND, rows: mapText(battle, z, window) };
+    const { map } = battle.game.mission;
+    const x0 = window?.x0 ?? 0;
+    const y0 = window?.y0 ?? 0;
+    return {
+      layout: compact
+        ? `One character to a cell. Row r is y ${y0} plus r, column c is x ${x0} plus c. Walls are left out: route() knows them.`
+        : `Two characters to a cell. Cell (x, y) is at row 2(y minus ${y0}) plus 1, column 2(x minus ${x0}) plus 1, counting from 0. The character above it is its north wall, the one to its left its west wall.`,
+      legend: MAP_LEGEND,
+      rows: mapText(battle, Math.max(0, Math.min(map.levels - 1, z)), window, compact),
+    };
+  }
+
+  /** How each hostile in view would look from a cell, before going there: in sight or not, the chance of a hit with
+   *  that kind of shot, and whether what is left after the walk and turning to it pays for the shot. With the walk
+   *  there, or why there is none. */
+  lookFrom(unitId: number, at: Cell, mode?: FireMode): Record<string, unknown> {
+    const battle = this.need();
+    const unit = this.squadUnit(battle, unitId);
+    const here = at.x === unit.x && at.y === unit.y && at.z === unit.z;
+    const plan = here ? null : planMove(battle, unit, at);
+    return {
+      walk: here ? { tu: 0, tuLeft: unit.tu } : plan ? { tu: plan.total, affordable: plan.affordable === plan.steps.length, tuLeft: unit.tu - plan.total } : { reason: whyNoWay(battle, unit, at) },
+      targets: shotsFrom(battle, unit, at, mode, plan),
+    };
   }
 
   /** Where an operative can get to this turn, and for how many time units: every cell, nearest first. */
@@ -160,7 +217,7 @@ export class Agent {
 
   /** Picks an operative. */
   async select(unitId: number): Promise<Outcome> {
-    return this.order(() => this.host.game.pick(unitId));
+    return this.order(() => this.host.game.pick(unitId), unitId);
   }
 
   /** An operative walks to a cell. */
@@ -171,19 +228,49 @@ export class Agent {
       if (plan.affordable === 0) return plan.tired ? 'Too tired to go on' : 'Not enough time units';
       this.host.game.clickCell(to);
       return null;
-    }));
+    }), unitId);
   }
 
-  /** An operative walks to a cell and the rest of the squad follows, as with Shift held: with no hostile in view. */
-  async moveSquad(unitId: number, to: Cell): Promise<Outcome> {
+  /** An operative walks to a cell and the rest of the squad follows, as with Shift held: with no hostile in view.
+   *  `leave` names those who stay where they are; `minHealth` (a share of their full health, 0.5 for half) leaves
+   *  behind those hurt worse than that. Those marked done stay too, as on the screen. */
+  async moveSquad(unitId: number, to: Cell, options: { leave?: number[]; minHealth?: number } = {}): Promise<Outcome> {
     return this.order(() => this.withUnit(unitId, (battle, unit) => {
       if (hostileInView(battle)) return 'Not with a hostile in view: one at a time now';
       const plan = planMove(battle, unit, to);
       if (!plan) return whyNoWay(battle, unit, to);
       if (plan.affordable === 0) return plan.tired ? 'Too tired to go on' : 'Not enough time units';
-      this.host.game.clickCell(to, 0, true);
+      const leave = new Set(options.leave ?? []);
+      const least = options.minHealth ?? 0;
+      this.host.game.clickCell(to, 0, true, (u) => !leave.has(u.id) && u.health >= least * u.stats.health);
       return null;
-    }));
+    }), unitId);
+  }
+
+  /** A medic treats someone with a medkit: themselves, or someone of the squad right next to them, standing or
+   *  lying. The medkit is taken into a free hand first, from wherever it is carried, as its box on the screen does. */
+  async treat(medicId: number, patientId: number): Promise<Outcome> {
+    return this.order(() => this.withUnit(medicId, (battle, medic) => {
+      const { mission } = battle.game;
+      const patient = mission.units.find((u) => u.id === patientId && u.faction === 'squad');
+      if (!patient || patient.health <= 0) return 'Nobody of the squad to treat by that id';
+      const where = (u: typeof medic): string | null => {
+        const usable = (i: { kind: string; uses?: number } | null): boolean => i?.kind === 'medkit' && (i.uses ?? 0) > 0;
+        const hand = ([u.hand, u.hand === 0 ? 1 : 0] as const).find((n) => usable(u.hands[n]));
+        if (hand !== undefined) return `hand:${hand}`;
+        const belt = u.belt.findIndex(usable);
+        if (belt >= 0) return `belt:${belt}`;
+        const pack = u.pack.findIndex(usable);
+        return pack >= 0 ? `pack:${pack}` : null;
+      };
+      const place = where(medic);
+      if (!place) return `${medic.name} has no medkit with uses left`;
+      const lying = !isUp(patient) ? bodyPlace(mission, patient.id)?.cell : null;
+      const cell = lying ?? { x: patient.x, y: patient.y, z: patient.z };
+      this.host.game.press('use', place);
+      this.host.game.clickCell(cell);
+      return null;
+    }), medicId);
   }
 
   /** An operative fires at someone in view (by id) or at a cell, with that kind of shot. */
@@ -194,7 +281,7 @@ export class Agent {
       this.host.game.press(mode as HudAction);
       this.host.game.clickCell({ x: at.x, y: at.y, z: at.z });
       return null;
-    }));
+    }), unitId);
   }
 
   /** An operative throws what is in its hand at a cell. */
@@ -203,7 +290,7 @@ export class Agent {
       this.host.game.press('throw');
       this.host.game.clickCell(at);
       return null;
-    }));
+    }), unitId);
   }
 
   /** An operative turns to face a cell. */
@@ -211,7 +298,7 @@ export class Agent {
     return this.order(() => this.withUnit(unitId, () => {
       this.host.game.clickCell(at, 2);
       return null;
-    }));
+    }), unitId);
   }
 
   /** A button of the panels on the ground, for an operative: 'kneel', 'door', 'reload', 'reserve' (Keep), 'hold'
@@ -221,7 +308,7 @@ export class Agent {
       this.host.game.press(action as HudAction, arg);
       if (then) this.host.game.clickCell(then);
       return null;
-    }));
+    }), unitId);
   }
 
   /** The squad's turn ends: the other side's turn plays out, and the order comes back when the squad's begins. */
@@ -305,6 +392,7 @@ export class Agent {
   private withUnit(unitId: number, give: (battle: Battle, unit: NonNullable<ReturnType<typeof selectedUnit>>) => string | null): string | null {
     const battle = this.battle();
     if (!battle) return 'No mission on the ground';
+    this.host.game.clearArmed();
     if (battle.game.mission.selectedId !== unitId) {
       const refused = this.host.game.pick(unitId);
       if (refused) return refused;
@@ -314,21 +402,51 @@ export class Agent {
     return give(battle, unit);
   }
 
-  /** Gives an order, listens to what the game says while it plays out, and comes back once it has. */
-  private async order(give: () => string | null): Promise<Outcome> {
+  /** Gives an order, listens to what the game says while it plays out, and comes back once it has. An order the game
+   *  turned down (a line in red in the log, and nothing changed) comes back as not done, with that line as the reason.
+   *  On the ground, the unit given it and the whole squad come back as they are afterwards. */
+  private async order(give: () => string | null, unitId?: number): Promise<Outcome> {
     const game = this.host.game;
     const said: string[] = [];
+    const refusals: string[] = [];
     const from = game.journalSince(0).at(-1)?.seq ?? 0;
-    game.listen((text) => said.push(text));
+    const before = JSON.stringify(this.placed());
+    game.listen((text, tone) => {
+      said.push(text);
+      if (tone === 'bad') refusals.push(text);
+    });
     try {
       const refused = give();
-      if (refused) return { ok: false, reason: refused, said, events: [] };
+      if (refused) return { ok: false, reason: refused, said, events: [], ...this.after(unitId) };
       await sleep(0);
       await game.whenSettled();
-      return { ok: true, said, events: game.journalSince(from) };
+      const events = game.journalSince(from);
+      // nothing moved, and nothing happened but the game saying no
+      const unchanged = JSON.stringify(this.placed()) === before && events.every((e) => e.event.type === 'denied');
+      if (unchanged && refusals.length) {
+        game.clearArmed();
+        return { ok: false, reason: refusals[0]!.replace(/\.$/, ''), said, events, ...this.after(unitId) };
+      }
+      return { ok: true, said, events, ...this.after(unitId) };
     } finally {
       game.listen(null);
     }
+  }
+
+  /** The squad as it stands, in short; nothing off the ground. */
+  private placed(): Placed[] {
+    const battle = this.battle();
+    if (!battle) return [];
+    return battle.game.mission.units.filter((u) => u.faction === 'squad').map((u) => ({
+      id: u.id, x: u.x, y: u.y, z: u.z, facing: u.facing, tu: u.tu, energy: u.energy, health: u.health, up: isUp(u),
+    }));
+  }
+
+  private after(unitId?: number): { unit?: Placed; squad?: Placed[] } {
+    const squad = this.placed();
+    if (squad.length === 0) return {};
+    const unit = squad.find((u) => u.id === unitId);
+    return unit ? { unit, squad } : { squad };
   }
 
   /** The buttons a player can see on the screen on show. */

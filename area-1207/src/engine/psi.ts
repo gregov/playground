@@ -70,6 +70,8 @@ export function psiAttack(battle: Battle, unit: Unit, target: Unit, how: 'panic'
 
 /** The squad's turn is over: those it took over go back to their own side. */
 export function releaseControl(battle: Battle): GameEvent[] {
+  // with the site cleared and being searched, one taken over is held until the mission ends
+  if (battle.game.mission.cleared) return [];
   const freed = freeCharmed(battle.game.mission);
   return freed.length > 0 ? [{ type: 'released', unitIds: freed }] : [];
 }

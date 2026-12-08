@@ -23,7 +23,7 @@ import { arcOf, blastAt, burnFuses, cannotThrow, prime, throwAim, throwCost, thr
 import { GEAR, PRIME_TU, throwRange } from '../src/engine/items.ts';
 import { canSeeCell, canSeeUnit, eyeOf } from '../src/engine/los.ts';
 import { generateSite } from '../src/engine/mapgen.ts';
-import { knownGround, mapText } from '../src/engine/known.ts';
+import { MAP_LEGEND, knownGround, mapText, shotsFrom } from '../src/engine/known.ts';
 import { newGame, summarize, surveyed } from '../src/engine/mission.ts';
 import { findPath, findReach, tryStep } from '../src/engine/movement.ts';
 import { COST, F, KINDS, O, OBJECTS, W } from '../src/engine/tiles.ts';
@@ -962,9 +962,31 @@ test('what a program is told is what the squad knows: no hostile out of view, no
   assert.ok(!known.inView.some((u) => u.id === hidden.id), 'never the one out of sight');
   const rows = mapText(battle, 0);
   assert.equal(rows.length, 24, 'two rows to a cell');
-  assert.equal(rows[19]![7], '1', 'the operative, by its place on the roster');
+  assert.equal(rows[19]![7], '0', 'the operative, by its id');
   assert.equal(rows[12]![7], 'D', 'the door, on the north edge of its cell');
   assert.equal(rows[23]![21], '?', 'behind it, not seen');
   assert.ok(!rows.join('').includes('H') || battle.spotted.has(seen.id), 'a hostile only if in view');
   assert.equal(rows.filter((r) => r.includes('H')).length, battle.spotted.has(seen.id) ? 1 : 0);
+  // plain characters only: some tools take = & and ; for something else
+  for (const text of [...rows, ...MAP_LEGEND.flat()]) assert.ok(!/[=&;]/.test(text), text);
+  const compact = mapText(battle, 0, undefined, true);
+  assert.deepEqual([compact.length, compact[9]!.length, compact[9]![3]], [12, 12, '0'], 'one character to a cell');
+});
+
+test('how each hostile in view would look from another cell: in sight or not, the chance, the time left', () => {
+  const map = field(12, 12, 1);
+  const op = soldier(0, 5, 9, 0, 0);
+  const target = skitter(1, 5, 4);
+  const battle = battleOn(map, op, target);
+  assert.ok(battle.spotted.has(target.id));
+  const [here] = shotsFrom(battle, op, op, 'snap');
+  assert.ok(here!.sees && here!.chance! > 0 && here!.canFire, 'from where it stands');
+  // a wall across the north edge of row 7, two cells wide: from behind it, out of sight
+  for (const x of [1, 2, 3]) map.wallN[idx(map, x, 7, 0)] = W.Plaster;
+  map.wallW[idx(map, 4, 7, 0)] = W.Plaster;
+  const [behind] = shotsFrom(battle, op, { x: 2, y: 7, z: 0 }, 'snap');
+  assert.equal(behind!.sees, false);
+  assert.equal(behind!.chance, null);
+  const [near] = shotsFrom(battle, op, { x: 5, y: 7, z: 0 }, 'snap');
+  assert.ok(near!.sees && near!.tuLeft! < op.tu && near!.tuLeft! > 0, 'walking there costs time units');
 });

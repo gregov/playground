@@ -459,8 +459,7 @@ export function recovery(mission: Mission): Recovery {
   for (const unit of squad) (leavingIds.has(unit.id) && unit.health > 0 ? result.home : result.lost).push(unit.id);
   if (won) {
     result.alloys = mission.alloys;
-    // a secured site gives up its power source, whether or not the squad saw it before the last of them fell
-    result.cores = mission.objectives.some((o) => o.id === 'core') ? 1 : 0;
+    result.cores = mission.objectives.some((o) => o.id === 'core' && o.done) ? 1 : 0;
   }
   return result;
 }

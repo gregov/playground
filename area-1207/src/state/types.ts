@@ -217,6 +217,10 @@ export interface Mission {
   level: number;
   /** What kind of mission it is. */
   kind: MissionKind;
+  /** Every one of them is down, but the order to find their power source (or their control room) is still open:
+   *  the mission goes on, with nobody to fight, until it is found. Those knocked out stay down meanwhile, and one taken
+   *  over with the psi lens stays the squad's. */
+  cleared?: boolean;
 }
 
 /** A game with a mission under way: what the tactical rules work on. */

@@ -28,6 +28,7 @@ import {
 } from '../engine/kit.ts';
 import { onLandingZone, summarize, surveyed } from '../engine/mission.ts';
 import { canSeeUnit } from '../engine/los.ts';
+import { shotsFrom } from '../engine/known.ts';
 import { COST, F, FLOORS, O, OBJECTS, WALLS } from '../engine/tiles.ts';
 import type { Place as SoundPlace, Sfx, Them } from '../audio/sfx.ts';
 import { placeOf } from '../audio/places.ts';
@@ -132,7 +133,7 @@ export interface JournalEntry {
 /** Events too small to be worth an entry: a footstep, a turn on the spot, ground coming into view. */
 const UNRECORDED = new Set<GameEvent['type']>(['step', 'turn', 'revealed']);
 /** Events everyone knows of, seen or not. */
-const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted']);
+const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted', 'cleared']);
 
 export class Game {
   /** How the mission's place sounds, and where their power source is (a cell index, or -1): worked out on entering. */
@@ -216,6 +217,8 @@ export class Game {
   /** A walk is for the whole squad: with Shift held at the click, or with the Squad button on (for a touch screen). */
   private squadMode = false;
   private shiftHeld = false;
+  /** For a walk for the whole squad given by a program: who among the others goes. */
+  private follows: ((unit: Unit) => boolean) | null = null;
   private pinch = 0;
   private wheel = 0;
   private time = 0;
@@ -318,7 +321,7 @@ export class Game {
   /** A click on a cell of the site, as if the pointer were there: walking, firing what is armed, throwing, turning
    *  (button 2, a right click). With `squad`, a walk is for the whole squad, as with Shift held. The panels over the
    *  site (the card, the site map) are put away first. */
-  clickCell(cell: Cell, button: 0 | 2 = 0, squad = false): void {
+  clickCell(cell: Cell, button: 0 | 2 = 0, squad = false, follows?: (unit: Unit) => boolean): void {
     const battle = this.battle;
     if (!battle || !this.active) return;
     if (this.inventory || this.mapLevel !== null) {
@@ -336,8 +339,18 @@ export class Game {
       return;
     }
     this.shiftHeld = squad;
+    this.follows = follows ?? null;
     this.clickOn(cell, unitAt(battle.game.mission.units, cell.x, cell.y, cell.z), false);
     this.shiftHeld = false;
+    this.follows = null;
+  }
+
+  /** Puts away whatever is armed or waiting for a click (a shot, a throw, a blow, the medkit, a turn), as a right
+   *  click does, so that an order from a program starts from nothing. */
+  clearArmed(): void {
+    if (!this.armed && !this.pending && !this.turnMode && !this.fusing) return;
+    this.disarm();
+    this.afterChange();
   }
 
   /** Picks an operative, as a click on them would; why not, if not. */
@@ -856,39 +869,22 @@ export class Game {
    *  in sight, and the chance of hitting it with the kind of shot marked and the time units left. Also sets the labels
    *  drawn over them. Empty with nobody in view, or nothing to fire. */
   private fromThere(battle: Battle, unit: Unit, plan: MovePlan, cell: Cell): string {
-    const { mission } = battle.game;
-    const { map } = mission;
-    const hostiles = [...battle.spotted].map((id) => mission.units.find((u) => u.id === id))
-      .filter((u): u is Unit => u !== undefined && u.faction === 'hostile' && isUp(u));
-    const held = gunIn(unit);
     const modes = modesOf(unit);
     const mode = modes.includes(this.fireMode) ? this.fireMode : modes[0];
-    if (hostiles.length === 0 || !held || !mode || plan.steps.length === 0) return '';
-    const def = modeOf(unit, mode)!;
-    const cost = shotCost(unit, mode);
-    const last = plan.steps[plan.steps.length - 1]!;
-    const left = unit.tu - plan.total;
-    const fired = Math.max(1, Math.min(def.rounds, roundsIn(held.item)));
+    if (!mode || plan.steps.length === 0) return '';
+    const name = modeOf(unit, mode)!.name.toLowerCase();
     const parts: string[] = [];
-    for (const target of hostiles) {
-      const facing = dirTowards(target.x - cell.x, target.y - cell.y) ?? last.dir;
-      const there: Unit = { ...unit, x: cell.x, y: cell.y, z: cell.z, kneeling: false, facing };
-      const turn = turnSteps(last.dir, facing) * COST.turn;
-      const name = `the ${target.name.toLowerCase()}`;
-      if (!canSeeUnit(map, there, target)) {
-        parts.push(`${name} out of sight`);
+    for (const shot of shotsFrom(battle, unit, cell, mode, plan)) {
+      const who = `the ${shot.name.toLowerCase()}`;
+      const target = battle.game.mission.units.find((u) => u.id === shot.id)!;
+      if (!shot.sees || shot.chance === null) {
+        parts.push(`${who} out of sight`);
         this.previews.push({ cell: target, label: '-', tone: 'bad' });
         continue;
       }
-      // the shot as it would be from there: with the operative's own body moved there, out of its own way
-      const bodies = bodiesOf(map, mission.units.filter((u) => u.faction === 'squad' || battle.spotted.has(u.id)).map((u) => (u.id === unit.id ? there : u)));
-      const body = bodies.find((b) => b.id === target.id);
-      if (!body) continue;
-      const each = shotOdds(map, bodies, unit.id, muzzleOf(map, there), body, accuracyOf(there, mode)).chance;
-      const chance = 1 - (1 - each) ** fired;
-      const short = left - turn < cost;
-      parts.push(`${name} in view, ${def.name.toLowerCase()} ${Math.round(chance * 100)}%${short ? ', but no time left to fire' : ''}`);
-      this.previews.push({ cell: target, label: `${Math.round(chance * 100)}%`, tone: short ? 'bad' : chance >= 0.5 ? 'good' : chance >= 0.2 ? 'warn' : 'bad' });
+      const pct = Math.round(shot.chance * 100);
+      parts.push(`${who} in view, ${name} ${pct}%${shot.canFire ? '' : ', but no time left to fire'}`);
+      this.previews.push({ cell: target, label: `${pct}%`, tone: !shot.canFire ? 'bad' : shot.chance >= 0.5 ? 'good' : shot.chance >= 0.2 ? 'warn' : 'bad' });
     }
     return parts.length ? ` From there: ${parts.join('; ')}.` : '';
   }
@@ -1491,8 +1487,15 @@ export class Game {
           break;
         case 'side':
           this.theirTurn = event.side !== 'squad';
+          // with every one of them down, their turn is only the clock going round
+          if (mission.cleared) break;
           this.sfx.hostileTurn();
           this.hud.banner('Hostile activity', 'bad');
+          break;
+        case 'cleared':
+          this.sfx.objective();
+          this.hud.banner('The site is clear', 'good');
+          this.note(`The last of them is down. Still to do: ${event.text.toLowerCase()}. The mission ends when it is found; those knocked out stay down meanwhile.`, 'warn');
           break;
         case 'newTurn': {
           this.theirTurn = false;
@@ -1530,8 +1533,12 @@ export class Game {
     this.acted = true;
     this.resetArmed = false;
     this.hud.showReport(null);
+    const before = battle.game.mission.outcome;
     this.react(run(battle, unit), true);
-    this.afterChange();
+    // an order of a moment can end the mission too (a blow, a mind taken over, a door or a turn that shows their
+    // power source): then it ends as one played out does, with its sound, the save and the summary
+    if (!before && battle.game.mission.outcome) this.finish();
+    else this.afterChange();
   }
 
   private select(id: number, centre: boolean): void {
@@ -2050,7 +2057,7 @@ export class Game {
   /** Those who follow the selected operative in a walk for the whole squad: everyone else on their feet who is not
    *  marked done for the turn (N leaves someone behind), and none taken over from the other side. */
   private followers(unit: Unit): Unit[] {
-    return squadOf(this.battle!.game.mission).filter((u) => u !== unit && !u.done && !u.charmed);
+    return squadOf(this.battle!.game.mission).filter((u) => u !== unit && !u.done && !u.charmed && (this.follows?.(u) ?? true));
   }
 
   /** The selected operative walks there, and the rest of the squad comes after: only with no hostile in view. */

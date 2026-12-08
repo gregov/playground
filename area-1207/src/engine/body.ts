@@ -233,6 +233,8 @@ export function startOfTurn(battle: Battle, side: Faction): GameEvent[] {
       }
     }
     let woke = false;
+    // while the squad searches a site it has cleared, those of theirs it knocked out are held, and stay down
+    if (isOut(unit) && side !== 'squad' && mission.cleared) continue;
     if (isOut(unit)) {
       unit.stun = Math.max(0, unit.stun - 4);
       if (unit.stun < unit.health) {

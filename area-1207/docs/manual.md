@@ -131,7 +131,7 @@ What follows is one sensible way through the first weeks. Nothing in it is requi
    the site, *Begin the assault*.
 5. **Clear the site carefully.** Move in short hops, keep time units back for reaction fire, kneel
    behind cover, and let the hostiles come to you. The mission is won when the crew is dead, knocked
-   out or taken alive.
+   out or taken alive, and their power source has been found.
 6. **Back at the base (B):** put the AIM-9X Sidewinder from the shelves into one of a Kestrel's two
    bays, in place of its cannon or its AMRAAM (Hangar tab, 3); start research (4); and buy what you
    are short of (Workshop tab, 5).
@@ -1123,7 +1123,7 @@ With a **psi lens** in hand, a trained operative can push at a hostile they can 
 - **Take it over** (Y twice, then click it; 45 TU, and harder): it fights for you until your turn ends.
 
 The stronger and better trained the mind, and the weaker the target's nerve and mind, the likelier the
-push gets through. Taking over the last of them ends the mission.
+push gets through. Taking over the last of them ends the fight.
 
 The **warders push back.** At the start of their turn a warder may push at an operative it can see, and
 a broken nerve is the second way an operative comes to panic. Strong minds and brave operatives resist
@@ -1151,8 +1151,11 @@ lost costs 40 points.
 ### Ending a mission
 
 - **Won:** the site is secured. Everything on it comes home: your wounded, the dead, those knocked out,
-  their alloy, the power source (the site is searched, so it comes home whether or not anyone saw it), and
-  all the gear lying about, theirs and yours. Nothing is left behind by finishing the fight early.
+  their alloy, the power source, and all the gear lying about, theirs and yours. A site is not secured
+  until their power source has been found (their control room, in an outpost): with the last of them
+  down and it still to find, the mission goes on with nobody to fight, until one of the squad sees it.
+  The log says so. Those knocked out stay down meanwhile, and one taken over with the psi lens stays
+  yours. A craft that lost its power source in the crash has none to find.
 - **Pulling out** (*Withdraw the squad* in the menu): only those standing on the landing zone go home,
   with what they carry and what lies there. Everyone else is left behind and lost.
 - **Lost:** if the whole squad falls, the transport is lost with it.

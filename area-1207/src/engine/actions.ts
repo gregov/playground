@@ -23,6 +23,8 @@ export type GameEvent =
   | { type: 'denied'; reason: string }
   | { type: 'revealed'; cells: number }
   | { type: 'objective'; id: ObjectiveId; text: string; at?: Cell }
+  /** The last of them is down, and what is still to be found keeps the mission going: `text` is that order. */
+  | { type: 'cleared'; text: string }
   /** A hostile has come into the squad's view. */
   | { type: 'spotted'; unitId: number }
   | { type: 'fired'; unitId: number; mode: FireMode; weapon: WeaponId; reaction: boolean }
@@ -107,15 +109,20 @@ export function hostilesOf(mission: Mission): Unit[] {
 
 export const denied = (reason: string): GameEvent[] => [{ type: 'denied', reason }];
 
-/** Ends the mission if one side has nobody left on its feet. */
+/** Ends the mission if one side has nobody left on its feet. With the last of them down but their power source (or
+ *  their control room) not found yet, it goes on instead, with nobody to fight, until it is: then it is won. */
 export function checkOutcome(battle: Battle): GameEvent[] {
   const { mission } = battle.game;
   if (mission.outcome) return [];
   if (squadOf(mission).every((u) => u.charmed)) mission.outcome = 'lost';
   else if (hostilesOf(mission).length === 0) {
+    const open = mission.objectives.find((o) => o.id === 'core' && !o.done);
+    if (open) {
+      if (mission.cleared) return [];
+      mission.cleared = true;
+      return [{ type: 'cleared', text: open.text }];
+    }
     mission.outcome = 'won';
-    // a site that is secured is searched: their power source is found, seen in the fight or not
-    for (const objective of mission.objectives) if (objective.id === 'core') objective.done = true;
   }
   // whatever the end, those the squad took over are theirs again
   if (mission.outcome) freeCharmed(mission);
@@ -170,6 +177,8 @@ export function look(battle: Battle): GameEvent[] {
     if (at) objective.at = at;
     events.push({ type: 'objective', id: objective.id, text: objective.text, ...(at ? { at } : {}) });
   }
+  // the site searched once the fight is over: what was still to be found, found, ends it
+  if (mission.cleared) events.push(...checkOutcome(battle));
   return events;
 }
 

@@ -249,7 +249,7 @@ reaches further than a spire.
 is done. The transport takes the squad there, as many of those picked in the base as it seats, with what
 they were given to carry; if nobody is picked, the fittest go. The mission that follows is played on the
 ground. Who comes back, hurt or not, is who is on the roster afterwards, and the wounded mend with time.
-A site that is secured gives up its alloy, the crew's dead and its power source, seen or not.
+A site that is secured gives up its alloy, the crew's dead and its power source, which has to be found first.
 
 **As the months go by** the others send more, and more of them. From the third month the needle comes,
 thin and very fast and hard to hit, which no Kestrel can catch; from the fifth, the spire, huge, with a
@@ -557,7 +557,7 @@ it, and a psi skill that only the psi lab trains, at the end of each month, ten 
 With a **psi lens** in hand, a trained operative can push at a hostile it can see: to break its nerve
 (25 time units; it panics on its own turn), or to take it over until the squad's turn ends (45, and
 harder). The stronger and better trained the mind, and the weaker the target's nerve, the likelier it
-gets through. Taking over the last of them ends the mission. Their warders push back: at the start of
+gets through. Taking over the last of them ends the fight. Their warders push back: at the start of
 their turn, a warder may push at an operative it can see, and a broken nerve is the second way an
 operative comes to panic.
 
@@ -670,8 +670,12 @@ They differ in how much each of those weighs. What one of them sees, all of them
 past one of its own standing in the way of the shot, and a patrol keeps half its time units back to
 react with.
 
-The mission is won when the crew is neutralised and lost when the squad is. The other three orders
-count towards the score.
+The mission is won when the crew is neutralised and, if their craft still has its power source (or their
+outpost its control room), when it has been found; it is lost when the squad is. With the last of them down
+and that still to find, the mission goes on, with nobody to fight, until someone sees it: the log says what
+is left to do, those knocked out stay down, and one taken over with the psi lens stays the squad's.
+Withdrawing is still open, and gives up all but the landing zone. Locating the wreck and getting someone
+inside count towards the score.
 
 ## For agents and scripts
 
@@ -679,15 +683,19 @@ count towards the score.
 pixels (`ui/agent.ts`, with `engine/known.ts`). It tells only what the player could see: the squad in full,
 hostiles and townspeople only while in view, the ground and what lies on it only where it has been seen.
 Every order goes through the same buttons and clicks a player has, and comes back once it has played out,
-as `{ ok, reason?, said, events }`: whether it was taken, why not, what the log said, and what happened.
+as `{ ok, reason?, said, events, unit, squad }`: whether it was carried out (an order the game turns down
+comes back `ok: false` with its words as the reason), what the log said, what happened, and the unit given
+the order and the whole squad as they stand afterwards, with their place and time units. `help()` lists
+every call.
 
 | Call | What it does |
 | --- | --- |
 | `screen()`, `buttons()`, `press(act, arg?)` | the screen on show (title, menu, setup, slots, map, base, ground); the buttons on it; a click on one |
 | `state()` | on the ground: the turn, the squad, who is in view, what lies where, the orders and where they were met. On the map: the date, funds, bases, aircraft, contacts, sites, fights, the last of the log and any dialog |
-| `map(z, window?)` | a level of the site as text, two characters to a cell so that walls have a place, with its legend |
+| `map(z, window?, compact?)` | a level of the site as text: two characters to a cell so that walls have a place, or one with `compact`; the squad drawn by id. Letters and plain signs only (no `=`, `&` or `;`), with its legend |
 | `reach(id)`, `route(id, cell)`, `odds(id, targetId, { mode, from })` | where an operative can get and for what; the way to a cell or why there is none; a shot's chance, its cost, whether the shooter sees, what stops it, from where it stands or another cell |
-| `select`, `move`, `moveSquad`, `fire`, `throwAt`, `face`, `act(id, button, arg, cell?)`, `endTurn`, `resetTurn` | orders by unit and cell |
+| `lookFrom(id, cell, mode?)` | before going there: the walk, and each hostile in view as it would be from that cell, in sight or not, the chance, and whether what is left pays for the shot |
+| `select`, `move`, `moveSquad(id, cell, { leave, minHealth })`, `fire`, `throwAt`, `face`, `treat(medicId, patientId)`, `act(id, button, arg, cell?)`, `endTurn`, `resetTurn` | orders by unit and cell. `moveSquad` leaves behind those named in `leave` and anyone under `minHealth` of their full health (0.5 for half); `treat` takes the medkit into a hand from wherever it is carried |
 | `events(since)` | the journal: what the squad saw happen, numbered, since a given entry |
 | `idle()`, `instant(on)` | wait for whatever is playing out; play orders with no animation |
 | `dialog()`, `waitFor({ hours, speed })` | on the map: the dialog open and its buttons; run the clock until something happens |
@@ -696,7 +704,8 @@ as `{ ok, reason?, said, events }`: whether it was taken, why not, what the log 
 const a = area1207.agent;
 await a.press('skirmish');
 const { squad } = a.state();
-await a.moveSquad(squad[0].id, { x: 12, y: 20, z: 0 });
+await a.moveSquad(squad[0].id, { x: 12, y: 20, z: 0 }, { minHealth: 0.5 });
+a.lookFrom(squad[1].id, { x: 14, y: 18, z: 0 });
 const r = await a.endTurn();      // the other side's turn, played out
 r.events.filter((e) => e.event.type === 'hit');
 ```
