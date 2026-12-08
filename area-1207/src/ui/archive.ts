@@ -1,8 +1,8 @@
 /* The archive's pictures: what an entry is about, drawn with the game's own sprites. The aircraft and the rooms as
  * the base's plan shows them, a hostile on the deck of its craft (standing, walking, and dead), their craft landed
  * in a field, a piece of gear as it was drawn (or, without the art, lying on the floor as the code draws it). A
- * finding shows the hostile it is about, or the aircraft or room it has made possible. The aircraft weapons have no
- * picture: nothing draws them. */
+ * finding shows its card, as the laboratories' tree does; without the art, the hostile it is about, or the aircraft or
+ * room it has made possible. The aircraft weapons have no picture: nothing draws them. */
 
 import type { CraftKind, Dir, FacilityKind, IntruderKind, ItemKind } from '../state/types.ts';
 import type { Atlas } from '../render/sprites.ts';
@@ -36,6 +36,10 @@ export class ArchivePictures {
   /** The picture for an entry, by its key ("craft:kestrel", "finding:skitterLive"), or null if it has none. Each is
    *  drawn the first time it is asked for. */
   of(key: string): Picture | null {
+    // a finding with a card of its own: the card, three times its size
+    const [group, id] = key.split(':') as [string, string];
+    const card = group === 'finding' ? this.card(id, 3) : null;
+    if (card) return card;
     const subject = subjectOf(key);
     if (!subject) return null;
     if (!this.made.has(subject)) {
@@ -57,7 +61,9 @@ export class ArchivePictures {
       const art = name ? artPicture(`item-large:${name}`) : null;
       // a heavy weapon platform, as it stands on the ground
       const platform = group === 'platform' ? trimmed(this.atlas.platform(what as 'cannon' | 'rockets', SW, 0).lit, 1) : null;
-      const src = platform ?? (art ? trimmed(art, 1) : subject ? trimmed(this.draw(subject), 1) : null);
+      // a finding, its card, whole
+      const card = group === 'finding' ? artPicture(`tech:${what}`) : null;
+      const src = platform ?? card ?? (art ? trimmed(art, 1) : subject ? trimmed(this.draw(subject), 1) : null);
       this.made.set(memo, src ? picture(fitted(src, box * 2)) : null);
     }
     return this.made.get(memo)!;
@@ -108,6 +114,30 @@ export class ArchivePictures {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(body, x0, 0, width, end, Math.floor((side - width) / 2) * k, (side - end) * k, width * k, end * k);
       this.made.set(memo, picture(c));
+    }
+    return this.made.get(memo)!;
+  }
+
+  /** The card of one of the laboratories' projects, or of one not yet open to them (`unknown`), `k` times its size,
+   *  or null without the art. The tree shows it at half its size: on a sharp screen, one of the screen's pixels to
+   *  each of the card's. */
+  card(id: string, k = 1): Picture | null {
+    const memo = `card:${k}:${id}`;
+    if (!this.made.has(memo)) {
+      const art = artPicture(`tech:${id}`);
+      this.made.set(memo, art ? picture(k === 1 ? art : scaled(art, k)) : null);
+    }
+    return this.made.get(memo)!;
+  }
+
+  /** A bench of the laboratories or the workshops as drawn, `pose` 0 empty, 1 someone at it with nothing to do, 2 to
+   *  4 someone at work: made twice its size and shown at its own, so that a sharp screen gives each of the drawing's
+   *  pixels two of its own. Every pose is the same size, the bench in the same place. Null without the art. */
+  bench(room: 'lab' | 'workshop', pose: number): Picture | null {
+    const memo = `bench:${room}:${pose}`;
+    if (!this.made.has(memo)) {
+      const art = artPicture(memo);
+      this.made.set(memo, art ? picture(scaled(art, 2)) : null);
     }
     return this.made.get(memo)!;
   }

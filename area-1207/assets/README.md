@@ -34,6 +34,8 @@ piece has the exact shape the game needs; a `-prompt.txt` is what the image mode
 | `battlefield/items.webp` | 5 × 4 | what lies on the ground: every piece of gear, and a pile of several. Each is brought to the width its prompt gives it, and kept four times as large too, for the archive |
 | `base/rooms.webp` | 12 rooms, the hangar 2 × 2 | the base's rooms |
 | `base/aircraft.webp` | 4, nose up | the aircraft in the hangars. They are not drawn after `reference/aircraft/` |
+| `base/benches.webp` | 5 × 2: the laboratory's bench, then the workshop's | the benches at the top of the Research and Workshop tabs: empty, someone at it with nothing to do, and three ways of being at work, each person always in the same one. Kept at the size they were drawn, every one in the same box |
+| `base/technologies.webp` | 5 × 4 cards, in the order of its prompt | a card for each of the laboratories' projects, and last one for a project not yet open to them: in the Research tab's tree (at half size), the Project panel, the lab benches and the archive's findings. Painted on no grid of pixels, so each is brought down to a quarter of its size, 115 × 84 |
 
 A new sheet goes in `in-use/`, and the import is then taught its layout (`scripts/import-art/entry.ts`) before
 `npm run art` uses it. Pieces that have to join up on the grid (walls, ramps) are best painted over a template:

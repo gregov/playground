@@ -389,7 +389,7 @@ marks them on the roster and on the ground (their sprite, their bar, their dot o
 | Demolition charge | explosive | 10K | a large timed blast, too heavy to throw far: it breaks hull plating |
 | Smoke grenade | explosive | 3K | a cloud nobody sees through, that knocks out whoever breathes too much of it |
 | Stun baton | kit | 12K | a blow that knocks out without wounding: the way to take a hostile alive |
-| Medkit | kit | 10K | four uses: stops the worst wound bleeding, gives health back, brings someone round |
+| Medkit | kit | 10K | four uses: stops the two worst wounds bleeding, gives health back, brings someone round |
 | Motion sensor | kit | made | shows where something moved in the last turn, within ten cells, through walls |
 | Field vest, alloy vest | armour | issue, made | 4 and 9 off a hit from the front; less from the sides and behind, least from below |
 
@@ -582,8 +582,8 @@ more so the higher the rank, and helps morale back every turn.
 A hit comes from one side: front, side, back or, for a blast, a fire or anything from a level below,
 underneath. The armour on that side takes its share. A hard hit can leave a wound, to the head, the
 body, an arm or a leg, that bleeds a point of health every turn until it is treated: head and arm wounds
-spoil the aim, body wounds slow the return of energy, leg wounds cut time units. A medkit stops the worst
-wound and gives health back.
+spoil the aim, body wounds slow the return of energy, leg wounds cut time units. A medkit stops the two
+worst wounds and gives health back.
 
 Stun damage builds up instead of taking health: from a stun baton, a fist, or breathing smoke. A unit
 whose stun reaches its health is knocked out. It falls, drops what it carries, and lies there as a body

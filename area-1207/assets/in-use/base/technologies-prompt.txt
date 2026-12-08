@@ -1,0 +1,111 @@
+Draw a sheet of twenty pixel-art cards for the technology tree of a tactics game: one picture for each thing the
+unit's laboratories can find out about the hostiles who have come down on Earth, and the craft they came in.
+The game shows each card small in the tree, beside the project's name, and larger when the project is picked.
+
+The attached images are sheets already made for the same game. Match their style, their level of detail and
+their colours, and draw what they show as they show it:
+1. gear, the hostiles' and the unit's: the needler, the lance, the psi lens, the beam carbine and the motion
+   sensor are in it;
+2. the skitter, 3. the warder and 4. the drifter, each from eight sides: draw them as they look facing the
+   viewer;
+5. props: their power source is the amber crystal standing in a dark pylon (third row, second);
+6. the base's rooms, seen from above, the laboratory and the containment cells among them.
+
+LAYOUT
+- 5 columns by 4 rows of cards, in straight rows and columns, all twenty exactly the same size.
+- Each card is a picture that fills a rectangle 4 wide by 3 high right to its edges, with square corners.
+- Between the cards and round the edge of the sheet, a gutter of flat magenta #FF00FF, at least 6 game pixels
+  wide. No card touches another or the edge of the sheet.
+- No border, frame, rounded corners, vignette, caption or shadow on a card: the game draws the frame, the name
+  and whether the project is known.
+- Keep to the order listed below, row by row, left to right.
+- The sheet is 16:9.
+
+SIZE
+- Each card is 48 game pixels wide and 36 high. Each game pixel is drawn as a square block of about 8 x 8 image
+  pixels, the same size everywhere on the sheet.
+- The cards are seen that small in the tree. Each has one subject, large, filling most of the card, with a clear
+  outline, and at most one or two small things beside it to say what is going on. Nothing fiddly.
+
+THE VIEW
+- Seen from the front and a little above, as if on a bench or in a room in front of the viewer.
+- The background of each card is the inside of the base: dim green-grey bulkheads and a dark floor, plain and low
+  in contrast, so that the subject stands out against it.
+
+STYLE
+- Hard-edged pixel art: no anti-aliasing, no blur, no smooth gradients, no noise. Shading in a few flat steps.
+- A one-pixel near-black outline (#0A0D11) round every object in a card (not round the card itself).
+- Light from the upper left, as in the attached sheets.
+- No magenta or pink anywhere in a card. Their glow is cyan or lavender, never pink.
+- No text, letters, numbers, symbols or logos anywhere: not on screens, labels or maps. Screens show only lines,
+  dots and waves.
+- Original designs that do not resemble any existing game, film or franchise.
+
+COLOURS
+- The base: bulkheads green-grey (#4A5E54, highlight #667D71, shade #2D3B34), floor #232B29, worktops pale grey
+  (#B5BCBF, shade #8E9599), screens glowing green (#8DFBA0), small amber lights (#FFB23F).
+- The staff: off-white lab coats (#E4E2DA, shade #B8B6AE). Anyone else of the unit: olive (#2F4A32, light
+  #5E8A5F).
+- The unit's gear: gunmetal (#14181D, #2A3038, highlight #59636E), olive, brass (#A08A4A) and steel (#A5ACB3).
+- Theirs: dark violet-slate (#3D3852, highlight #5F587A), with a glow of cyan (#6FF5DD) or lavender (#A89BFF).
+  Smooth, curved and organic, unlike anything the unit makes. The skitter's shell and the warder's hood are the
+  brighter violet of their sheets; the drifter's sac is pale lavender.
+- Their power source: amber (#FFB23F, light #FFD27A, deep #C46A1E).
+
+THE HOSTILES
+- The skitter: a squat creature the size of a dog. A smooth, glossy violet dome of a shell, a slit glowing cyan
+  across its front, six thin, jointed, dark legs, and a short spike at the back.
+- The warder: a tall figure in a pointed violet hood and layered plates of armour, over a long skirt of the same
+  that reaches the ground. No face: in the dark of the hood, two cyan eyes. Slender arms, the fingertips glowing
+  cyan.
+- The drifter: it floats. A large pale lavender sac on top; under it a dark collar with a cyan band round it; a
+  fringe of long dark tentacles hanging below.
+
+THE CARDS
+Row 1, what their bodies and their weapons showed:
+1. Skitter autopsy: a dead skitter on its back on a steel dissecting table, legs curled up, its dome lifted open
+   like a lid. Inside, just behind the eye slit, a ring glowing cyan. A scalpel and forceps on a tray beside it.
+2. Warder autopsy: a dead warder laid on a steel table, its hood taken off and set down beside it. Under the
+   hood, a slender, bare, grey column of a body, and in its chest a small light glowing cyan.
+3. Drifter autopsy: a dead drifter hung from a hook by its collar, its sac holed and sagging, its tentacles
+   hanging limp. Under the sac, a dark ring of something that is neither flesh nor machine, with a faint cyan
+   band.
+4. Their needler: their pistol, as in the gear sheet (a curved, ribbed grip ending in a cluster of fine spines),
+   held in a padded clamp on a bench, and three glassy slivers it fired laid out in a row in front of it.
+5. Their lance: their long weapon, as in the gear sheet (a slender curved shaft with a glowing lavender tip),
+   lying on a bench in front of a thick steel plate with a hole burnt clean through it, the hole's edges glowing.
+Row 2, what the live ones gave away:
+6. Skitter interrogation: a live skitter in a glass cell, its slit lit, turned to a screen outside the glass
+   that shows a simple map of the continents in green lines, with a few dots on it.
+7. Warder interrogation: a live warder standing in a glass cell, its hooded face turned to a scientist outside
+   the glass who holds a hand to their head. Faint lavender rings spread from the warder through the glass.
+8. Drifter interrogation: a live drifter floating in a tall glass tube lit teal from below. Beside the tube, a
+   map of open country pinned to the wall, with a few amber pins in it where their outposts are dug.
+9. Psionics: a person in olive seated in a chair, eyes closed, a ring of wires and small lights round their
+   head, a faint lavender glow round it. A screen beside them showing a wave.
+10. The psi lens: the psi lens, as in the gear sheet (a ring of violet-slate round a glowing lavender lens), held
+    up in a gloved hand, its lavender light spilling out.
+Row 3, what their craft are made of:
+11. Their alloy: a plate of their dark violet-slate alloy standing on a bench, a flattened bullet stuck in its
+    face. Beside it, a thicker plate of steel with a bullet hole right through it.
+12. Their power source: the amber crystal in its dark pylon, as in the props sheet, standing on a bench, cables
+    running from it to an instrument whose screen shows a fine, regular wave: it is listening to something a
+    long way off.
+13. Their engines: an engine on a test stand, copied from theirs and built badly: the unit's pipes, bolts and
+    gunmetal casing round a core of violet-slate alloy, a cyan glow blasting from its nozzle.
+14. Their flight: an empty suit of armour, violet-slate plates of their alloy over olive cloth, hanging in a
+    frame with its boots a hand's breadth off the floor, a soft cyan push under each boot.
+15. Where they come from: a large screen showing a dark night sky full of stars. Three thin amber lines run in
+    from three points at its edges and cross at one small point, glowing cyan.
+Row 4, what the unit builds from it all:
+16. Beam weapons: an experiment on a bench: a cyan beam fired through a row of lenses on stands, burning a
+    glowing hole in a target plate at the far end.
+17. Beam cannon: a large beam cannon on a cradle, ready to go into a fighter's weapon bay: gunmetal with
+    violet-slate panels, a long barrel glowing cyan along its length, and thick cables plugged into it.
+18. Motion sensor: the motion sensor, as in the gear sheet (a hand-held gunmetal scanner with a small screen
+    glowing green), held up to a brick wall. On its screen, one bright green blip; faint green rings passing
+    through the wall.
+19. Deep radar: a big radar dish pointing up at a dark night sky, an amber crystal glowing at its focus, and high
+    up in the sky one small cyan dot.
+20. Not yet known: the card for a project that cannot be started yet. A dim bench under a single lamp, and on it
+    a shape covered by a grey sheet, nothing of it showing. Darker and plainer than every other card.

@@ -9,7 +9,7 @@ import { bodyOf, centreOf } from './ballistics.ts';
 import { bodyPlace, harm, wake } from './body.ts';
 import { dirTowards } from './grid.ts';
 import {
-  BELT_SIZE, GEAR, HEAL_TU, MELEE_TU, PACK_SIZE, type Place, RELOAD_TU, SCAN_RANGE, SCAN_TU, type Slot, TAKE_OUT, aimFactor,
+  BELT_SIZE, GEAR, HEAL_TU, MEDKIT, MELEE_TU, PACK_SIZE, type Place, RELOAD_TU, SCAN_RANGE, SCAN_TU, type Slot, TAKE_OUT, aimFactor,
   fitsBelt, fitsPack, gunIn, heldBy, isOut, isUp, makeItem, moveCost, totalWounds,
 } from './items.ts';
 import { tryStep } from './movement.ts';
@@ -215,20 +215,21 @@ export function cannotHeal(battle: Battle, medic: Unit, patient: Unit): string |
   return null;
 }
 
-/** Treats the worst wound, gives some health back, and brings round someone who was knocked out. */
+/** Treats the worst wounds, gives health back, and brings round someone who was knocked out (MEDKIT says how much). */
 export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   const refused = cannotHeal(battle, medic, patient);
   if (refused) return denied(refused);
   const kit = heldBy(medic)!;
   medic.tu -= HEAL_TU;
   kit.uses = (kit.uses ?? 1) - 1;
-  const worst = (Object.entries(patient.wounds) as [BodyPart, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
-  const removed = worst ? worst[1] : 0;
-  if (worst) delete patient.wounds[worst[0]];
-  patient.health = Math.min(patient.stats.health, patient.health + 3 + 2 * removed);
-  patient.stun = Math.max(0, patient.stun - 15);
-  patient.morale = Math.min(100, patient.morale + 10);
-  const events: GameEvent[] = [{ type: 'healed', unitId: medic.id, patient: patient.id, part: worst ? worst[0] : null }];
+  const worst = (Object.entries(patient.wounds) as [BodyPart, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+    .slice(0, MEDKIT.wounds);
+  const stopped = worst.reduce((sum, [, n]) => sum + n, 0);
+  for (const [part] of worst) delete patient.wounds[part];
+  patient.health = Math.min(patient.stats.health, patient.health + MEDKIT.health + MEDKIT.perBleed * stopped);
+  patient.stun = Math.max(0, patient.stun - MEDKIT.stun);
+  patient.morale = Math.min(100, patient.morale + MEDKIT.morale);
+  const events: GameEvent[] = [{ type: 'healed', unitId: medic.id, patient: patient.id, parts: worst.map(([part]) => part) }];
   if (isOut(patient) && patient.stun < patient.health) events.push(...wake(battle, patient));
   return events;
 }

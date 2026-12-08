@@ -6,7 +6,7 @@
 import type { Cell, Dir, FireMode, Item, Unit, ViewState } from '../state/types.ts';
 import { type Settings, saveSettings } from '../state/save.ts';
 import {
-  type Battle, type GameEvent, type MovePlan, doorNear, faceCell, planMove, reachOf, reserveOf,
+  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, planMove, reachOf, reserveOf,
   selectedUnit, squadOf, toggleKneel, turnUnit, useDoor,
 } from '../engine/actions.ts';
 import { endTurn } from '../engine/ai.ts';
@@ -353,6 +353,8 @@ export class Game {
       strike: { cost: selected ? meleeCost(selected) : 0, ok: selected !== undefined && selected.kind !== 'platform' && selected.tu >= meleeCost(selected) },
       striking: this.pending === 'strike',
       keep: selected ? reserveOf(selected) : 0,
+      // a reserve already set can always be cycled back off
+      keepable: selected !== undefined && (selected.reserve !== 'none' || canKeep(selected)),
       contacts: [...battle.spotted].map((id) => mission.units.find((u) => u.id === id)).filter((u): u is Unit => u?.faction === 'hostile')
         .map((u) => ({ id: u.id, name: u.name })),
       hostileTurn: mission.side === 'hostile' && mission.outcome === null,
@@ -506,6 +508,7 @@ export class Game {
     if (this.hover && this.hover.z > this.camera.level) this.hover = null;
     const selected = selectedUnit(mission);
     if (this.armed && (!selected || selected.tu < shotCost(selected, this.armed))) this.armed = null;
+    if (this.turnMode && (!selected || selected.tu < COST.turn)) this.turnMode = false;
     const held = selected ? heldBy(selected) : null;
     if (this.pending === 'throw' && (!selected || !held || held.kind === 'body' || selected.tu < throwCost(selected))) this.pending = null;
     if (this.pending === 'strike' && (!selected || selected.tu < meleeCost(selected))) this.pending = null;
@@ -1103,7 +1106,8 @@ export class Game {
         case 'healed': {
           this.sfx.objective();
           const patient = unitOf(event.patient);
-          this.hud.log(`${called(patient)} is treated${event.part ? `: the ${event.part.replace(/([A-Z])/g, ' $1').toLowerCase()} stops bleeding` : ''}.`, 'good');
+          const parts = event.parts.map((part) => `the ${part.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
+          this.hud.log(`${called(patient)} is treated${parts.length ? `: ${parts.join(' and ')} ${parts.length > 1 ? 'stop' : 'stops'} bleeding` : ''}.`, 'good');
           break;
         }
         case 'scanned':
@@ -1349,6 +1353,11 @@ export class Game {
         this.order(useDoor);
         break;
       case 'turn':
+        if (!this.turnMode && unit && unit.tu < COST.turn) {
+          this.sfx.deny();
+          this.hud.log('Not enough time units.', 'bad');
+          break;
+        }
         this.turnMode = !this.turnMode;
         this.armed = null;
         this.pending = null;
@@ -1464,10 +1473,10 @@ export class Game {
       case 'reserve': {
         if (!unit) break;
         const order = ['none', 'snap', 'aimed', 'auto'] as const;
-        // the kinds of shot a gun in either hand takes: the one in use is kept for first, the other if it cannot
-        const modes = [...modesOf(unit, unit.hands[0]), ...modesOf(unit, unit.hands[1])];
+        // the kinds of shot a gun in either hand takes (the one in use is kept for first, the other if it cannot),
+        // and that what is left would pay for: keeping back more than there is would only stop the unit moving
         let next = order[(order.indexOf(unit.reserve) + 1) % order.length]!;
-        while (next !== 'none' && !modes.includes(next)) next = order[(order.indexOf(next) + 1) % order.length]!;
+        while (next !== 'none' && keepCost(unit, next) > unit.tu) next = order[(order.indexOf(next) + 1) % order.length]!;
         unit.reserve = next;
         this.sfx.click();
         this.afterChange();

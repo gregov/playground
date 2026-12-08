@@ -891,7 +891,9 @@ turn: one for each point over. A body weighs as much as whoever it is (an operat
 The time units an operative has left at the end of your turn are what they react with in the others'
 turn. Press **G** to make walking orders stop short of spending what one kind of shot needs. A
 walking order that costs more than can be spent stops part of the way; the readout says so before you
-click.
+click. G only goes round the kinds of shot that what is left still pays for, and its button, Keep, is
+greyed out when none is (unless something is already kept back, to be let go). Kneel and Turn are greyed
+out the same way when the time units left do not pay for them.
 
 ### Seeing and being seen
 
@@ -1033,8 +1035,9 @@ A hard hit can leave a **wound**, to the head, the body, an arm or a leg. A woun
 health every turn until it is treated. Head and arm wounds spoil the aim, body wounds slow the return
 of energy, leg wounds cut time units.
 
-The **medkit** (Y, then click someone next to you, or yourself) stops the worst wound bleeding, gives
-health back and brings someone round sooner. It has four uses a mission. TREAT, in its box at the
+The **medkit** (Y, then click someone next to you, or yourself) stops the two worst wounds bleeding,
+gives 6 health back and 2 more for each point a turn of bleeding it stopped, and takes 30 off someone's
+stun, bringing them round sooner. It has four uses a mission. TREAT, in its box at the
 bottom of the screen, takes it off the belt into a free hand if it is not in one already. The motion
 sensor and the psi lens work the same way.
 

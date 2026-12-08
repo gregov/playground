@@ -20,4 +20,6 @@ export const SHEETS: Record<string, string> = {
   'cars-effects': 'battlefield/cars-and-effects.webp',
   aircraft: 'base/aircraft.webp',
   rooms: 'base/rooms.webp',
+  benches: 'base/benches.webp',
+  technologies: 'base/technologies.webp',
 };

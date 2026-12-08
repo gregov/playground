@@ -1137,11 +1137,16 @@ export class BaseScreen {
         : item ? (item.craft ? this.pictures.thumb(`craft:${item.craft}`, 28) : (ALL_KINDS as readonly string[]).includes(item.id) ? this.pictures.thumb(`gear:${item.id}`, 28) : null)
         : null;
       const tone = title ? '#ffb23f' : who ? '#8dfba0' : '';
-      // a bench, from the side: its top and legs, a flask or a vice on it; whoever works at it behind it
+      // the bench as drawn: empty, someone at it with nothing to do, or at work in one of three ways, each person
+      // always in the same one (by their name)
+      const pose = !who ? 0 : !title ? 1 : 2 + ([...who.p.name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3);
+      const drawn = this.pictures.bench(lab ? 'lab' : 'workshop', pose);
+      // without the art, a bench from the side: its top and legs, a flask or a vice on it; whoever works at it behind it
       const tool = lab
         ? '<path d="M8 6h4v3l3 6H5l3-6z" fill="#4a6453"/><rect x="7.5" y="5" width="5" height="1.5" fill="#4a6453"/>'
         : '<rect x="6" y="10" width="7" height="5" fill="#4a6453"/><rect x="8" y="8" width="3" height="2" fill="#4a6453"/>';
-      const icon = `<svg width="34" height="26" viewBox="0 0 34 26" aria-hidden="true" class="shrink-0">
+      const icon = drawn ? `<img src="${drawn.src}" width="${drawn.width / 2}" height="${drawn.height / 2}" alt="" class="shrink-0">`
+        : `<svg width="34" height="26" viewBox="0 0 34 26" aria-hidden="true" class="shrink-0">
         ${who ? `<circle cx="24" cy="5" r="3.2" fill="${tone}"/><rect x="20.5" y="9" width="7" height="7" rx="1.5" fill="${tone}" opacity="0.8"/>` : ''}
         ${tool}
         <rect x="1" y="15" width="32" height="3" fill="${who ? '#5a9469' : '#2c3f34'}"/>
@@ -1251,10 +1256,13 @@ export class BaseScreen {
       const p = projectById(n.id)!;
       const state = states.get(n.id)!;
       const [tone, colour] = TONE[state];
-      return `<button class="btn !absolute !flex-col !items-start !justify-center !gap-1 !px-2.5 !py-1 text-left normal-case tracking-normal" data-act="project" data-arg="${p.id}"
+      // its card, at half the size it was drawn at; while what it follows is not known, the card of what is not
+      const card = this.pictures.card(state === 'locked' ? 'unknown' : p.id);
+      return `<button class="btn !absolute !items-center !justify-start !gap-2 !py-1 ${card ? '!pl-1.5' : '!pl-2.5'} !pr-2.5 text-left normal-case tracking-normal" data-act="project" data-arg="${p.id}"
         aria-pressed="${p.id === this.project}" title="${p.name}: ${word(p, state)}"
         style="left:${n.x}px;top:${n.y}px;width:${NODE_W}px;height:${NODE_H}px;box-shadow:0 0 0 1px #000, inset 3px 0 0 ${colour}">
-        <span class="w-full truncate ${tone}">${p.name}</span><span class="w-full truncate text-[10px] text-phos-dim">${word(p, state)}</span></button>`;
+        ${card ? `<img src="${card.src}" width="${card.width / 2}" height="${card.height / 2}" alt="" class="shrink-0">` : ''}
+        <span class="flex min-w-0 flex-1 flex-col gap-1"><span class="truncate ${tone}">${p.name}</span><span class="truncate text-[10px] text-phos-dim">${word(p, state)}</span></span></button>`;
     }).join('');
     const legend = (['known', 'active', 'open', 'needs', 'locked'] as const).map((st) =>
       `<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2" style="background:${TONE[st][1]}"></span>${{ known: 'known', active: 'in hand', open: 'can start', needs: 'needs material', locked: 'later' }[st]}</span>`).join('');
@@ -1271,7 +1279,10 @@ export class BaseScreen {
       const spare = Math.max(0, free(world, item));
       return `<span class="${spare >= n ? '' : 'text-alert'}">${NEEDS[item]?.(n) ?? `${n} ${item}`} <span class="text-phos-dim">(${spare} here)</span></span>`;
     };
+    // its card, three times the size it was drawn at, or the card of what is not yet known
+    const card = this.pictures.card(state === 'locked' ? 'unknown' : p.id, 3);
     this.fill('labProject', `${head('Project', `<span class="${TONE[state][0]}">${word(p, state).split(' · ')[0]}</span>`)}
+      ${card ? `<div class="bevel-in self-start bg-void p-1"><img src="${card.src}" width="${card.width}" height="${card.height}" alt="" class="pixelated block h-auto max-w-full"></div>` : ''}
       <p class="m-0 uppercase tracking-widest text-ice">${p.name}</p>
       <div class="flex flex-col gap-0.5">
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">Work</span><span>${p.days} scientist-days: ${p.days} for one, ${Math.ceil(p.days / 10)} for ten</span></div>

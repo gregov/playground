@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Dir, GameState, Item, MapState, Mission, Soldier, Unit, UnitKind } from '../src/state/types.ts';
-import { type Battle, type GameEvent, openBattle, reachOf, reserveOf } from '../src/engine/actions.ts';
+import { type Battle, type GameEvent, canKeep, keepCost, openBattle, reachOf, reserveOf } from '../src/engine/actions.ts';
 import { modesOf, shotCost } from '../src/engine/ballistics.ts';
 import { endTurn } from '../src/engine/ai.ts';
 import { fall, harm, sideFacing, startOfTurn } from '../src/engine/body.ts';
@@ -144,6 +144,14 @@ test('a shot is priced on any gun, the one in hand or not; the time kept back go
   a.hands[0] = makeItem(counter, 'grenade');
   assert.equal(reserveOf(a), 0);
   assert.ok(reachOf(battle, a).some((n) => n > 0));
+  assert.equal(keepCost(a, 'aimed'), Infinity);
+  assert.equal(canKeep(a), false, 'and there is nothing to keep time back for');
+  // with the carbine back: time can be kept for a shot only while what is left pays for one
+  a.hands[0] = makeItem(counter, 'carbine', 'carbineClip');
+  a.hand = 0;
+  assert.equal(canKeep(a), true);
+  a.tu = Math.min(keepCost(a, 'snap'), keepCost(a, 'aimed'), keepCost(a, 'auto')) - 1;
+  assert.equal(canKeep(a), false);
 });
 
 /* ---------- fuses and mines ---------- */
@@ -229,20 +237,25 @@ test('fire: it burns whoever is in it, spreads to what burns, and leaves the gro
 
 /* ---------- wounds, stun, armour ---------- */
 
-test('wounds bleed a point a turn each, and a medkit stops the worst of them', () => {
+test('wounds bleed a point a turn each, and a medkit stops the two worst of them', () => {
   const map = field();
   const a = soldier(0, 4, 4);
   const medic = soldier(1, 5, 4);
   const battle = battleOn(map, a, medic);
-  a.wounds = { leftLeg: 2, head: 1 };
+  a.wounds = { leftLeg: 2, head: 1, rightArm: 1 };
   const events = startOfTurn(battle, 'squad');
-  assert.deepEqual(events.filter((e) => e.type === 'bleed'), [{ type: 'bleed', unitId: 0, damage: 3 }]);
-  assert.equal(a.health, 27);
+  assert.deepEqual(events.filter((e) => e.type === 'bleed'), [{ type: 'bleed', unitId: 0, damage: 4 }]);
+  assert.equal(a.health, 26);
   assert.ok(a.tu < 60, 'a wounded leg costs time units');
   medic.hands = [makeItem(counter, 'medkit'), null];
-  assert.deepEqual(types(heal(battle, medic, a)), ['healed']);
-  assert.deepEqual(a.wounds, { head: 1 });
-  assert.deepEqual([a.health, medic.tu, medic.hands[0]!.uses], [30, 60 - HEAL_TU, 3], 'and gives health back, up to what they had');
+  a.health = 10;
+  const healed = heal(battle, medic, a);
+  assert.deepEqual(healed, [{ type: 'healed', unitId: 1, patient: 0, parts: ['leftLeg', 'head'] }]);
+  assert.deepEqual(a.wounds, { rightArm: 1 });
+  // 6, and 2 for each point a turn of bleeding stopped
+  assert.deepEqual([a.health, medic.tu, medic.hands[0]!.uses], [10 + 6 + 2 * 3, 60 - HEAL_TU, 3]);
+  heal(battle, medic, a);
+  assert.deepEqual([a.wounds, a.health], [{}, 30], 'and gives health back, up to what they had');
   a.x = 9;
   assert.deepEqual(heal(battle, medic, a), [{ type: 'denied', reason: 'Too far: they have to be right next to each other' }]);
 });

@@ -9,6 +9,7 @@ import { buildAtlas, iconOf } from '../../src/render/sprites.ts';
 import type { Sprite } from '../../src/render/pix.ts';
 import { FLOOR_ART, ITEM_ART, OBJECT_ART, WALL_ART } from '../../src/render/art.ts';
 import { F } from '../../src/engine/tiles.ts';
+import { PROJECTS } from '../../src/engine/tech.ts';
 import { HALF_H, HALF_W } from '../../src/render/iso.ts';
 import type { Dir, FacilityKind, UnitKind } from '../../src/state/types.ts';
 
@@ -168,13 +169,14 @@ function shrink(s: Sheet, b: Box, w: number, h: number): Pixels {
 }
 
 /** A pixel on the edge of a figure that has taken on the key's magenta (dark, or light against a pale edge) becomes
- *  the outline it was meant to be. */
-function despill(px: Pixels, w: number, h: number): void {
+ *  the outline it was meant to be; or any pixel, `everywhere`, in a sheet with no such colour of its own, where the
+ *  key showed through small gaps (between the legs of a stool) that are gone once it is brought down. */
+function despill(px: Pixels, w: number, h: number, everywhere = false): void {
   const solid = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < w && j < h && px[(j * w + i) * 4 + 3]! > 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       if (!solid(i, j)) continue;
-      if (solid(i - 1, j) && solid(i + 1, j) && solid(i, j - 1) && solid(i, j + 1)) continue;
+      if (!everywhere && solid(i - 1, j) && solid(i + 1, j) && solid(i, j - 1) && solid(i, j + 1)) continue;
       const q = (j * w + i) * 4;
       const r = px[q]!;
       const g = px[q + 1]!;
@@ -634,6 +636,72 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
     keep(`craft:${kind}`, shrink(s, b, w, h), w, h, 80 - Math.round(w / 2), 88 - Math.round(h / 2));
   });
   report.push('aircraft: 4');
+}
+{
+  // 5 by 2: the laboratory's bench along the top, the workshop's below; in each row the bench empty, someone at it
+  // with nothing to do, and three ways of being at work. The whole sheet takes one scale, the size it was drawn at
+  // (its benches drawn 55 pixels across), and every picture stands in one box, at the foot of it and in the middle,
+  // so that a bench stays where it is when whoever is at it starts work
+  const ACROSS = 55;
+  const s = await open('benches');
+  const boxes = grid(s, 2, 5);
+  const k = ACROSS / median(boxes.flat().map((b) => b.w));
+  const sizes = boxes.map((row) => row.map((b) => sized(b, k)));
+  const W = Math.max(...sizes.flat().map(([w]) => w));
+  const H = Math.max(...sizes.flat().map(([, h]) => h));
+  (['lab', 'workshop'] as const).forEach((room, r) => boxes[r]!.forEach((b, n) => {
+    const [w, h] = sizes[r]![n]!;
+    const px = shrink(s, b, w, h);
+    despill(px, w, h, true);
+    const all = new Uint8ClampedArray(W * H * 4);
+    const x0 = Math.floor((W - w) / 2);
+    for (let j = 0; j < h; j++) all.set(px.subarray(j * w * 4, (j + 1) * w * 4), ((H - h + j) * W + x0) * 4);
+    keep(`bench:${room}:${n}`, all, W, H, 0, 0);
+  }));
+  report.push(`benches: 2 rows of 5, ${(1 / k).toFixed(1)} sheet pixels to a game pixel, each ${W} × ${H}`);
+}
+{
+  // 5 by 4: a card for each of the laboratories' projects, in the order in-use/base/technologies-prompt.txt asked for
+  // them, and last the card of a project not yet open to the laboratories. The cards are painted, not drawn on a grid
+  // of pixels: each is brought down to a quarter of its size, the size of the smallest card the game shows (the tree
+  // shows it at half that, which on a sharp screen is its own size)
+  const ORDER = [
+    'skitter', 'warder', 'drifter', 'needler', 'lance',
+    'skitterLive', 'warderLive', 'drifterLive', 'psionics', 'psiLens',
+    'alloy', 'core', 'engines', 'flight', 'signal',
+    'beam', 'beamCannon', 'sensor', 'deepRadar', 'unknown',
+  ];
+  const without = PROJECTS.filter((p) => !ORDER.includes(p.id)).map((p) => p.id);
+  if (without.length) throw new Error(`technologies: no card for ${without.join(', ')}`);
+  const s = await open('technologies');
+  const boxes = grid(s, 4, 5).flat();
+  const W = Math.round(median(boxes.map((b) => b.w)) / 4);
+  const H = Math.round(median(boxes.map((b) => b.h)) / 4);
+  let holes = 0;
+  boxes.forEach((b, n) => {
+    // a card's edge fades into the key over a few of the sheet's pixels: it is cut inside that
+    const px = shrink(s, { x: b.x + 6, y: b.y + 6, w: b.w - 12, h: b.h - 12 }, W, H);
+    // a card is solid to its edges: a pixel taken for the key (a bright violet glow can be) takes its neighbours' colour
+    for (let filled = -1; filled !== 0;) {
+      filled = 0;
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+          const q = (j * W + i) * 4;
+          if (px[q + 3]) continue;
+          const near = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]
+            .filter(([x, y]) => x! >= 0 && y! >= 0 && x! < W && y! < H && px[(y! * W + x!) * 4 + 3])
+            .map(([x, y]) => (y! * W + x!) * 4);
+          if (!near.length) continue;
+          for (let c = 0; c < 3; c++) px[q + c] = near.reduce((sum, p) => sum + px[p + c]!, 0) / near.length;
+          px[q + 3] = 255;
+          filled++;
+        }
+      }
+      holes += filled;
+    }
+    keep(`tech:${ORDER[n]}`, px, W, H, 0, 0);
+  });
+  report.push(`technologies: ${boxes.length} cards, each ${W} × ${H}${holes ? `, ${holes} pixels filled in` : ''}`);
 }
 
 /* ---------- one picture, and the index ---------- */

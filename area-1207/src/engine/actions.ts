@@ -38,7 +38,7 @@ export type GameEvent =
   | { type: 'handled'; unitId: number; kind: ItemKind; what: 'moved' | 'picked' | 'dropped' | 'reloaded' | 'primed' }
   /** A blow, landed or not. */
   | { type: 'struck'; unitId: number; targetId: number; hit: boolean }
-  | { type: 'healed'; unitId: number; patient: number; part: BodyPart | null }
+  | { type: 'healed'; unitId: number; patient: number; parts: BodyPart[] }
   /** The motion sensor's sweep: where something moved. */
   | { type: 'scanned'; unitId: number; blips: Cell[] }
   | { type: 'ignited'; at: Vec3 }
@@ -169,9 +169,20 @@ function knownGivers(battle: Battle, mover: Unit): ((x: number, y: number, z: nu
  *  in use, or else with the one in the other hand. With a medkit or a grenade in hand and no gun in the other
  *  that takes that kind of shot, nothing is kept back, rather than everything. */
 export function reserveOf(unit: Unit): number {
-  const mode = unit.reserve;
-  if (mode === 'none') return 0;
-  return [unit.hand, unit.hand === 0 ? 1 : 0].map((n) => shotCost(unit, mode, unit.hands[n])).find(Number.isFinite) ?? 0;
+  if (unit.reserve === 'none') return 0;
+  const cost = keepCost(unit, unit.reserve);
+  return Number.isFinite(cost) ? cost : 0;
+}
+
+/** What keeping time back for a kind of shot comes to: its price with the gun in the hand in use, or else with the
+ *  one in the other hand; Infinity if neither takes that kind of shot. */
+export function keepCost(unit: Unit, mode: FireMode): number {
+  return [unit.hand, unit.hand === 0 ? 1 : 0].map((n) => shotCost(unit, mode, unit.hands[n])).find(Number.isFinite) ?? Infinity;
+}
+
+/** Whether there is a kind of shot the unit could keep time back for with what it has left. */
+export function canKeep(unit: Unit): boolean {
+  return (['snap', 'aimed', 'auto'] as const).some((mode) => keepCost(unit, mode) <= unit.tu);
 }
 
 /** A route to a cell. For the squad it keeps to ground the squad has seen. */

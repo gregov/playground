@@ -8,11 +8,12 @@ import { FACILITIES } from '../engine/base.ts';
 import { AIR_WEAPONS, CRAFT } from '../engine/fleet.ts';
 import { ALL_KINDS, GEAR } from '../engine/items.ts';
 
-/** A project's box, in pixels, and the room between boxes. */
-export const NODE_W = 180;
-export const NODE_H = 44;
-export const GAP_X = 56;
-export const GAP_Y = 12;
+/** A project's box, in pixels: its card on the left (shown at half the size it was imported at, 115 × 84), its name
+ *  and how it stands beside it. And the room between boxes. */
+export const NODE_W = 226;
+export const NODE_H = 52;
+export const GAP_X = 40;
+export const GAP_Y = 10;
 
 export interface TreeNode { id: string; col: number; x: number; y: number }
 export interface TreeEdge { from: string; to: string; path: string }

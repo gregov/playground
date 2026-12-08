@@ -91,6 +91,8 @@ export interface HudView {
   striking: boolean;
   /** Time units walking leaves untouched, for the kind of shot kept back. */
   keep: number;
+  /** Whether Keep does anything: a reserve is set (to be cycled off), or what is left pays for some kind of shot. */
+  keepable: boolean;
   /** Hostiles in view right now. */
   contacts: { id: number; name: string }[];
   hostileTurn: boolean;
@@ -388,6 +390,10 @@ export class Hud {
     const locked = view.busy || !selected;
     for (const name of ['kneel', 'turnBtn', 'door', 'reserve', 'doneBtn']) (this.ref(name) as HTMLButtonElement).disabled = locked;
     if (selected?.kind === 'platform') (this.ref('kneel') as HTMLButtonElement).disabled = true;
+    // and greyed out, what the time units left do not pay for: kneeling or standing up, a turn, a shot to keep time for
+    if (selected && selected.tu < (selected.kneeling ? COST.stand : COST.kneel)) (this.ref('kneel') as HTMLButtonElement).disabled = true;
+    if (selected && selected.tu < COST.turn) (this.ref('turnBtn') as HTMLButtonElement).disabled = true;
+    if (!view.keepable) (this.ref('reserve') as HTMLButtonElement).disabled = true;
     // the boxes are built again only when something in them has changed, so a button is never swapped under a click
     const kitKey = JSON.stringify([locked, view.kit]);
     if (kitKey !== this.kitKey) {

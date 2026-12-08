@@ -202,7 +202,7 @@ export const GEAR: Record<ItemKind, GearDef> = {
   },
   medkit: {
     name: 'Medkit', short: 'Medkit', weight: 2, small: true, price: 10,
-    text: 'Stops a wound bleeding and gives some health back. Four uses a mission.',
+    text: 'Stops the two worst wounds bleeding and gives health back. Four uses a mission.',
   },
   sensor: {
     name: 'Motion sensor', short: 'Sensor', weight: 2, small: true, after: 'sensor',
@@ -246,6 +246,9 @@ export const THROW_TU = 0.25;
 export const MELEE_TU = 0.2;
 export const SCAN_TU = 0.15;
 export const MEDKIT_USES = 4;
+/** What one use of the medkit does: the worst wounds it stops, the health it gives back (and so much more for each
+ *  point a turn of bleeding stopped), the stun it takes off and the morale it gives. */
+export const MEDKIT = { wounds: 2, health: 6, perBleed: 2, stun: 30, morale: 20 } as const;
 /** How far the motion sensor reaches, in cells. */
 export const SCAN_RANGE = 10;
 

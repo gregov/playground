@@ -59,7 +59,10 @@ export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKin
 /* Things on the ground are item:name, and item-large:name four times as large, for the archive.
  * Units are named sheet:row:facing. The rows are the frames: 0 standing, 1 and 2 walking, and for operatives
  * 3 kneeling. Bodies are fallen:kind:row (two poses); fire flames:0 and :1, smoke smoke:0 and :1; the base's
- * rooms room:kind and its aircraft craft:kind, at twice the plan's scale. */
+ * rooms room:kind and its aircraft craft:kind, at twice the plan's scale. The benches of the Research and Workshop
+ * tabs are bench:lab:pose and bench:workshop:pose, every one the same size: 0 empty, 1 someone at it with nothing to
+ * do, 2 to 4 someone at work. The laboratories' projects have a card each, tech:project, and tech:unknown is the card
+ * of one not yet open to them. */
 
 let sheet: { data: Uint8ClampedArray; width: number } | null = null;
 
