@@ -15,6 +15,7 @@ import { AIR, AIR_WEAPONS, CRAFT, INTRUDERS } from '../src/engine/fleet.ts';
 import { bearing, distanceKm, inDaylight, offset, subsolar, towards } from '../src/engine/geo.ts';
 import { type WorldEvent, advance, craftById, detectChance, dispatch, patrolHere, ratingParts, recall, squadFor } from '../src/engine/world.ts';
 import { here } from '../src/engine/here.ts';
+import { buy } from '../src/engine/tech.ts';
 
 const HOUR = 3_600_000;
 const LONDON = { lon: -0.1, lat: 51.5 };
@@ -462,6 +463,23 @@ test('a weapon changed while a fighter is under repair is loaded once the repair
   assert.ok(runUntil(world, rng, 'ready', 8));
   assert.deepEqual([craft.hull, craft.weapons[1], craft.ammo[1]], [CRAFT.kestrel.hull, 'sidewinder', 4], 'mended, and the new one loaded');
   assert.equal(world.ledger.repairs, paid + 30, 'and paid for once');
+});
+
+test('a fighter that came back ready with a bay short is rearmed once missiles for it are on the shelves', () => {
+  const { world, rng } = fresh();
+  const craft = craftById(world, 1)!;
+  here(world).stores.amraamMissile = 0;
+  craft.ammo[1] = 0;
+  advance(world, rng, 600);
+  assert.equal(craft.status, 'ready', 'nothing to load it with: it waits, ready, its bay empty');
+  assert.equal(buy(world, 'amraamMissile'), null);
+  assert.equal(buy(world, 'amraamMissile'), null);
+  const arrived = runUntil(world, rng, 'goods', 60);
+  assert.ok(arrived);
+  advance(world, rng, 60);
+  assert.equal(craft.status, 'rearming', 'they have come: it is rearmed');
+  assert.ok(runUntil(world, rng, 'ready', 2));
+  assert.deepEqual([craft.ammo[1], here(world).stores.amraamMissile], [2, 0], 'with what there was');
 });
 
 test('radars add up: the chance of picking a contact up grows with every radar that reaches it', () => {

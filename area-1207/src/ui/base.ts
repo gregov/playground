@@ -1601,13 +1601,20 @@ export class BaseScreen {
     const gauge = (label: string, share: number, tone: string, title = ''): string => `<span class="flex min-w-0 flex-col gap-1" title="${title}">
       <span class="truncate text-right tabular-nums">${label}</span>${meter(share, tone)}</span>`;
     const hours = (seconds: number): string => `${(seconds / 3600).toFixed(seconds % 3600 ? 1 : 0)} h`;
+    // a bay short of rounds, with none of them on the shelves to fill it: "no missiles", or "no rounds" for the cannon
+    const bareBay = (craft: (typeof fleet)[number], n: number): string | null => {
+      const w = craft.weapons[n] ? AIR_WEAPONS[craft.weapons[n]!] : null;
+      if (!w?.roundsItem || (craft.ammo[n] ?? 0) >= w.rounds || (here(world).stores[w.roundsItem] ?? 0) > 0) return null;
+      return w.pack > 1 ? 'no rounds' : 'no missiles';
+    };
     const bayCell = (craft: (typeof fleet)[number], n: number): string => {
       if (CRAFT[craft.kind].bays <= n) return '<span class="text-center text-phos-dim">—</span>';
       const w = craft.weapons[n] ? AIR_WEAPONS[craft.weapons[n]!] : null;
       if (!w) return '<span class="text-center text-phos-dim">empty</span>';
-      return `<span class="flex min-w-0 flex-col gap-1" title="${w.name}: ${craft.ammo[n]} of ${w.rounds}">
-        <span class="flex justify-between gap-1"><span class="truncate">${w.short}</span><span class="tabular-nums text-phos-dim">${craft.ammo[n]}/${w.rounds}</span></span>
-        ${meter(w.rounds ? (craft.ammo[n] ?? 0) / w.rounds : 0, 'bg-ice')}</span>`;
+      const bare = bareBay(craft, n);
+      return `<span class="flex min-w-0 flex-col gap-1" title="${w.name}: ${craft.ammo[n]} of ${w.rounds}${bare ? `; ${bare} on the shelves to load it with` : ''}">
+        <span class="flex justify-between gap-1"><span class="truncate">${w.short}</span><span class="tabular-nums ${bare ? 'text-amber' : 'text-phos-dim'}">${craft.ammo[n]}/${w.rounds}</span></span>
+        ${meter(w.rounds ? (craft.ammo[n] ?? 0) / w.rounds : 0, 'bg-ice')}${bare ? `<span class="truncate text-[10px] text-amber">${bare} to load</span>` : ''}</span>`;
     };
     this.fill('hangars', `${fleet.length ? `<div class="overflow-x-auto"><div class="flex min-w-[46rem] flex-col gap-2">
       <div class="grid ${COLS} items-end gap-x-3 px-2.5 text-[10px] uppercase tracking-widest text-phos-dim">
@@ -1655,7 +1662,7 @@ export class BaseScreen {
         const w = weapon ? AIR_WEAPONS[weapon] : null;
         return `<div class="flex items-center gap-2"><span class="w-16 shrink-0 text-[10px] text-phos-dim">Bay ${bay + 1}</span>
           <button class="btn min-w-0 flex-1 !justify-between text-left normal-case tracking-normal" data-act="bay" data-arg="${bay}" aria-pressed="${this.bay === bay}">
-            <span>${w ? w.name : '<span class="text-phos-dim">empty</span>'}</span><span class="text-phos-dim">${w ? `${craft.ammo[bay]}/${w.rounds} · ${w.range} km` : ''}</span></button></div>`;
+            <span>${w ? w.name : '<span class="text-phos-dim">empty</span>'}</span><span class="text-phos-dim">${w ? `${bareBay(craft, bay) ? `<span class="text-amber">${craft.ammo[bay]}/${w.rounds} · ${bareBay(craft, bay)}</span>` : `${craft.ammo[bay]}/${w.rounds}`} · ${w.range} km` : ''}</span></button></div>`;
       }).join('');
       let chooser = '';
       if (this.bay !== null) {

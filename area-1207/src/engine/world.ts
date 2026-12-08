@@ -6,7 +6,7 @@
  * because they need a decision. */
 
 import type {
-  AirWeaponId, Base, Craft, Dispatch, Dogfight, Intruder, IntruderKind, LonLat, MonthReport, Outpost, Site, Soldier, Target, World,
+  Base, Craft, Dispatch, Dogfight, Intruder, IntruderKind, LonLat, MonthReport, Outpost, Site, Soldier, Target, World,
 } from '../state/types.ts';
 import type { Rng } from '../state/rng.ts';
 import { capacityOf, dueArrivals, finishBuilding, monthlyCosts } from './base.ts';
@@ -495,6 +495,17 @@ function searchHour(world: World, rng: Rng, events: WorldEvent[]): void {
   }
 }
 
+/** Whether one of a fighter's bays is short and can be filled at its base: it fires on power, or there are rounds
+ *  for it on the shelves there. */
+export function canTopUp(world: World, craft: Craft): boolean {
+  const stores = homeOf(world, craft).stores;
+  return craft.weapons.some((weapon, n) => {
+    if (!weapon) return false;
+    const w = AIR_WEAPONS[weapon];
+    return (craft.ammo[n] ?? 0) < w.rounds && (w.roundsItem === null || (stores[w.roundsItem] ?? 0) > 0);
+  });
+}
+
 /** The refit at home: refuelling, then rearming from the shelves (or charging, for a weapon that fires on power),
  *  then mending; each stage only if it is needed. */
 function nextStage(world: World, craft: Craft, events: WorldEvent[]): void {
@@ -516,11 +527,6 @@ function nextStage(world: World, craft: Craft, events: WorldEvent[]): void {
     });
   }
   if (craft.status === 'repairs') craft.hull = def.hull;
-  // a bay can be topped up if it fires on power, or there are rounds for it on the shelves
-  const reloadable = (w: AirWeaponId): boolean => {
-    const item = AIR_WEAPONS[w].roundsItem;
-    return item === null || (stores[item] ?? 0) > 0;
-  };
   // The first stage still needed, in order, is next. A stage just finished is not needed any more, or cannot be done
   // (rearming with nothing left on the shelves), so this always moves on; and a weapon fitted while the craft was
   // being mended is loaded once the mending is done, without the mending being started, and paid for, again.
@@ -530,7 +536,7 @@ function nextStage(world: World, craft: Craft, events: WorldEvent[]): void {
       craft.readyAt = world.time + REFUEL * (1 - craft.fuel / def.fuel);
       return;
     }
-    if (stage === 'rearming' && craft.weapons.some((w, n) => w && (craft.ammo[n] ?? 0) < AIR_WEAPONS[w].rounds && reloadable(w))) {
+    if (stage === 'rearming' && canTopUp(world, craft)) {
       craft.status = stage;
       craft.readyAt = world.time + REARM;
       return;
@@ -562,7 +568,15 @@ function shadow(world: World, craft: Craft, fight: Dogfight, dt: number): void {
 
 function moveCraft(world: World, craft: Craft, dt: number, events: WorldEvent[]): void {
   const def = CRAFT[craft.kind];
-  if (craft.status === 'ready') return;
+  if (craft.status === 'ready') {
+    // one that came back ready with a bay short, the shelves being bare, is rearmed once there are rounds for it,
+    // however they came: bought, brought over from another base, or put back from another craft's bay
+    if (canTopUp(world, craft)) {
+      craft.status = 'rearming';
+      craft.readyAt = world.time + REARM;
+    }
+    return;
+  }
   if (craft.status === 'refuelling' || craft.status === 'rearming' || craft.status === 'repairs') {
     if (world.time >= craft.readyAt) nextStage(world, craft, events);
     return;
