@@ -212,6 +212,25 @@
     box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--color-amber);
   }
 
+  /* The Research tab's tree: a line from another band shows only with the chain it is on, that of the project picked
+     or of the one the pointer is over; and while the pointer is over one, what is not on its chain fades. */
+  .tech-tree [data-in] {
+    transition: opacity 120ms;
+  }
+
+  .tech-tree path.cross {
+    display: none;
+  }
+
+  .tech-tree path.cross.chosen,
+  .tech-tree.focusing path.cross.lit {
+    display: inline;
+  }
+
+  .tech-tree.focusing [data-in]:not(.lit) {
+    opacity: 0.25;
+  }
+
   /* The player's manual, in the archive: its own page's look (manual.css), kept to this pane, a size smaller. */
   .manual-pane {
     color: #cfe6d4;

@@ -34,7 +34,7 @@ const MANUAL_PICTURES = import.meta.glob<string>('../../docs/images/*.png', { ea
 import { clockText, meter, money, span } from './worldHud.ts';
 import { craftAt, here, soldiersAt } from '../engine/here.ts';
 import { type StaffKind, benches, crew, moveStaff, postsOf } from '../engine/staff.ts';
-import { NODE_H, NODE_W, layout, opens } from './techTree.ts';
+import { BAND_HEAD, NODE_H, NODE_W, layout, opens } from './techTree.ts';
 
 export interface BaseHost {
   campaign(): Campaign | null;
@@ -66,6 +66,15 @@ const NEEDS: Record<string, (n: number) => string> = {
   liveDrifter: () => 'a live drifter, in containment',
   needler: () => 'a needler brought back',
   lance: () => 'a lance brought back',
+};
+/** The same, shorter, for a box in the Research tab's tree; what is not here is short enough as it is. */
+const SHORT_NEEDS: Record<string, (n: number) => string> = {
+  alloys: (n) => `${n} alloy`,
+  liveSkitter: () => 'a live skitter',
+  liveWarder: () => 'a live warder',
+  liveDrifter: () => 'a live drifter',
+  needler: () => 'a needler',
+  lance: () => 'a lance',
 };
 const needs = (uses: Readonly<Record<string, number>>): string =>
   Object.entries(uses).map(([item, n]) => NEEDS[item]?.(n) ?? `${n} ${item}`).join(', ');
@@ -224,6 +233,8 @@ export class BaseScreen {
   private shopTab = 'gear';
   /** The project picked in the Research tab's tree. */
   private project: string | null = null;
+  /** The project the pointer is over in the tree, whose chain is lit and the rest dimmed. */
+  private treeFocus: string | null = null;
   /** The aircraft picked on the Hangar tab, and the weapon bay being chosen for. */
   private craftId: number | null = null;
   private bay: number | null = null;
@@ -277,6 +288,23 @@ export class BaseScreen {
       this.command(el.dataset.act, `${el.dataset.arg ?? ''}:${value}`);
     });
     this.bindPlan();
+    // in the Research tab's tree, the chain of the project the pointer is over: what leads to it and what it leads to
+    const tree = this.ref('labTree');
+    tree.addEventListener('pointerover', (event) => {
+      this.focusTree((event.target as HTMLElement).closest<HTMLElement>('[data-node]')?.dataset.node ?? null);
+    });
+    tree.addEventListener('pointerleave', () => this.focusTree(null));
+  }
+
+  /** Lights the chain of a project in the Research tab's tree and dims the rest; with none, shows the tree as it is. */
+  private focusTree(id: string | null): void {
+    this.treeFocus = id;
+    const box = this.ref('labTree').querySelector<HTMLElement>('[data-tree]');
+    if (!box) return;
+    box.classList.toggle('focusing', id !== null);
+    for (const el of box.querySelectorAll<Element>('[data-in]')) {
+      el.classList.toggle('lit', id !== null && el.getAttribute('data-in')!.split(' ').includes(id));
+    }
   }
 
   private get world(): World | null {
@@ -1321,10 +1349,12 @@ export class BaseScreen {
     const stateOf = (p: ProjectDef): State => done(p.id) ? 'known' : active.some((a) => a.id === p.id) ? 'active'
       : world.bases.some((b) => b.research.some((a) => a.id === p.id)) ? 'elsewhere' : canResearch(world, p.id) === null ? 'open'
       : p.after.every(done) ? 'needs' : 'locked';
-    // a project that cannot be started yet, for what it follows or for what it uses up, shows the covered card
-    const covered = (state: State): boolean => state === 'locked' || state === 'needs';
+    // a project that cannot be started for what it follows shows the covered card; one that waits only for what it
+    // uses up is known well enough to show its own
+    const covered = (state: State): boolean => state === 'locked';
+    // what is known is told quietly, what can be started loudly
     const TONE: Record<State, [string, string]> = {
-      known: ['text-ice', '#7fe9ff'], active: ['text-amber', '#ffb23f'], elsewhere: ['text-amber', '#a8782f'],
+      known: ['text-[#5fb6c6]', '#3c8a9a'], active: ['text-amber', '#ffb23f'], elsewhere: ['text-amber', '#a8782f'],
       open: ['text-phos', '#8dfba0'], needs: ['text-phos-dim', '#5a9469'], locked: ['text-[#4b6b55]', '#22342a'],
     };
     const word = (p: ProjectDef, state: State): string => {
@@ -1340,28 +1370,64 @@ export class BaseScreen {
     if (!this.project || !projectById(this.project)) {
       this.project = active[0]?.id ?? PROJECTS.find((p) => states.get(p.id) === 'open')?.id ?? PROJECTS[0]!.id;
     }
+    const lower = (id: string): string => projectById(id)?.name.toLowerCase() ?? id;
+    // on its box, in a few words: what it waits for (the full sentence is in its tooltip and the panel beside)
+    const brief = (p: ProjectDef, state: State, also: readonly string[]): string => {
+      if (state === 'open') return `Can start · ${p.days} days`;
+      if (state === 'elsewhere') return `In hand at ${world.bases.find((b) => b.research.some((a) => a.id === p.id))?.name ?? 'another base'}`;
+      if (state === 'needs') {
+        // only what is short; with more than one, the list alone, to fit
+        const short = Object.entries(p.uses).filter(([item, n]) => free(world, item) < n);
+        const list = (short.length ? short : Object.entries(p.uses)).map(([item, n]) => SHORT_NEEDS[item]?.(n) ?? NEEDS[item]?.(n) ?? `${n} ${item}`);
+        return list.length > 1 ? list.join(', ') : `Needs ${list[0]}`;
+      }
+      if (state === 'locked') {
+        // what it follows from another band is named on the line below
+        const waiting = p.after.filter((a) => !done(a) && !also.includes(a));
+        return waiting.length ? `After ${waiting.map(lower).join(', ')}` : 'Later';
+      }
+      return word(p, state);
+    };
+    // the chain of the project picked: the lines to it and from it drawn brighter, and those from another band shown
+    const chosen = (chain: readonly string[]): boolean => chain.includes(this.project!);
     const edges = tree.edges.map((e) => {
       const lit = done(e.from);
-      return `<path d="${e.path}" fill="none" stroke="${lit ? (done(e.to) ? '#3c8a9a' : '#5a9469') : '#22342a'}" stroke-width="${lit ? 2 : 1.5}"/>`;
+      const on = chosen(e.chain);
+      const stroke = lit ? (done(e.to) ? (on ? '#7fe9ff' : '#3c8a9a') : (on ? '#8dfba0' : '#5a9469')) : (on ? '#4b6b55' : '#22342a');
+      return `<path d="${e.path}" fill="none" stroke="${stroke}" stroke-width="${(lit ? 2 : 1.5) + (on ? 0.5 : 0)}"${e.cross ? ' stroke-dasharray="4 3"' : ''}
+        class="${e.cross ? 'cross' : ''}${on ? ' chosen' : ''}" data-in="${e.chain.join(' ')}"/>`;
     }).join('');
+    const bands = tree.bands.map((b) => `<div class="pointer-events-none absolute left-0 flex items-center gap-2 text-[10px] uppercase tracking-widest text-phos-dim"
+      style="top:${b.y}px;width:${tree.width}px;height:${BAND_HEAD}px"><span>${b.name}</span><span class="h-px flex-1 bg-[#1d2c24]"></span></div>`).join('');
     const nodes = tree.nodes.map((n) => {
       const p = projectById(n.id)!;
       const state = states.get(n.id)!;
       const [tone, colour] = TONE[state];
-      // its card, at half the size it was drawn at; while it cannot be started, the card of what is not yet known
+      // its card, at half the size it was drawn at; while it cannot be started, the card of what is not yet known, and
+      // while it waits for what it uses up, its own, dimmed
       const card = this.pictures.card(covered(state) ? 'unknown' : p.id);
+      // what it also follows, from another band: named here rather than drawn across the tree
+      // two names that end alike are run together: "skitter, warder autopsy"
+      const names = n.also.map(lower);
+      const last = names[0]?.split(' ').pop() ?? '';
+      const shared = names.length > 1 && names.every((name) => name.includes(' ') && name.endsWith(` ${last}`));
+      const also = n.also.length ? `<span class="truncate text-[10px]">+ ${n.also.map((a, k) =>
+        `<span class="${done(a) ? 'text-[#5fb6c6]' : 'text-[#4b6b55]'}">${shared && k < names.length - 1 ? names[k]!.slice(0, -last.length - 1) : names[k]}</span>`).join(', ')}</span>` : '';
+      const ring = state === 'open' ? '0 0 0 1px #8dfba0, 0 0 10px #8dfba066' : '0 0 0 1px #000';
+      const tip = `${p.name}: ${word(p, state)}${n.also.length ? `. Also after ${n.also.map(lower).join(', ')}` : ''}`;
       return `<button class="btn !absolute !items-center !justify-start !gap-2 !py-1 ${card ? '!pl-1.5' : '!pl-2.5'} !pr-2.5 text-left normal-case tracking-normal" data-act="project" data-arg="${p.id}"
-        aria-pressed="${p.id === this.project}" title="${p.name}: ${word(p, state)}"
-        style="left:${n.x}px;top:${n.y}px;width:${NODE_W}px;height:${NODE_H}px;box-shadow:0 0 0 1px #000, inset 3px 0 0 ${colour}">
-        ${card ? `<img src="${card.src}" width="${card.width / 2}" height="${card.height / 2}" alt="" class="shrink-0">` : ''}
-        <span class="flex min-w-0 flex-1 flex-col gap-1"><span class="truncate ${tone}">${p.name}</span><span class="truncate text-[10px] text-phos-dim">${word(p, state)}</span></span></button>`;
+        data-node="${p.id}" data-in="${n.chain.join(' ')}" aria-pressed="${p.id === this.project}" title="${tip}"
+        style="left:${n.x}px;top:${n.y}px;width:${NODE_W}px;height:${NODE_H}px;box-shadow:${ring}, inset 3px 0 0 ${colour}">
+        ${card ? `<img src="${card.src}" width="${card.width / 2}" height="${card.height / 2}" alt="" class="shrink-0${state === 'needs' ? ' opacity-50' : ''}">` : ''}
+        <span class="flex min-w-0 flex-1 flex-col ${also ? 'gap-0.5' : 'gap-1'}"><span class="truncate ${tone}">${p.name}</span><span class="truncate text-[10px] text-phos-dim">${brief(p, state, n.also)}</span>${also}</span></button>`;
     }).join('');
     const legend = (['known', 'active', 'open', 'needs', 'locked'] as const).map((st) =>
       `<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2" style="background:${TONE[st][1]}"></span>${{ known: 'known', active: 'in hand', open: 'can start', needs: 'needs material', locked: 'later' }[st]}</span>`).join('');
     this.fill('labTree', `${head('Technology', `<span class="flex flex-wrap gap-x-3 normal-case tracking-normal">${legend}</span>`)}
-      <div class="overflow-x-auto pb-1"><div class="relative" style="width:${tree.width}px;height:${tree.height}px">
-        <svg class="pointer-events-none absolute inset-0" width="${tree.width}" height="${tree.height}" aria-hidden="true">${edges}</svg>${nodes}
+      <div class="overflow-x-auto pb-1"><div data-tree class="tech-tree relative" style="width:${tree.width}px;height:${tree.height}px">
+        <svg class="pointer-events-none absolute inset-0" width="${tree.width}" height="${tree.height}" aria-hidden="true">${edges}</svg>${bands}${nodes}
       </div></div>`);
+    this.focusTree(this.treeFocus);
 
     // the project picked in the tree
     const p = projectById(this.project)!;
