@@ -85,6 +85,8 @@ export interface HudView {
   turnMode: boolean;
   /** The door beside the selected operative, if there is one. */
   door: 'open' | 'closed' | null;
+  /** What working that door costs: turning to it, then the door. */
+  doorCost: number | null;
   /** Going straight up or down a level, flying or on a lift pad: what it costs, or null if it cannot be done. */
   rise: number | null;
   sink: number | null;
@@ -465,8 +467,9 @@ export class Hud {
     reset.disabled = !view.canReset;
     reset.textContent = view.resetArmed && view.canReset ? 'Reset: sure?' : 'Reset turn';
     reset.classList.toggle('!text-alert', view.resetArmed && view.canReset);
-    (this.ref('door') as HTMLButtonElement).disabled = locked || view.door === null;
-    this.ref('door').innerHTML = view.door === 'open' ? 'Shut door' : 'Open door';
+    // greyed out too when the time units left do not pay for turning to the door and working it
+    (this.ref('door') as HTMLButtonElement).disabled = locked || view.door === null || (selected?.tu ?? 0) < (view.doorCost ?? 0);
+    this.ref('door').innerHTML = `${view.door === 'open' ? 'Shut door' : 'Open door'}${view.doorCost !== null ? ` ${view.doorCost}` : ''}`;
     this.ref('kneel').innerHTML = selected?.kneeling ? `Stand ${COST.stand}` : `Kneel ${COST.kneel}`;
     for (const [name, cost] of [['rise', view.rise], ['sink', view.sink]] as const) {
       const el = this.ref(name) as HTMLButtonElement;

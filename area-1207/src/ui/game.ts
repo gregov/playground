@@ -494,6 +494,7 @@ export class Game {
       reach: this.settings.showReach,
       turnMode: this.turnMode,
       door: door ? (door.open ? 'open' : 'closed') : null,
+      doorCost: door && selected ? turnSteps(selected.facing, door.dir) * COST.turn + COST.door : null,
       rise: selected ? this.lift(selected, true)?.total ?? null : null,
       sink: selected ? this.lift(selected, false)?.total ?? null : null,
       busy: this.script !== null || mission.outcome !== null,
