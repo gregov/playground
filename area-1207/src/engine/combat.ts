@@ -7,7 +7,7 @@
  * a generator to its end. */
 
 import type { Cell, Dir, FireMode, Unit, WeaponId } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, planMove, seesUnit, stepUnit } from './actions.ts';
+import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, planMove, reserveOf, seesUnit, stepUnit } from './actions.ts';
 import {
   type Flight, type Vec3, accuracyOf, bodiesOf, bodyOf, centreOf, fly, modesOf, muzzleOf, shotCost,
 } from './ballistics.ts';
@@ -184,20 +184,26 @@ function ready(battle: Battle, unit: Unit, at: Unit): boolean {
   return isUp(unit) && isUp(at) && !unit.holdFire && snapHand(unit) !== null && seesUnit(battle, unit, at);
 }
 
-/** Reaction fire, as an exchange. When a unit moves in sight of one of the other side that is more
- *  alert than it is, that one fires at it: so an operative who kept time units back shoots before a
- *  hostile walking into view can do anything. Then the one fired at may answer, if it can see the
- *  shooter and is now the more alert of the two (a shot costs time units, and so readiness), and the
- *  exchange goes on for as long as either can. Four shots at most between two. */
+/** Whether a unit is on watch: told to keep time units back for a shot, and still holding all of them. */
+export function onWatch(unit: Unit): boolean {
+  const kept = reserveOf(unit);
+  return kept > 0 && unit.tu >= kept;
+}
+
+/** Reaction fire, as an exchange. When a unit moves in sight of one of the other side that is on watch,
+ *  or more alert than it is, that one fires at it: so an operative who kept time units back shoots
+ *  before a hostile walking into view can do anything, however fresh the hostile. Then the one fired at
+ *  may answer, if it can see the shooter and is now the more alert of the two (a shot costs time units,
+ *  and so readiness), and the exchange goes on for as long as either can. Four shots at most between two. */
 function* reactions(battle: Battle, mover: Unit): Script {
   const { mission } = battle.game;
   const watchers = mission.units
     .filter((u) => isUp(u) && areFoes(u.faction, mover.faction))
-    .sort((a, b) => alertness(b) - alertness(a));
+    .sort((a, b) => Number(onWatch(b)) - Number(onWatch(a)) || alertness(b) - alertness(a));
   for (const watcher of watchers) {
     if (!isUp(mover) || mission.outcome) return;
     if (!ready(battle, watcher, mover)) continue;
-    let next: Unit | null = alertness(watcher) > alertness(mover) ? watcher : null;
+    let next: Unit | null = onWatch(watcher) || alertness(watcher) > alertness(mover) ? watcher : null;
     for (let shots = 0; next && shots < 4; shots++) {
       const target = next === watcher ? mover : watcher;
       // the gun in the other hand is brought up if the one in use cannot fire

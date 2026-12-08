@@ -985,11 +985,16 @@ side it hits.
 ### Reaction fire
 
 Every step is watched. A unit of the other side that sees the mover, has the time units for a snap
-shot, and is more **alert** than the mover, fires at it. Then the two trade shots: the one fired at
-answers if it can see the shooter and is now the more alert, and so on, up to four shots in all.
+shot, and is **on watch** or more **alert** than the mover, fires at it. Then the two trade shots: the
+one fired at answers if it can see the shooter and is now the more alert, and so on, up to four shots in all.
 
-Alertness is reactions multiplied by the share of time units still unspent. So a unit that keeps time
-units back covers its ground, and one that has spent everything is helpless until its next turn.
+An operative is on watch when told to keep time units back for a shot (**Keep**, G) and still holding
+all of them. They fire first at a hostile moving in front of them, however fresh it is. Once a shot,
+or anything else, has eaten into what was kept, they are only as quick as their alertness.
+
+Alertness is reactions multiplied by the share of time units still unspent. Hostiles keep plenty back,
+so an operative who has walked most of their time units away and kept nothing seldom beats one to it;
+and one that has spent everything is helpless until its next turn.
 
 **Hold fire** (Shift+G, or its button) tells an operative to fire at nobody of their own accord, in
 either side's turn, and not to answer if fired on: for when one of them is to be taken alive, or a

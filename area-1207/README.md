@@ -585,11 +585,12 @@ Cover can be shot away. Glass breaks at a touch and lets the shot through; fence
 doors go easily, plank and plaster walls to a hard hit, hull plating not at all.
 
 **Reaction fire.** Every step is watched. A unit of the other side that sees the mover, can pay for a
-snap shot, and is more alert than the mover fires at it. Then the two trade shots: the one fired at
-answers if it can see the shooter and is now the more alert of the two, and so on, four shots at most.
-Alertness is reactions times the share of time units still unspent, so a unit that keeps time units back
-covers its ground, and one that has spent everything is helpless until its next turn. Keep only holds
-walking back; an operative told to **hold fire** takes no reaction shots and answers none.
+snap shot, and is on watch or more alert than the mover fires at it. On watch is told to keep time units
+back for a shot (Keep) and still holding all of them: so an operative on Keep fires first at a hostile
+walking into view, however fresh. Then the two trade shots: the one fired at answers if it can see the
+shooter and is now the more alert of the two, and so on, four shots at most. Alertness is reactions
+times the share of time units still unspent, so one that has spent everything is helpless until its next
+turn. Keep only holds walking back; an operative told to **hold fire** takes no reaction shots and answers none.
 
 **Morale.** Wounds, and the fall of someone on one's own side, wear morale down; losing an officer hurts
 more. Kills raise it. Below 50 a unit may panic at the start of its turn and freeze, run (dropping what is

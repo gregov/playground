@@ -256,7 +256,7 @@ const TEMPLATE = `
       <button class="btn" data-act="strike" data-ref="strike" title="A blow at someone right next to you, with what is in the hand in use: a baton knocks out, a gun butt hurts, a fist dazes (H)"></button>
       <button class="btn" data-act="inventory" title="The operative's card: how they stand, their wounds and armour, what they carry and what lies at their feet (I)">Card</button>
       <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      <button class="btn" data-act="reserve" data-ref="reserve" title="Keep time units back from walking: none, or enough for a snap shot, an aimed shot or a burst, so the operative can still fire back. It only holds walking back; it does not stop them firing (G)"></button>
+      <button class="btn" data-act="reserve" data-ref="reserve" title="Keep time units back from walking: none, or enough for a snap shot, an aimed shot or a burst, so the operative stays on watch: while they still have all of it, they fire first at a hostile moving in their sight. It only holds walking back; it does not stop them firing (G)"></button>
       <button class="btn" data-act="hold" data-ref="hold" title="Hold fire: they shoot at nobody of their own accord, on either side's turn, until told otherwise. Orders to fire still fire (Shift+G)">Hold fire</button>
       <button class="btn" data-act="kneel" data-ref="kneel" title="Kneeling steadies the aim and is harder to see (K)"></button>
       <button class="btn hidden" data-act="rise" data-ref="rise" title="Straight up a level: flying, or on a lift pad (.)"></button>

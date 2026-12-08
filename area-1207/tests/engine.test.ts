@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import type { Dir, GameState, MapState, Mission, Unit, UnitKind } from '../src/state/types.ts';
 import { deserialize, serialize } from '../src/state/save.ts';
 import {
-  type Battle, type GameEvent, doorNear, hostilesOf, openBattle, planMove, reachOf, squadOf, stepUnit, toggleKneel,
+  type Battle, type GameEvent, doorNear, hostilesOf, openBattle, planMove, reachOf, reserveOf, squadOf, stepUnit, toggleKneel,
   turnUnit, useDoor, whyNoWay,
 } from '../src/engine/actions.ts';
 import { endTurn, foesInSight, hostileTurn } from '../src/engine/ai.ts';
@@ -573,6 +573,36 @@ test('reaction fire: a watcher more alert than the mover fires, and the two trad
   mover.tu = 12;
   events = run(walk(battle, mover, [tryStep(map, mover.x, mover.y, 0, 0)!]));
   assert.equal(events.filter((e) => e.type === 'fired').length, 0);
+});
+
+test('reaction fire: an operative on Keep with all of it still kept fires first at a hostile walking past, however fresh', () => {
+  const map = field(16, 12);
+  const watcher = soldier(0, 8, 3, 0, 4); // facing south, straight at the hostile
+  const mover = skitter(10, 8, 9, 0, 0);
+  const battle = battleOn(map, watcher, mover);
+  watcher.health = watcher.stats.health = 500;
+  mover.health = mover.stats.health = 500;
+  assert.ok(canSeeUnit(map, watcher, mover));
+  // walked down to the snap shot it was told to keep: far less alert than a hostile with all its time units
+  watcher.reserve = 'snap';
+  watcher.tu = reserveOf(watcher);
+  assert.ok(alertness(watcher) < alertness(mover));
+  let events = run(walk(battle, mover, [tryStep(map, mover.x, mover.y, 0, 0)!]));
+  let shots = events.filter((e) => e.type === 'fired').map((e) => (e.type === 'fired' ? e.unitId : -1));
+  assert.equal(shots[0], 0, `the operative on watch shoots first: ${shots}`);
+
+  // with nothing kept, the same time units are not enough to beat a fresh hostile to it
+  watcher.reserve = 'none';
+  watcher.tu = 15;
+  mover.tu = 60;
+  events = run(walk(battle, mover, [tryStep(map, mover.x, mover.y, 0, 0)!]));
+  assert.ok(!events.some((e) => e.type === 'fired' && e.unitId === 0), 'no Keep, no shot');
+  // nor once the kept time units have been spent below the shot
+  watcher.reserve = 'snap';
+  watcher.tu = reserveOf(watcher) - 1;
+  mover.tu = 60;
+  events = run(walk(battle, mover, [tryStep(map, mover.x, mover.y, 0, 0)!]));
+  assert.ok(!events.some((e) => e.type === 'fired' && e.unitId === 0), 'the Keep spent, no shot');
 });
 
 test('time units told to be kept back are not spent on walking', () => {
