@@ -841,7 +841,7 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | H | strike someone right next to you: a baton knocks out, a gun butt hurts |
 | Y | use what is in hand: treat someone with the medkit, sweep with the motion sensor, push with the psi lens (once to break a nerve, twice to take a mind over, then click the hostile; the lens's box has a button for each) |
 | I, Card, or a click on the portrait | the operative's card: how they stand against their best, their wounds and armour, and what they carry, to move between hands, belt, pack and the ground underfoot. ‹ and › step through the squad |
-| G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst |
+| G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst. The end of the time bar they take is striped: blue while all of it is there (on watch), amber once what is left falls short |
 | Shift+G | Hold fire: the operative fires at nobody of their own accord until told otherwise |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | K | kneel or stand |

@@ -150,10 +150,11 @@ export function badge(rank: string): string {
   return `<span class="${officer ? 'text-amber' : 'text-ice'}" title="${rank}">${officer ? '◆'.repeat(n - 1) : '▴'}</span>`;
 }
 
-const bar = (id: string, label: string, fill: string): string => `
+const bar = (id: string, label: string, fill: string, kept = false): string => `
   <div class="flex items-center gap-2">
     <span class="w-12 text-phos-dim">${label}</span>
-    <div class="bevel-in relative h-3 min-w-16 flex-1"><div data-ref="${id}Fill" class="absolute inset-y-0 left-0 ${fill}"></div></div>
+    <div data-ref="${id}Bar" class="bevel-in relative h-3 min-w-16 flex-1"><div data-ref="${id}Fill" class="absolute inset-y-0 left-0 ${fill}"></div>${
+      kept ? `<div data-ref="${id}Kept" class="absolute inset-y-0 hidden"></div>` : ''}</div>
     <span data-ref="${id}Num" class="w-11 text-right tabular-nums"></span>
   </div>`;
 
@@ -243,7 +244,7 @@ const TEMPLATE = `
         </div>
       </div>
       <div class="flex min-w-40 flex-1 flex-col gap-1">
-        ${bar('tu', 'Time', 'bg-phos')}
+        ${bar('tu', 'Time', 'bg-phos', true)}
         ${bar('health', 'Health', 'bg-alert')}
       </div>
       <div class="hidden min-w-40 flex-1 flex-col gap-1 lg:flex">
@@ -369,6 +370,27 @@ export class Hud {
     this.ref(`${id}Num`).textContent = `${value}/${max}`;
   }
 
+  /** The end of the time bar that Keep holds back from walking: striped in blue while all of it is there (the
+   *  operative is on watch), in amber when what is left falls short of it. */
+  private setKept(tu: number, max: number, keep: number, mode: string): void {
+    const el = this.ref('tuKept');
+    const kept = Math.min(tu, keep);
+    el.classList.toggle('hidden', kept <= 0);
+    const share = (n: number): string => `${Math.max(0, Math.min(100, (100 * n) / Math.max(1, max)))}%`;
+    this.ref('tuFill').style.width = share(tu - kept);
+    const short = tu < keep;
+    const colour = short ? 'var(--color-amber)' : 'var(--color-ice)';
+    Object.assign(el.style, {
+      left: share(tu - kept),
+      width: share(kept),
+      background: `repeating-linear-gradient(135deg, ${colour} 0 2px, transparent 2px 4px)`,
+      boxShadow: `inset 1px 0 0 ${colour}`,
+    });
+    this.ref('tuBar').title = keep <= 0 ? ''
+      : short ? `Kept for ${mode}: ${keep}, and only ${tu} left. Not on watch: they react only if quicker than whoever moves`
+      : `Kept for ${mode}: ${keep} of the ${tu} left, which walking will not spend. On watch: they fire first at a hostile moving in sight`;
+  }
+
   private priced(name: string, html: string, p: Priced | null, locked: boolean, pressed = false): void {
     const button = this.ref(name) as HTMLButtonElement;
     button.classList.toggle('hidden', p === null);
@@ -489,6 +511,7 @@ export class Hud {
       this.ref('stance').textContent = '';
       this.ref('stats').innerHTML = '';
       for (const id of ['tu', 'energy', 'health', 'morale']) this.setBar(id, 0, 1);
+      this.setKept(0, 1, 0, '');
       return;
     }
     this.ref('name').textContent = selected.name;
@@ -496,6 +519,7 @@ export class Hud {
     const wounds = Object.values(selected.wounds).reduce((sum, n) => sum + (n ?? 0), 0);
     this.ref('stance').innerHTML = `${selected.kneeling ? 'Kneeling' : 'Standing'} · facing ${DIR_NAMES[selected.facing]}${wounds ? ` · <span class="text-alert">bleeding ${wounds}</span>` : ''}${selected.stun > 0 ? ` · <span class="text-amber">dazed ${selected.stun}</span>` : ''}${selected.holdFire ? ' · <span class="text-ice">holding fire</span>' : ''}`;
     this.setBar('tu', selected.tu, selected.stats.timeUnits);
+    this.setKept(selected.tu, selected.stats.timeUnits, view.keep, reserve === 'none' ? '' : { snap: 'a snap shot', aimed: 'an aimed shot', auto: 'a burst' }[reserve]);
     this.setBar('energy', selected.energy, selected.stats.stamina);
     this.setBar('health', selected.health, selected.stats.health);
     this.setBar('morale', selected.morale, 100);
