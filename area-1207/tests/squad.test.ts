@@ -9,7 +9,7 @@ import { deserialize, serialize } from '../src/state/save.ts';
 import { free } from '../src/engine/base.ts';
 import { newCampaign } from '../src/engine/campaign.ts';
 import { missionFor } from '../src/engine/mission.ts';
-import { COLOURS, applyPreset, deletePreset, freeColour, savePreset, setColour, setKitSlot } from '../src/engine/roster.ts';
+import { COLOURS, FIRST_COLOURS, applyPreset, deletePreset, freeColour, savePreset, setColour, setKitSlot } from '../src/engine/roster.ts';
 import { here, soldiersAt } from '../src/engine/here.ts';
 
 function fresh(): { campaign: Campaign; world: World } {
@@ -82,5 +82,5 @@ test('a save from before roles and colours loads with none kept and a colour eac
   for (const s of world.soldiers) delete s.color;
   const back = deserialize(serialize(campaign, null))!.game.world!;
   assert.deepEqual(back.presets, []);
-  assert.deepEqual(back.soldiers.map((s) => s.color), back.soldiers.map((s) => s.id % COLOURS));
+  assert.deepEqual(back.soldiers.map((s) => s.color), back.soldiers.map((s) => s.id % FIRST_COLOURS));
 });

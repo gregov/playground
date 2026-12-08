@@ -304,20 +304,46 @@ export function roughChance(
   return (inside * clear) / points.length;
 }
 
-/** The chance that a shot at a body hits it, found by firing a number of trial shots.
- *  Cover counts as it should: a target half behind a wall is hit half as often.
- *  The trials use their own dice, so asking does not change what the game will roll next. */
-export function hitChance(
+/** What a shot at a body comes to, found by firing a number of trial shots: the chance it hits, and what the shots
+ *  that did not hit ran into most often, and where (null if they all hit, or flew on off the site); and whether the
+ *  target is further than a shot carries. Cover counts as it should: a target half behind a wall is hit half as
+ *  often. The trials use their own dice, so asking does not change what the game will roll next. */
+export interface Odds {
+  chance: number;
+  stoppedBy: Impact | null;
+  stoppedAt: Vec3 | null;
+  outOfRange: boolean;
+}
+
+export function shotOdds(
   map: MapState, bodies: readonly Body[], shooterId: number, from: Vec3, target: Body, accuracy: number, trials = 200,
-): number {
+): Odds {
   const rng = makeRng(((shooterId + 1) * 7919) ^ (target.id * 104729) ^ Math.floor(from.x * 31 + from.y * 17 + target.x * 13 + target.y * 7));
   const aim = centreOf(target);
   const straight = unit3({ x: aim.x - from.x, y: aim.y - from.y, z: aim.z - from.z });
   const spread = spreadOf(accuracy);
   let hits = 0;
+  const misses = new Map<string, { impact: Impact; at: Vec3; n: number }>();
   for (let i = 0; i < trials; i++) {
-    const { impact } = trace(map, bodies, shooterId, from, deviate(straight, spread, rng));
+    const { impact, to } = trace(map, bodies, shooterId, from, deviate(straight, spread, rng));
     if (impact.kind === 'unit' && impact.unitId === target.id) hits++;
+    else if (impact.kind !== 'none') {
+      const key = impact.kind === 'unit' ? `u${impact.unitId}` : impact.kind === 'wall' ? `w${impact.index}${impact.side}`
+        : impact.kind === 'object' ? `o${impact.index}` : 'g';
+      const seen = misses.get(key);
+      if (seen) seen.n++;
+      else misses.set(key, { impact, at: to, n: 1 });
+    }
   }
-  return hits / trials;
+  let most: { impact: Impact; at: Vec3; n: number } | null = null;
+  for (const miss of misses.values()) if (!most || miss.n > most.n) most = miss;
+  const dist = Math.hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z);
+  return { chance: hits / trials, stoppedBy: most?.impact ?? null, stoppedAt: most?.at ?? null, outOfRange: dist > RANGE };
+}
+
+/** The chance that a shot at a body hits it: `shotOdds`, for when nothing else is wanted. */
+export function hitChance(
+  map: MapState, bodies: readonly Body[], shooterId: number, from: Vec3, target: Body, accuracy: number, trials = 200,
+): number {
+  return shotOdds(map, bodies, shooterId, from, target, accuracy, trials).chance;
 }

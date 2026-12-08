@@ -1,8 +1,8 @@
-/* The sound of each place, under everything else. On the map, the wind; in the base, the air in the vents, and the
- * workshop when it has work. On the ground, the ground itself: its wind, its birds by day and its insects at night,
- * a town's traffic and dogs and, when the town is under attack, its sirens; under it, their outpost, dripping and
- * throbbing in their tuning. A place is a bed: layers that never stop, and calls that come now and then. Going from
- * one place to another fades one bed into the next. */
+/* The sound of each place, under everything else. On the map, a drone, deep and still; in the base, the air in the
+ * vents, and the workshop when it has work. On the ground, the ground itself: its wind, its birds by day and its
+ * insects at night, a town's traffic and dogs and, when the town is under attack, its sirens; under it, their outpost,
+ * dripping and throbbing in their tuning. A place is a bed: layers that never stop, and calls that come now and then.
+ * Going from one place to another fades one bed into the next. */
 
 import type { Mission } from '../state/types.ts';
 import type { Terrain } from '../engine/mapgen.ts';
@@ -110,10 +110,9 @@ export function runBed(bed: Bed, dt: number, at = 0): void {
 
 /* ---------- the places ---------- */
 
-/** The map and the title: the wind that has always been there, rising and falling slowly; and under it, deeper than
- *  the music goes, a drone on A, the note the tune never comes home from, the size of the world. */
+/** The map and the title: no wind, the globe is seen from space; only, deeper than the music goes, a drone on A, the
+ *  note the tune never comes home from, the size of the world. */
 function mapBed(k: Kit): void {
-  k.keep(k.s.loopNoise(k.out, 'bandpass', 420, 0.6, 0.045, { cutoff: 180, rate: 0.11 }));
   // a triangle at 55 Hz, its pitch drifting a few cents over a minute or so, and its lowpass letting the overtones
   // in and shutting them out again over most of one: E and C sharp above the A, the chord the title waits on
   k.keep(k.s.loopDrone(k.out, 'triangle', 55, 0.08, { drift: 0.25, driftRate: 0.012, cutoff: 150, open: 100, openRate: 0.018, q: 2 }));

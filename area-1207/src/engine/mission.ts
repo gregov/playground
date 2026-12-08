@@ -459,7 +459,8 @@ export function recovery(mission: Mission): Recovery {
   for (const unit of squad) (leavingIds.has(unit.id) && unit.health > 0 ? result.home : result.lost).push(unit.id);
   if (won) {
     result.alloys = mission.alloys;
-    result.cores = mission.objectives.some((o) => o.id === 'core' && o.done) ? 1 : 0;
+    // a secured site gives up its power source, whether or not the squad saw it before the last of them fell
+    result.cores = mission.objectives.some((o) => o.id === 'core') ? 1 : 0;
   }
   return result;
 }
@@ -561,10 +562,21 @@ export function objectiveMet(mission: Mission, id: ObjectiveId): boolean {
       (u) => u.faction === 'squad' && u.kind === 'operative' && isUp(u) && map.floor[idx(map, u.x, u.y, u.z)] === F.Hull,
     );
   }
+  return objectiveCell(mission, id) !== null;
+}
+
+/** Where an order to find something was met: the first cell of the craft that has been seen (its deck before its
+ *  roof), or the power source's. null for the orders that are not about a place, or if it has not been seen. */
+export function objectiveCell(mission: Mission, id: ObjectiveId): Cell | null {
+  if (id !== 'locate' && id !== 'core') return null;
+  const { map } = mission;
+  let roof = -1;
   for (let i = 0; i < map.floor.length; i++) {
     if ((map.explored[i]! & 1) === 0) continue;
-    if (id === 'locate' && (map.floor[i] === F.Hull || map.floor[i] === F.HullRoof)) return true;
-    if (id === 'core' && map.obj[i] === O.Core) return true;
+    if (id === 'core' ? map.obj[i] === O.Core : map.floor[i] === F.Hull) return cellOf(map, i);
+    if (id === 'locate' && roof < 0 && map.floor[i] === F.HullRoof) roof = i;
   }
-  return false;
+  return roof < 0 ? null : cellOf(map, roof);
 }
+
+const cellOf = (map: Mission['map'], i: number): Cell => ({ x: i % map.w, y: Math.floor(i / map.w) % map.h, z: Math.floor(i / (map.w * map.h)) });

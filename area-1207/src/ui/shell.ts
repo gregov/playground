@@ -189,7 +189,7 @@ const TEMPLATE = `
 const shown = (value: number | string | boolean): number | string => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value);
 
 /** The settings that can be changed in the menu: their name, the field, and the values on offer. */
-const SETTINGS: readonly { label: string; key: 'sound' | 'music' | 'scrollSpeed' | 'shotSpeed' | 'squadSpeed' | 'hostileSpeed' | 'edgeScroll'; values: readonly (number | string)[] }[] = [
+const SETTINGS: readonly { label: string; key: 'sound' | 'music' | 'scrollSpeed' | 'shotSpeed' | 'squadSpeed' | 'hostileSpeed' | 'edgeScroll' | 'centreOnPick'; values: readonly (number | string)[] }[] = [
   { label: 'Sound', key: 'sound', values: ['on', 'off'] },
   { label: 'Music', key: 'music', values: ['on', 'off'] },
   { label: 'Scrolling', key: 'scrollSpeed', values: [1, 2, 3, 4, 5] },
@@ -197,6 +197,7 @@ const SETTINGS: readonly { label: string; key: 'sound' | 'music' | 'scrollSpeed'
   { label: 'Squad walking', key: 'squadSpeed', values: [1, 2, 3, 4, 5, 6] },
   { label: 'Hostiles walking', key: 'hostileSpeed', values: [1, 2, 3, 4, 5, 6] },
   { label: 'Screen edge', key: 'edgeScroll', values: ['off', 'auto', 'held'] },
+  { label: 'Go to who is picked', key: 'centreOnPick', values: ['always', 'off-screen'] },
 ];
 
 export class Shell {
@@ -322,7 +323,7 @@ export class Shell {
       <div class="flex flex-wrap items-center gap-1">
         <span class="w-36 text-phos-dim">${label}</span>
         ${values.map((v) => `<button class="btn !px-2" data-act="setting" data-arg="${key}:${v}" aria-pressed="${shown(settings[key]) === v}">${v}</button>`).join('')}
-      </div>`).join('') + '<p class="m-0 normal-case tracking-normal text-phos-dim">Speeds run from slow (1) to fast. Screen edge: the view moves when the pointer is at the edge of the screen, always, or only with a button held.</p>';
+      </div>`).join('') + '<p class="m-0 normal-case tracking-normal text-phos-dim">Speeds run from slow (1) to fast. Screen edge: the view moves when the pointer is at the edge of the screen, always, or only with a button held. Go to who is picked: an operative picked from the roster, with Tab or by number brings the view to them every time, or only when they are off the screen.</p>';
   }
 
   close(): void {

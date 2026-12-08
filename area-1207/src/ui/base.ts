@@ -24,8 +24,8 @@ import {
 } from '../engine/tech.ts';
 import { craftLine } from './worldHud.ts';
 import type { Sfx } from '../audio/sfx.ts';
-import { BaseView, CELL, PAD, SIZE } from '../render/baseView.ts';
-import { ACCENTS, type Atlas } from '../render/sprites.ts';
+import { BaseView, CELL, PAD, PULSE_RATE, SIZE, SWEEP_RATE } from '../render/baseView.ts';
+import { ACCENTS, ACCENT_NAMES, type Atlas, accentEdge } from '../render/sprites.ts';
 import { ArchivePictures, HOSTILES, type Picture } from './archive.ts';
 import { specOf } from './specs.ts';
 
@@ -73,6 +73,9 @@ const needs = (uses: Readonly<Record<string, number>>): string =>
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const head = (text: string, extra = ''): string => `<h2 class="m-0 mb-1.5 flex items-baseline justify-between gap-2 text-[10px] font-normal uppercase tracking-widest text-phos-dim"><span>${text}</span>${extra}</h2>`;
 const dim = (text: string): string => `<p class="m-0 text-phos-dim">${text}</p>`;
+/** The contacts the radars have picked up within so many kilometres of a base. */
+const contactsInReach = (world: World, base: ReturnType<typeof here>, reach: number): number =>
+  world.intruders.filter((i) => i.detected && distanceKm(i, base) <= reach).length;
 /** What a kit weighs, loaded clips included: more than the operative's strength, and it slows them down. */
 function kitWeight(s: Soldier): number {
   const slots = [...s.kit.hands, ...s.kit.belt, ...s.kit.pack].filter((x): x is KitSlot => x !== null);
@@ -900,7 +903,7 @@ export class BaseScreen {
       case 'longRadar':
       case 'deepRadar': {
         const reach = RADAR_KM[facility.kind];
-        const seen = world.intruders.filter((i) => i.detected && distanceKm(i, base) <= reach).length;
+        const seen = contactsInReach(world, base, reach);
         return station(seen > 0, seen ? `${plural(seen, 'contact')} in its reach, ${reach.toLocaleString('en-US')} km.`
           : `Quiet: nothing in its reach, ${reach.toLocaleString('en-US')} km.`);
       }
@@ -974,7 +977,7 @@ export class BaseScreen {
         const face = this.pictures.head(g.color ?? g.id);
         const colour = ACCENTS[(g.color ?? g.id) % ACCENTS.length];
         return `<button class="kit-cell ${picked === 0 ? 'opacity-60' : ''}" data-act="soldier" data-arg="${g.id}" aria-pressed="${g.id === this.soldierId}"
-          title="${g.rank} ${g.name}${picked === 0 ? ': goes, with nobody picked' : ''}" style="border-bottom:2px solid ${colour}">
+          title="${g.rank} ${g.name}${picked === 0 ? ': goes, with nobody picked' : ''}" style="border-bottom:2px solid ${colour};${accentEdge(colour!) ? `box-shadow:0 1px 0 #9aa8a1` : ''}">
           <img src="${face.src}" alt="" class="${face.smooth ? '' : 'pixelated'}" style="width:${face.width / 3}px;height:${face.height / 3}px"></button>`;
       }),
       ...Array.from({ length: Math.max(0, seatsAll - seatsTaken) }, () => '<span class="kit-cell empty" title="An empty seat: put someone on the squad with the ◆ on their row"></span>'),
@@ -1014,7 +1017,7 @@ export class BaseScreen {
         <button class="btn !px-2" data-act="squad" data-arg="${s.id}" aria-pressed="${s.squad}" title="${s.squad ? 'On the squad for the next mission: press to stand them down' : 'Put them on the squad for the next mission'}">${s.squad ? '◆' : '◇'}</button>
         <button class="btn min-w-0 flex-1 !flex-wrap !justify-start !gap-x-3 !gap-y-1 !py-1 text-left" data-act="soldier" data-arg="${s.id}" aria-pressed="${s.id === this.soldierId}">
           <span class="flex w-44 shrink-0 items-center gap-2 sm:w-52">
-            <img src="${face.src}" alt="" width="${face.width / 2}" height="${face.height / 2}" class="${face.smooth ? '' : 'pixelated'} shrink-0 border-b-2" style="border-color:${colour}">
+            <img src="${face.src}" alt="" width="${face.width / 2}" height="${face.height / 2}" class="${face.smooth ? '' : 'pixelated'} shrink-0 border-b-2" style="border-color:${colour};${accentEdge(colour!) ? 'box-shadow:0 1px 0 #9aa8a1' : ''}">
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="truncate">${badge(s.rank)} ${s.name}</span>
               <span class="truncate text-[10px] normal-case tracking-normal text-phos-dim">${s.rank}</span>
@@ -1142,7 +1145,7 @@ export class BaseScreen {
         <div class="flex w-28 shrink-0 flex-col items-center gap-1.5">
           <div class="bevel-in flex w-full justify-center bg-void px-1 py-2"><img src="${preview.src}" width="${preview.width / 2}" height="${preview.height / 2}" alt="${s.name}, facing you" class="${preview.smooth ? '' : 'pixelated'} block h-auto max-w-full"></div>
           <div class="grid grid-cols-5 gap-1" role="group" aria-label="Their colour, on the roster and on the ground">
-            ${ACCENTS.slice(0, COLOURS).map((c, n) => `<button class="swatch" style="background:${c}" data-act="color" data-arg="${n}" aria-pressed="${n === colour % COLOURS}" title="Their colour, on the roster and on the ground"></button>`).join('')}
+            ${ACCENTS.slice(0, COLOURS).map((c, n) => `<button class="swatch" style="background:${c}" data-act="color" data-arg="${n}" aria-pressed="${n === colour % COLOURS}" title="${ACCENT_NAMES[n]}: their colour, on the roster and on the ground"></button>`).join('')}
           </div>
         </div>
         <div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
@@ -1810,11 +1813,27 @@ export class BaseScreen {
 
   frame(dt: number): void {
     const world = this.world;
+    const before = this.time;
     this.time += dt;
     if (!world || !this.open || this.tab !== 'Rooms') return;
     this.view.draw({
       world, time: this.time, hover: this.hover, picked: this.picked, placing: this.placing,
       busy: { lab: here(world).research.some((p) => p.scientists > 0), workshop: here(world).jobs.some((j) => j.engineers > 0) },
     });
+    this.radarSound(world, before, this.time);
+  }
+
+  /** The radars heard while their rooms are on show, in step with how they are drawn: each time the sweeps come
+   *  round, a note and a blip for each contact in reach; the deep radar's pulse each time it runs out. */
+  private radarSound(world: World, before: number, now: number): void {
+    const base = here(world);
+    const radars = base.facilities.filter((f) => f.doneAt === 0 && f.kind in RADAR_KM);
+    if (radars.length === 0) return;
+    const past = (rate: number, period: number): boolean => Math.floor((now * rate) / period) > Math.floor((before * rate) / period);
+    if (past(SWEEP_RATE, Math.PI * 2)) {
+      const reach = Math.max(...radars.map((f) => RADAR_KM[f.kind as keyof typeof RADAR_KM]));
+      this.sfx.radar(contactsInReach(world, base, reach), radars.some((f) => f.kind !== 'deepRadar'));
+    }
+    if (radars.some((f) => f.kind === 'deepRadar') && past(PULSE_RATE, 1)) this.sfx.radarPulse();
   }
 }

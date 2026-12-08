@@ -5,7 +5,7 @@ import type { Mission } from '../state/types.ts';
 import { idx } from '../engine/grid.ts';
 import type { Sight } from '../engine/los.ts';
 import { F, O } from '../engine/tiles.ts';
-import { ACCENTS, accentOf } from './sprites.ts';
+import { ACCENTS, accentEdge, accentOf } from './sprites.ts';
 
 const CELL = 2;
 
@@ -60,7 +60,13 @@ export function drawMinimap(canvas: HTMLCanvasElement, mission: Mission, sight: 
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(unit.x * CELL - 1, unit.y * CELL - 1, CELL + 2, CELL + 2);
     }
-    ctx.fillStyle = ACCENTS[accentOf(unit) % ACCENTS.length]!;
+    const accent = ACCENTS[accentOf(unit) % ACCENTS.length]!;
+    // a colour too dark to see on the map gets a light edge round it
+    if (accentEdge(accent) && unit.id !== mission.selectedId) {
+      ctx.fillStyle = '#9aa8a1';
+      ctx.fillRect(unit.x * CELL - 0.5, unit.y * CELL - 0.5, CELL + 1, CELL + 1);
+    }
+    ctx.fillStyle = accent;
     ctx.fillRect(unit.x * CELL, unit.y * CELL, CELL, CELL);
   }
 }
@@ -118,13 +124,43 @@ export function drawSiteMap(
       ctx.fillRect(g.x * cell + mid - 1, g.y * cell + mid - 1, 2, 2);
     }
   }
+  // what the orders found, on every level: boxed where it is, and on the levels above and below, dashed, with an
+  // arrow pointing up or down to it
+  for (const objective of mission.objectives) {
+    if (!objective.at) continue;
+    const { x, y, z } = objective.at;
+    const there = z === level;
+    ctx.save();
+    ctx.strokeStyle = '#ffb23f';
+    ctx.fillStyle = '#ffb23f';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = there ? 1 : 0.65;
+    if (!there) ctx.setLineDash([3, 3]);
+    ctx.strokeRect(x * cell - cell, y * cell - cell, cell * 3, cell * 3);
+    ctx.setLineDash([]);
+    ctx.font = `${Math.max(9, Math.round(cell * 0.8))}px ui-monospace, monospace`;
+    ctx.textBaseline = 'middle';
+    const name = objective.id === 'core' ? 'power source' : 'craft';
+    const text = there ? name : `${name} ${z > level ? '▲' : '▼'}`;
+    // beside the box, to the right, or to the left if there is no room
+    const right = x * cell + cell * 2 + 3 + ctx.measureText(text).width <= canvas.width;
+    ctx.textAlign = right ? 'left' : 'right';
+    ctx.fillText(text, right ? x * cell + cell * 2 + 3 : x * cell - cell - 3, y * cell + mid);
+    ctx.restore();
+  }
   for (const unit of mission.units) {
     if (unit.z !== level || unit.health <= 0 || unit.stun >= unit.health) continue;
     if (unit.faction !== 'squad' && !spotted.has(unit.id)) continue;
-    ctx.fillStyle = unit.faction === 'squad' ? ACCENTS[accentOf(unit) % ACCENTS.length]! : unit.faction === 'civilian' ? '#e8e2c8' : '#ff4b3a';
+    const accent = unit.faction === 'squad' ? ACCENTS[accentOf(unit) % ACCENTS.length]! : unit.faction === 'civilian' ? '#e8e2c8' : '#ff4b3a';
+    ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(unit.x * cell + mid, unit.y * cell + mid, mid, 0, Math.PI * 2);
     ctx.fill();
+    if (accentEdge(accent) && unit.id !== mission.selectedId) {
+      ctx.strokeStyle = '#9aa8a1';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     if (unit.id === mission.selectedId) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1;

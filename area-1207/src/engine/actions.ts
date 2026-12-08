@@ -5,12 +5,12 @@
 import type { BodyPart, Cell, Dir, Faction, FireMode, GameState, ItemKind, Mission, ObjectiveId, Unit, WeaponId } from '../state/types.ts';
 import { type Rng, bindRng } from '../state/rng.ts';
 import { type Vec3, shotCost } from './ballistics.ts';
-import { dirTowards, edgeWall, idx, opposite, turnSteps } from './grid.ts';
+import { dirTowards, edgeWall, idx, inBounds, opposite, turnSteps } from './grid.ts';
 import { canFly, isUp } from './items.ts';
 import { type Sight, canSeeUnit, inViewCone, makeSight, tooDark, updateSight } from './los.ts';
-import { type Step, affordableSteps, energyCost, findPath, findReach, tryLift, tryStep } from './movement.ts';
-import { knowTheWayOut, objectiveMet } from './mission.ts';
-import { COST, F, FLOORS, type Surface, WALLS } from './tiles.ts';
+import { type Step, affordableSteps, energyCost, findPath, findReach, standable, tryLift, tryStep } from './movement.ts';
+import { knowTheWayOut, objectiveCell, objectiveMet } from './mission.ts';
+import { COST, F, FLOORS, OBJECTS, type Surface, WALLS } from './tiles.ts';
 
 export type GameEvent =
   /** `surface` is what was stepped on: none for a step in the open air, flying. */
@@ -22,7 +22,7 @@ export type GameEvent =
   | { type: 'door'; open: boolean; hatch: boolean }
   | { type: 'denied'; reason: string }
   | { type: 'revealed'; cells: number }
-  | { type: 'objective'; id: ObjectiveId; text: string }
+  | { type: 'objective'; id: ObjectiveId; text: string; at?: Cell }
   /** A hostile has come into the squad's view. */
   | { type: 'spotted'; unitId: number }
   | { type: 'fired'; unitId: number; mode: FireMode; weapon: WeaponId; reaction: boolean }
@@ -112,7 +112,11 @@ export function checkOutcome(battle: Battle): GameEvent[] {
   const { mission } = battle.game;
   if (mission.outcome) return [];
   if (squadOf(mission).every((u) => u.charmed)) mission.outcome = 'lost';
-  else if (hostilesOf(mission).length === 0) mission.outcome = 'won';
+  else if (hostilesOf(mission).length === 0) {
+    mission.outcome = 'won';
+    // a site that is secured is searched: their power source is found, seen in the fight or not
+    for (const objective of mission.objectives) if (objective.id === 'core') objective.done = true;
+  }
   // whatever the end, those the squad took over are theirs again
   if (mission.outcome) freeCharmed(mission);
   return mission.outcome ? [{ type: 'ended', outcome: mission.outcome }] : [];
@@ -125,6 +129,8 @@ export function freeCharmed(mission: Mission): number[] {
   for (const unit of freed) {
     unit.charmed = false;
     unit.faction = 'hostile';
+    // what the squad told it does not go with it
+    delete unit.holdFire;
   }
   if (freed.some((u) => u.id === mission.selectedId)) mission.selectedId = squadOf(mission)[0]?.id ?? null;
   return freed.map((u) => u.id);
@@ -160,7 +166,9 @@ export function look(battle: Battle): GameEvent[] {
   for (const objective of mission.objectives) {
     if (objective.done || !objectiveMet(mission, objective.id)) continue;
     objective.done = true;
-    events.push({ type: 'objective', id: objective.id, text: objective.text });
+    const at = objectiveCell(mission, objective.id);
+    if (at) objective.at = at;
+    events.push({ type: 'objective', id: objective.id, text: objective.text, ...(at ? { at } : {}) });
   }
   return events;
 }
@@ -224,6 +232,38 @@ export function planMove(battle: Battle, unit: Unit, to: Cell): MovePlan | null 
   const affordable = budget > 0 ? affordableSteps(steps, budget, unit.energy) : 0;
   const tired = budget > 0 && affordable < affordableSteps(steps, budget, Infinity);
   return { steps, standCost, total, affordable, tired };
+}
+
+/** Why `planMove` finds no route to a cell, in words: ground nobody has seen, nothing to stand on, someone standing
+ *  there or in the way, or no way round through what has been seen. It says only what the squad knows: a hostile it
+ *  cannot see is never named, and of ground nobody has seen, nothing is said but that. */
+export function whyNoWay(battle: Battle, unit: Unit, to: Cell): string {
+  const { mission } = battle.game;
+  const { map } = mission;
+  if (!inBounds(map, to.x, to.y, to.z)) return 'That is off the site.';
+  if ((map.explored[idx(map, to.x, to.y, to.z)]! & 1) === 0) return 'No known way there: nobody has seen that ground yet.';
+  if (!standable(map, to.x, to.y, to.z, canFly(unit))) return 'Nothing to stand on there.';
+  const thing = OBJECTS[map.obj[idx(map, to.x, to.y, to.z)]!];
+  if (thing?.blocksMove) return `Nobody can stand there: the ${thing.name.toLowerCase()} is in the way.`;
+  const blocked = knownBlockers(battle, unit);
+  const known = (u: Unit): boolean => u.faction === unit.faction || battle.spotted.has(u.id);
+  const who = (u: Unit): string => (u.faction === 'squad' ? u.name.split(' ').pop()! : u.faction === 'civilian' ? 'a townsperson' : `the ${u.name.toLowerCase()}`);
+  const standing = mission.units.find((u) => u !== unit && isUp(u) && known(u) && u.x === to.x && u.y === to.y && u.z === to.z);
+  if (standing) {
+    const name = who(standing);
+    return standing.faction === 'civilian' ? 'A townsperson is there, with nowhere to step aside to.' : `${name[0]!.toUpperCase()}${name.slice(1)} is standing there.`;
+  }
+  // the way there if nobody stood anywhere: whoever stands on it is what is in the way
+  const open = findPath(map, unit, to, { knownOnly: unit.faction === 'squad', flying: canFly(unit) });
+  if (open && open.length > 0) {
+    for (const step of open) {
+      if (!blocked(step.x, step.y, step.z)) continue;
+      const there = mission.units.find((u) => u !== unit && isUp(u) && u.x === step.x && u.y === step.y && u.z === step.z);
+      if (there) return `The way is blocked by ${who(there)}.`;
+    }
+    return 'The way is blocked.';
+  }
+  return 'No way there through ground already seen: walls, or ground nobody has seen yet.';
 }
 
 /** A step straight up or down: flying, or on a lift pad; null if there is none. Like a route, it goes round only

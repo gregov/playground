@@ -6,8 +6,8 @@
  * applied when the generator is resumed. A test, or anything else with no screen, can simply run
  * a generator to its end. */
 
-import type { Cell, FireMode, Unit, WeaponId } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, seesUnit, stepUnit } from './actions.ts';
+import type { Cell, Dir, FireMode, Unit, WeaponId } from '../state/types.ts';
+import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, planMove, seesUnit, stepUnit } from './actions.ts';
 import {
   type Flight, type Vec3, accuracyOf, bodiesOf, bodyOf, centreOf, fly, modesOf, muzzleOf, shotCost,
 } from './ballistics.ts';
@@ -16,12 +16,12 @@ import { explode, tripMines } from './explosives.ts';
 import { dirTowards, idx } from './grid.ts';
 import { type AmmoDef, GEAR, damageOf, gunIn, isUp, roundsIn } from './items.ts';
 import { canSeeUnit } from './los.ts';
-import type { Step } from './movement.ts';
+import { type Step, tryStep } from './movement.ts';
 import { OBJECTS, WALLS, areFoes } from './tiles.ts';
 
 export type Anim =
-  /** A step; and whoever stepped aside for it, the other way (`swapId`). */
-  | { kind: 'step'; unitId: number; from: Cell; to: Cell; swapId?: number }
+  /** A step; and whoever stepped aside for it, the other way (`swapId`). A quick one is shown at twice the pace. */
+  | { kind: 'step'; unitId: number; from: Cell; to: Cell; swapId?: number; quick?: boolean }
   | { kind: 'shot'; from: Vec3; to: Vec3; hostile: boolean; beam: boolean; rocket?: boolean }
   /** Something in the air: from the hand to where it lands, rising this far above the straight line. */
   | { kind: 'throw'; from: Vec3; to: Vec3; apex: number }
@@ -177,10 +177,11 @@ function snapHand(unit: Unit): 0 | 1 | null {
   return null;
 }
 
-/** Can this unit take a snap shot at that one right now: on its feet, a gun in a hand with rounds in it,
- *  the time units for it, and the other in sight (as the squad counts it, for one of the squad: `seesUnit`)? */
+/** Can this unit take a snap shot at that one right now: on its feet, not told to hold its fire, a gun in a hand
+ *  with rounds in it, the time units for it, and the other in sight (as the squad counts it, for one of the squad:
+ *  `seesUnit`)? */
 function ready(battle: Battle, unit: Unit, at: Unit): boolean {
-  return isUp(unit) && isUp(at) && snapHand(unit) !== null && seesUnit(battle, unit, at);
+  return isUp(unit) && isUp(at) && !unit.holdFire && snapHand(unit) !== null && seesUnit(battle, unit, at);
 }
 
 /** Reaction fire, as an exchange. When a unit moves in sight of one of the other side that is more
@@ -220,6 +221,8 @@ export function notice(battle: Battle, operative: Unit): void {
 export interface WalkOptions {
   /** Asked after every step: return true to stop there. */
   stop?: () => boolean;
+  /** Shown at twice the pace: those following someone else's lead. */
+  quick?: boolean;
 }
 
 /** Walks a route, one step to a beat. Each step may set off a mine, burn whoever walks into a fire, and
@@ -239,7 +242,7 @@ export function* walk(battle: Battle, unit: Unit, steps: readonly Step[], option
     }
     const to: Cell = { x: unit.x, y: unit.y, z: unit.z };
     const swapId = events.find((e) => e.type === 'swapped')?.otherId;
-    yield beat(events, { kind: 'step', unitId: unit.id, from, to, swapId }, wasSeen || seen(to));
+    yield beat(events, { kind: 'step', unitId: unit.id, from, to, swapId, ...(options.quick ? { quick: true } : {}) }, wasSeen || seen(to));
     if (unit.faction === 'hostile' && !mission.moved.includes(unit.id)) mission.moved.push(unit.id);
     if ((map.fire[idx(map, to.x, to.y, to.z)] ?? 0) > 0) {
       const burnt = harm(battle, unit, null, 6 + battle.rng.int(0, 6), { x: to.x + 0.5, y: to.y + 0.5, z: to.z + 0.3 }, { kind: 'fire' });
@@ -251,5 +254,72 @@ export function* walk(battle: Battle, unit: Unit, steps: readonly Step[], option
     if (!isUp(unit) || mission.outcome) return;
     if (unit.faction === 'squad' && events.some((e) => e.type === 'spotted' || e.type === 'objective')) return;
     if (options.stop?.()) return;
+  }
+}
+
+/** Is a hostile in the squad's view now? While one is, the squad moves one at a time. */
+export function hostileInView(battle: Battle): boolean {
+  const { units } = battle.game.mission;
+  return [...battle.spotted].some((id) => units.find((u) => u.id === id)?.faction === 'hostile');
+}
+
+/** The free cells of ground the squad has seen around a cell, nearest first by the steps between them (walls and all):
+ *  where those following someone go, when that one stops. As many as asked for, at most, within a few steps. */
+export function cellsAround(battle: Battle, at: Cell, count: number): Cell[] {
+  const { mission } = battle.game;
+  const { map } = mission;
+  const taken = new Set(mission.units.filter(isUp).map((u) => idx(map, u.x, u.y, u.z)));
+  const found: Cell[] = [];
+  const seen = new Set([idx(map, at.x, at.y, at.z)]);
+  let ring: Cell[] = [at];
+  for (let depth = 0; depth < 6 && found.length < count && ring.length; depth++) {
+    const next: Cell[] = [];
+    for (const cell of ring) {
+      for (let dir = 0; dir < 8; dir++) {
+        const step = tryStep(map, cell.x, cell.y, cell.z, dir as Dir);
+        if (!step || step.vertical) continue;
+        const i = idx(map, step.x, step.y, step.z);
+        if (seen.has(i) || (map.explored[i]! & 1) === 0) continue;
+        seen.add(i);
+        const c = { x: step.x, y: step.y, z: step.z };
+        next.push(c);
+        if (!taken.has(i)) found.push(c);
+      }
+    }
+    ring = next;
+  }
+  return found.slice(0, count);
+}
+
+/** The squad on the move together, with no hostile in view: the leader walks to the cell; then each of the others,
+ *  the nearest to where the leader stopped first, to a free cell of known ground near it, as far as its time units go
+ *  (keeping back what it was told to). Each route is planned when its turn to walk comes, round the others where
+ *  they are by then. Everyone stops where they are as soon as a hostile comes into view or an order is met, as one
+ *  operative walking would; and when `stop` says so. */
+export function* moveSquad(battle: Battle, leader: Unit, to: Cell, followers: readonly Unit[], options: WalkOptions = {}): Script {
+  const { mission } = battle.game;
+  const met = (): number => mission.objectives.filter((o) => o.done).length;
+  const before = met();
+  const halted = (): boolean => !!mission.outcome || hostileInView(battle) || met() !== before || !!options.stop?.();
+  const plan = planMove(battle, leader, to);
+  if (!plan || plan.affordable === 0) return;
+  yield* walk(battle, leader, plan.steps.slice(0, plan.affordable), options);
+  if (halted() || !isUp(leader)) return;
+  const end: Cell = { x: leader.x, y: leader.y, z: leader.z };
+  const away = (u: Unit): number => Math.max(Math.abs(u.x - end.x), Math.abs(u.y - end.y)) + Math.abs(u.z - end.z) * 4;
+  const claimed = new Set<number>();
+  for (const unit of [...followers].sort((a, b) => away(a) - away(b))) {
+    // one already beside where the leader stopped stays where it is
+    if (!isUp(unit) || away(unit) <= 1) continue;
+    // the free cells near the leader, nearest first, that nobody before it has gone for
+    const spots = cellsAround(battle, end, followers.length + 6).filter((c) => !claimed.has(idx(mission.map, c.x, c.y, c.z)));
+    for (const spot of spots) {
+      const route = planMove(battle, unit, spot);
+      if (!route || route.affordable === 0) continue;
+      claimed.add(idx(mission.map, spot.x, spot.y, spot.z));
+      yield* walk(battle, unit, route.steps.slice(0, route.affordable), { ...options, quick: true });
+      break;
+    }
+    if (halted()) return;
   }
 }

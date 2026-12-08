@@ -782,7 +782,20 @@ function wall(side: 'N' | 'W', id: number): Sprite {
 
 export const ACCENTS: readonly string[] = [
   '#ffb23f', '#59d6c0', '#f06fa6', '#b6ff7a', '#8fa8ff', '#ff7a5a', '#ffe066', '#c792ff', '#5ec8ff', '#3fd97f',
+  // and four without a hue; the black is a near-black, so that the art's shading still shows in it
+  '#f2f1ec', '#b9bdbc', '#6c7071', '#2c2e30',
 ];
+
+/** Each accent by name, as the colour picker says them. */
+export const ACCENT_NAMES: readonly string[] = [
+  'Amber', 'Teal', 'Pink', 'Lime', 'Blue', 'Coral', 'Yellow', 'Violet', 'Sky', 'Green', 'White', 'Light grey', 'Dark grey', 'Black',
+];
+
+/** A light edge for an accent too dark to see on the panels and maps, as a CSS box-shadow; none for the others. */
+export function accentEdge(accent: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 120 ? '0 0 0 1px #9aa8a1' : '';
+}
 
 /** The accent an operative is drawn in: their own colour, or without one, their place in the squad. */
 export const accentOf = (unit: { id: number; color?: number }): number => unit.color ?? unit.id;

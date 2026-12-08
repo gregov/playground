@@ -40,7 +40,7 @@ export interface Tracer {
 
 /** Something brief at a point in space: sparks off a wall, splinters, a muzzle flash, a number. */
 export interface Effect {
-  kind: 'spark' | 'debris' | 'flash' | 'text' | 'blast';
+  kind: 'spark' | 'debris' | 'flash' | 'text' | 'blast' | 'mark';
   at: Vec3;
   age: number;
   life: number;
@@ -61,6 +61,8 @@ export interface Aim {
   /** For a throw: how high the arc goes above the straight line, and how far the blast reaches. */
   arc?: number;
   blast?: number;
+  /** For a shot with no chance: where what stops it is, marked with a cross. */
+  blockedAt?: Vec3;
 }
 
 /** Everything the renderer needs to know that is not in the game state. */
@@ -75,8 +77,17 @@ export interface Scene {
   plan: MovePlan | null;
   walk: Walk | null;
   aim: Aim | null;
+  /** While a walk is being planned: over each hostile in view, the chance of hitting it from the end of the walk,
+   *  or a dash if it would be out of sight from there. */
+  previews?: readonly Preview[];
   tracers: readonly Tracer[];
   effects: readonly Effect[];
+}
+
+export interface Preview {
+  cell: Cell;
+  label: string;
+  tone: 'good' | 'warn' | 'bad';
 }
 
 interface Placed {
@@ -375,6 +386,10 @@ export class Renderer {
       const [wx, wy] = cellToWorld(last.x + 0.5, last.y + 0.5, last.z);
       this.label(String(scene.plan.total), wx, wy - HALF_H - 10, scene.plan.affordable === scene.plan.steps.length ? TONES.good : TONES.bad);
     }
+    for (const preview of scene.previews ?? []) {
+      const [cx, cy] = cellToWorld(preview.cell.x + 0.5, preview.cell.y + 0.5, preview.cell.z);
+      this.label(preview.label, cx, cy - HALF_H - 34, TONES[preview.tone]);
+    }
     for (const tracer of scene.tracers) this.drawTracer(tracer);
     for (const effect of scene.effects) this.drawEffect(effect);
   }
@@ -525,6 +540,19 @@ export class Renderer {
     ctx.setLineDash([]);
     ctx.fillStyle = TONES[aim.tone];
     ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3);
+    if (aim.blockedAt) {
+      // what stops the shot, crossed out
+      const [kx, ky] = cellToWorld(aim.blockedAt.x, aim.blockedAt.y, aim.blockedAt.z);
+      ctx.strokeStyle = TONES.bad;
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(kx - 4, ky - 4);
+      ctx.lineTo(kx + 4, ky + 4);
+      ctx.moveTo(kx + 4, ky - 4);
+      ctx.lineTo(kx - 4, ky + 4);
+      ctx.stroke();
+    }
     ctx.restore();
     if (aim.label) {
       const [cx, cy] = cellToWorld(aim.cell.x + 0.5, aim.cell.y + 0.5, aim.cell.z);
@@ -625,6 +653,27 @@ export class Renderer {
         ctx.fillRect(Math.round(wx + Math.cos(angle) * reach) - r, Math.round(wy + Math.sin(angle) * reach * 0.55 - k * 18) - r, r * 2, r * 2);
       }
       ctx.restore();
+      return;
+    }
+    if (effect.kind === 'mark') {
+      // something found: rings running out over the floor of its cell, again and again, and a beam standing over it
+      const fade = k < 0.8 ? 1 : (1 - k) / 0.2;
+      const pulse = (effect.age * 0.9) % 1;
+      ctx.save();
+      ctx.strokeStyle = effect.color;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = (1 - pulse) * fade;
+      this.ring(effect.at, 0.25 + pulse * 1.1);
+      ctx.stroke();
+      ctx.globalAlpha = 0.8 * fade;
+      this.ring(effect.at, 0.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(Math.round(wx) + 0.5, wy - 4);
+      ctx.lineTo(Math.round(wx) + 0.5, wy - 44);
+      ctx.stroke();
+      ctx.restore();
+      if (effect.text) this.label(effect.text, wx, wy - 50, effect.color, fade);
       return;
     }
     if (effect.kind === 'flash') {

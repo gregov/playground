@@ -21,6 +21,11 @@ const SHARP = 2;
 const LINE = 1 / SHARP;
 
 type At = readonly [x: number, y: number];
+/** How fast a radar's sweep goes round, in radians a second, and how many times a second the deep radar's pulse
+ *  runs out: the base screen sounds them in step (`Sfx.radar`). */
+export const SWEEP_RATE = 1.7;
+export const PULSE_RATE = 0.8;
+
 /** Where, in a room's picture, the things that move are: a light, a radar's middle and reach, a workbench. */
 interface Spots {
   lift: At; radar: readonly [x: number, y: number, reach: number]; deepRadar: readonly [x: number, y: number, reach: number];
@@ -724,7 +729,7 @@ export class BaseView {
         ctx.fillRect(x + spot.lift[0], y + spot.lift[1], 2, 2);
         break;
       case 'radar': {
-        const a = t * 1.7;
+        const a = t * SWEEP_RATE;
         const [cx, cy, r] = spot.radar;
         // the sweep, and behind it a trail fading out
         for (let k = 6; k >= 1; k--) {
@@ -743,7 +748,7 @@ export class BaseView {
         for (const turn of [0, Math.PI]) {
           this.line(x + cx, y + cy, x + cx + Math.cos(a + turn) * r, y + cy + Math.sin(a + turn) * r, ICE);
         }
-        const pulse = (t * 0.8) % 1;
+        const pulse = (t * PULSE_RATE) % 1;
         ctx.globalAlpha = 1 - pulse;
         for (let n = 0; n < 48; n++) {
           const b = (n * Math.PI) / 24;

@@ -9,13 +9,13 @@ import type { Dir, GameState, MapState, Mission, Unit, UnitKind } from '../src/s
 import { deserialize, serialize } from '../src/state/save.ts';
 import {
   type Battle, type GameEvent, doorNear, hostilesOf, openBattle, planMove, reachOf, squadOf, stepUnit, toggleKneel,
-  turnUnit, useDoor,
+  turnUnit, useDoor, whyNoWay,
 } from '../src/engine/actions.ts';
 import { endTurn, foesInSight, hostileTurn } from '../src/engine/ai.ts';
 import {
-  accuracyOf, bodiesOf, bodyOf, centreOf, hitChance, lineOfFire, muzzleOf, shotCost,
+  accuracyOf, bodiesOf, bodyOf, centreOf, hitChance, lineOfFire, muzzleOf, shotCost, shotOdds,
 } from '../src/engine/ballistics.ts';
-import { type Script, aimAt, alertness, shoot, walk } from '../src/engine/combat.ts';
+import { type Script, aimAt, alertness, moveSquad, shoot, walk } from '../src/engine/combat.ts';
 import { harm } from '../src/engine/body.ts';
 import { ARMS, makeItem } from '../src/engine/items.ts';
 import { dirTowards, emptyMap, idx, turnSteps } from '../src/engine/grid.ts';
@@ -23,6 +23,7 @@ import { arcOf, blastAt, burnFuses, cannotThrow, prime, throwAim, throwCost, thr
 import { GEAR, PRIME_TU, throwRange } from '../src/engine/items.ts';
 import { canSeeCell, canSeeUnit, eyeOf } from '../src/engine/los.ts';
 import { generateSite } from '../src/engine/mapgen.ts';
+import { knownGround, mapText } from '../src/engine/known.ts';
 import { newGame, summarize, surveyed } from '../src/engine/mission.ts';
 import { findPath, findReach, tryStep } from '../src/engine/movement.ts';
 import { COST, F, KINDS, O, OBJECTS, W } from '../src/engine/tiles.ts';
@@ -853,4 +854,117 @@ test('a grenade: the blast falls off with distance, and goes no further than its
   assert.equal(blastAt(blast, 0), blast.damage);
   assert.equal(blastAt(blast, blast.radius), blast.damage / 2);
   assert.equal(blastAt(blast, blast.radius + 0.01), 0);
+});
+
+test('a walk that cannot be made says why: who is in the way or standing there, ground not seen, nothing to stand on', () => {
+  const map = field(10, 10, 2);
+  // a wall along the north edge of row 5, with one gap at x = 8, and Novak standing in it
+  for (let x = 0; x < 10; x++) if (x !== 8) map.wallN[idx(map, x, 5, 0)] = W.Plaster;
+  map.explored.fill(7);
+  const mover = soldier(0, 2, 6);
+  const novak = { ...soldier(1, 8, 5), name: 'Jan Novak' };
+  const battle = battleOn(map, mover, novak);
+  const north = { x: 2, y: 3, z: 0 };
+  assert.equal(planMove(battle, mover, north), null);
+  assert.equal(whyNoWay(battle, mover, north), 'The way is blocked by Novak.');
+  assert.equal(whyNoWay(battle, mover, { x: 8, y: 5, z: 0 }), 'Novak is standing there.');
+  assert.equal(whyNoWay(battle, mover, { x: 2, y: 3, z: 1 }), 'Nothing to stand on there.');
+  map.obj[idx(map, 5, 8, 0)] = O.Crate;
+  assert.match(whyNoWay(battle, mover, { x: 5, y: 8, z: 0 }), /^Nobody can stand there: the crate is in the way\.$/);
+  // a hostile the squad cannot see is never named: the way is just shut
+  novak.x = 0;
+  novak.y = 0;
+  const hidden = skitter(2, 8, 5);
+  battle.game.mission.units.push(hidden);
+  battle.spotted.delete(hidden.id);
+  assert.ok(planMove(battle, mover, north), 'an unseen hostile does not shut a route');
+  map.wallN[idx(map, 8, 5, 0)] = W.Plaster;
+  assert.equal(whyNoWay(battle, mover, north), 'No way there through ground already seen: walls, or ground nobody has seen yet.');
+  map.explored[idx(map, 2, 3, 0)] = 0;
+  assert.equal(whyNoWay(battle, mover, north), 'No known way there: nobody has seen that ground yet.');
+});
+
+test('a shot with no chance says what stops it, and a target too far away says so', () => {
+  const map = field(10, 10, 2);
+  for (let x = 0; x < 10; x++) map.wallN[idx(map, x, 5, 0)] = W.Plaster;
+  const shooter = soldier(0, 4, 8);
+  const target = skitter(1, 4, 2);
+  const bodies = bodiesOf(map, [shooter, target]);
+  const odds = shotOdds(map, bodies, shooter.id, muzzleOf(map, shooter), bodies[1]!, 60);
+  assert.equal(odds.chance, 0);
+  assert.equal(odds.stoppedBy?.kind, 'wall');
+  assert.ok(odds.stoppedAt && Math.abs(odds.stoppedAt.y - 5) < 0.01, 'stopped on the wall, at row 5');
+  assert.equal(odds.outOfRange, false);
+  assert.equal(hitChance(map, bodies, shooter.id, muzzleOf(map, shooter), bodies[1]!, 60), 0, 'the chance on its own is the same');
+  const far = field(50, 4, 1);
+  const a = soldier(0, 1, 1);
+  const b = skitter(1, 48, 1);
+  const farBodies = bodiesOf(far, [a, b]);
+  const away = shotOdds(far, farBodies, a.id, muzzleOf(far, a), farBodies[1]!, 120);
+  assert.deepEqual([away.chance, away.outOfRange], [0, true]);
+});
+
+test('hold fire: an operative told to hold fires at nobody of its own accord, and answers no shot', () => {
+  const map = field(16, 12);
+  // a skitter walks in front of an alert operative, who would fire on it
+  const watcher = soldier(0, 8, 9, 0, 0); // facing north, straight at the mover
+  const mover = skitter(10, 8, 3, 0, 4);
+  const battle = battleOn(map, watcher, mover);
+  watcher.health = watcher.stats.health = 500;
+  mover.health = mover.stats.health = 500;
+  mover.tu = 20;
+  battle.game.mission.side = 'hostile';
+  watcher.holdFire = true;
+  let events = run(walk(battle, mover, [tryStep(map, 8, 3, 0, 4)!]));
+  assert.equal(events.filter((e) => e.type === 'fired').length, 0, 'holding fire, nothing');
+  watcher.holdFire = false;
+  events = run(walk(battle, mover, [tryStep(map, mover.x, mover.y, 0, 4)!]));
+  assert.ok(events.some((e) => e.type === 'fired' && e.unitId === 0), 'told to fire again, it does');
+});
+
+test('the squad moves together: the leader walks, the others follow to free cells near where it stops', () => {
+  const map = field(20, 20);
+  map.explored.fill(7);
+  const leader = soldier(0, 2, 17);
+  const others = [soldier(1, 3, 18), soldier(2, 1, 18), soldier(3, 2, 19)];
+  const battle = battleOn(map, leader, ...others);
+  run(moveSquad(battle, leader, { x: 10, y: 10, z: 0 }, others));
+  assert.deepEqual([leader.x, leader.y], [10, 10]);
+  const cells = new Set(others.map((u) => `${u.x},${u.y}`));
+  assert.equal(cells.size, 3, 'each on a cell of its own');
+  for (const u of others) assert.ok(Math.max(Math.abs(u.x - 10), Math.abs(u.y - 10)) <= 2, `${u.name} near the leader: ${u.x},${u.y}`);
+
+  // a hostile coming into view on the way stops everyone where they are
+  const map2 = field(20, 20);
+  map2.explored.fill(7);
+  const lead2 = soldier(0, 2, 17, 0, 1);
+  const rest2 = [soldier(1, 3, 18), soldier(2, 1, 18)];
+  const watcher = skitter(9, 12, 9, 0, 4);
+  const battle2 = battleOn(map2, lead2, ...rest2, watcher);
+  assert.ok(!battle2.spotted.has(watcher.id), 'out of sight to begin with');
+  const before = rest2.map((u) => `${u.x},${u.y}`);
+  run(moveSquad(battle2, lead2, { x: 12, y: 12, z: 0 }, rest2));
+  assert.ok(battle2.spotted.has(watcher.id), 'the leader saw it');
+  assert.ok(lead2.x !== 12 || lead2.y !== 12, 'and stopped short');
+  assert.deepEqual(rest2.map((u) => `${u.x},${u.y}`), before, 'nobody followed');
+});
+
+test('what a program is told is what the squad knows: no hostile out of view, no ground nobody has seen', () => {
+  const map = field(12, 12, 1);
+  map.wallN[idx(map, 3, 6, 0)] = W.Door;
+  const op = soldier(0, 3, 9, 0, 0); // facing north
+  const seen = skitter(1, 3, 4);
+  const hidden = skitter(2, 10, 11); // behind, out of the cone
+  const battle = battleOn(map, op, seen, hidden);
+  const known = knownGround(battle);
+  assert.deepEqual(known.squad.map((u) => u.id), [0]);
+  assert.deepEqual(known.inView.map((u) => u.id), battle.spotted.has(seen.id) ? [1] : [], 'only who is in view');
+  assert.ok(!known.inView.some((u) => u.id === hidden.id), 'never the one out of sight');
+  const rows = mapText(battle, 0);
+  assert.equal(rows.length, 24, 'two rows to a cell');
+  assert.equal(rows[19]![7], '1', 'the operative, by its place on the roster');
+  assert.equal(rows[12]![7], 'D', 'the door, on the north edge of its cell');
+  assert.equal(rows[23]![21], '?', 'behind it, not seen');
+  assert.ok(!rows.join('').includes('H') || battle.spotted.has(seen.id), 'a hostile only if in view');
+  assert.equal(rows.filter((r) => r.includes('H')).length, battle.spotted.has(seen.id) ? 1 : 0);
 });

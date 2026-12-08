@@ -324,7 +324,9 @@ export function putBack(world: World, gear: Partial<Record<ItemKind, number>>, v
 /* ---------- colours ---------- */
 
 /** How many colours there are to tell operatives apart by (the sprites have an accent for each). */
-export const COLOURS = 10;
+export const COLOURS = 14;
+/** How many colours there were when operatives were first given one: a save from before then counts by these. */
+export const FIRST_COLOURS = 10;
 
 /** The colour fewest operatives at this base wear, the first of them if several are: for someone new. */
 export function freeColour(world: World): number {

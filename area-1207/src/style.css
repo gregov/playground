@@ -208,7 +208,8 @@
   }
 
   .swatch[aria-pressed="true"] {
-    border-color: #fff;
+    border-color: var(--color-amber);
+    box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--color-amber);
   }
 
   /* The player's manual, in the archive: its own page's look (manual.css), kept to this pane, a size smaller. */

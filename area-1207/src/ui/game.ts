@@ -3,23 +3,23 @@
  * up to date. It owns no rules: those are all in src/engine. Starting, saving and what comes after
  * a mission belong to whoever hosts it (see app.ts). */
 
-import type { Cell, Dir, FireMode, Item, Unit, ViewState } from '../state/types.ts';
+import type { BodyPart, Cell, Dir, Faction, FireMode, Item, ObjectiveId, Unit, ViewState } from '../state/types.ts';
 import { type Settings, saveSettings } from '../state/save.ts';
 import {
-  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, planLift, planMove, reachOf, reserveOf,
-  selectedUnit, squadOf, toggleKneel, turnUnit, useDoor,
+  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, openBattle, planLift, planMove, reachOf, reserveOf,
+  selectedUnit, squadOf, toggleKneel, turnUnit, useDoor, whyNoWay,
 } from '../engine/actions.ts';
 import { endTurn } from '../engine/ai.ts';
 import {
-  type Vec3, accuracyOf, bodiesOf, cellAim, centreOf, hitChance, lineOfFire, modeOf, modesOf, muzzleOf, shotCost,
+  type Impact, RANGE, type Vec3, accuracyOf, bodiesOf, cellAim, centreOf, lineOfFire, modeOf, modesOf, muzzleOf, shotCost, shotOdds,
 } from '../engine/ballistics.ts';
 import { bodyPlace } from '../engine/body.ts';
-import { type Beat, type Script, shoot, walk, withdraw } from '../engine/combat.ts';
+import { type Beat, type Script, hostileInView, moveSquad, shoot, walk, withdraw } from '../engine/combat.ts';
 import { arcOf, cannotThrow, prime, throwAim, throwCost, throwItem } from '../engine/explosives.ts';
 import { dirTowards, idx, isIndoors, turnSteps, unitAt } from '../engine/grid.ts';
 import {
   BELT_SIZE, GEAR, HEAL_TU, PACK_SIZE, PRIME_TU, type Place, RELOAD_TU, SCAN_RANGE, type Slot, describe, gunIn, heldBy, isUp,
-  moveCost, roundsIn,
+  moveCost, roundsIn, totalWounds, weightOf,
 } from '../engine/items.ts';
 import type { Step } from '../engine/movement.ts';
 import { PSI_TU, cannotPsi, psiAttack, psiChance } from '../engine/psi.ts';
@@ -27,15 +27,16 @@ import {
   cannotHeal, cannotMove, cannotStrike, clipFor, groundAt, heal, itemIn, meleeCost, moveItem, reload, reloadCost, scan, scanCost, strikeAt,
 } from '../engine/kit.ts';
 import { onLandingZone, summarize, surveyed } from '../engine/mission.ts';
+import { canSeeUnit } from '../engine/los.ts';
 import { COST, F, FLOORS, O, OBJECTS, WALLS } from '../engine/tiles.ts';
 import type { Place as SoundPlace, Sfx, Them } from '../audio/sfx.ts';
 import { placeOf } from '../audio/places.ts';
 import type { GroundMood } from '../audio/music.ts';
 import { Camera } from '../render/camera.ts';
 import { drawMinimap, drawSiteMap } from '../render/minimap.ts';
-import { type Aim, type Effect, Renderer, type Tracer, type Walk } from '../render/renderer.ts';
+import { type Aim, type Effect, type Preview, Renderer, type Tracer, type Walk } from '../render/renderer.ts';
 import type { Atlas } from '../render/sprites.ts';
-import { Hud, type HudAction, type InventoryView, type KitGroup, type KitOrder, outcomeTitle } from './hud.ts';
+import { Hud, type HudAction, type InventoryView, type KitGroup, type KitOrder, type Tone, outcomeTitle } from './hud.ts';
 
 
 /** Seconds a unit takes over one step, at the middle speed. */
@@ -110,6 +111,29 @@ const VOICED: ReadonlySet<string> = new Set<Them>(['skitter', 'warder', 'drifter
 const HUM_FULL = 4;
 const HUM_GONE = 14;
 
+/** What the log says when an order to find something is met: what it means, beyond a line struck through. */
+const FOUND: Partial<Record<ObjectiveId, string>> = {
+  locate: 'Their craft is in sight. Show, beside the order, brings the view back to it; the site map marks it on every level.',
+  enter: 'The squad is aboard their craft.',
+  core: 'Their power source is in sight. It goes home with the squad when the site is secured.',
+}
+
+/** Something the squad saw happen, or that happened to it: the event as the rules gave it, the turn and side it
+ *  happened in, and what the log said about it. */
+export interface JournalEntry {
+  seq: number;
+  turn: number;
+  side: Faction;
+  event: GameEvent;
+  text: string;
+  tone: Tone;
+}
+
+/** Events too small to be worth an entry: a footstep, a turn on the spot, ground coming into view. */
+const UNRECORDED = new Set<GameEvent['type']>(['step', 'turn', 'revealed']);
+/** Events everyone knows of, seen or not. */
+const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted']);
+
 export class Game {
   /** How the mission's place sounds, and where their power source is (a cell index, or -1): worked out on entering. */
   private place: SoundPlace = { kind: 'map' };
@@ -130,7 +154,25 @@ export class Game {
 
   private hover: Cell | null = null;
   private hoverOk = false;
+  /** What the squad has seen happen this mission, an entry for each thing, numbered from the first: the turn report
+   *  and the agents' interface read it. Kept here, not in the save. */
+  private journal: JournalEntry[] = [];
+  private seq = 0;
+  /** The entry for the event being handled, which the log's words for it are added to. */
+  private entry: JournalEntry | null = null;
+  /** Where the journal stood when the squad ended its turn: what came after is the next turn's report. */
+  private reportFrom: number | null = null;
+  /** The squad's turn as it began, to go back to once a turn: the mission and the dice, and where the journal stood.
+   *  Kept in memory only: after the page is loaded again, there is none until the next turn. */
+  private turnStart: { turn: number; mission: string; rng: number; seq: number } | null = null;
+  /** The turn the squad last went back to the start of: once a turn. */
+  private resetTurnUsed: number | null = null;
+  /** Something has been done since the turn began; and Reset turn has been pressed once, to be pressed again. */
+  private acted = false;
+  private resetArmed = false;
   private plan: MovePlan | null = null;
+  /** Over each hostile in view, while a walk is planned: how it would look from the end of it. */
+  private previews: Preview[] = [];
   private reach: Int16Array | null = null;
   /** What a click would fire at, when the pointer is on a target. */
   private aim: Aim | null = null;
@@ -171,6 +213,9 @@ export class Game {
   private readonly keys = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private drag: { x: number; y: number; moved: boolean; button: number; touch: boolean } | null = null;
+  /** A walk is for the whole squad: with Shift held at the click, or with the Squad button on (for a touch screen). */
+  private squadMode = false;
+  private shiftHeld = false;
   private pinch = 0;
   private wheel = 0;
   private time = 0;
@@ -190,8 +235,18 @@ export class Game {
   /* ---------- coming and going ---------- */
 
   /** Puts a mission on screen, new or loaded. */
-  enter(battle: Battle, view: ViewState | null): void {
+  enter(battle: Battle, view: ViewState | null, restored = false): void {
     this.battle = battle;
+    this.resetArmed = false;
+    if (!restored) {
+      // a mission begun, or taken up again from a save: a new journal, and the turn's start known only if it is now
+      this.journal = [];
+      this.seq = 0;
+      this.reportFrom = null;
+      this.resetTurnUsed = null;
+      this.turnStart = null;
+      if (!view && battle.game.mission.side === 'squad' && !battle.game.mission.outcome) this.keepTurnStart();
+    }
     this.place = placeOf(battle.game.mission);
     this.theirTurn = false;
     this.core = battle.game.mission.map.obj.indexOf(O.Core);
@@ -233,13 +288,91 @@ export class Game {
       this.hud.log(OPENING[mission.kind ?? 'wreck']);
       if (mission.map.night) this.hud.log('It is dark: past a few cells, only what is lit can be seen. They see in the dark.', 'warn');
       this.hud.log(mission.kind === 'defence' || mission.kind === 'outpost'
-        ? 'Click a tile to walk there, a hostile to fire at it. I opens the pack. The lift is the way out.'
-        : 'Click a tile to walk there, a hostile to fire at it. I opens the pack; spare gear lies on the landing zone.');
+        ? 'Click a tile to walk there, a hostile to fire at it. I opens the card. The lift is the way out.'
+        : 'Click a tile to walk there, a hostile to fire at it. I opens the card; spare gear lies on the landing zone.');
     }
+  }
+
+  /* ---------- for the agents' interface (ui/agent.ts) ---------- */
+
+  /** The battle on screen, or none. */
+  get current(): Battle | null {
+    return this.battle;
+  }
+
+  /** Orders played out with nothing to watch: every beat at once, for a program in a hurry. */
+  instant = false;
+  private settledWaiters: (() => void)[] = [];
+
+  /** Resolves once nothing is playing out: at once if nothing is. */
+  whenSettled(): Promise<void> {
+    if (this.script === null) return Promise.resolve();
+    return new Promise((resolve) => this.settledWaiters.push(resolve));
+  }
+
+  /** A button on the panels, pressed: the same checks, sounds and saves as a click on it. */
+  press(action: HudAction, arg = ''): void {
+    this.act(action, arg);
+  }
+
+  /** A click on a cell of the site, as if the pointer were there: walking, firing what is armed, throwing, turning
+   *  (button 2, a right click). With `squad`, a walk is for the whole squad, as with Shift held. The panels over the
+   *  site (the card, the site map) are put away first. */
+  clickCell(cell: Cell, button: 0 | 2 = 0, squad = false): void {
+    const battle = this.battle;
+    if (!battle || !this.active) return;
+    if (this.inventory || this.mapLevel !== null) {
+      this.inventory = null;
+      this.mapLevel = null;
+      this.hud.showMap(null);
+      this.afterChange();
+    }
+    if (this.overlay || this.host.blocked() || this.script || battle.game.mission.outcome) return;
+    if (button === 2) {
+      if (this.armed || this.turnMode || this.pending || this.fusing) {
+        this.disarm();
+        this.afterChange();
+      } else this.order((b, unit) => faceCell(b, unit, cell.x, cell.y));
+      return;
+    }
+    this.shiftHeld = squad;
+    this.clickOn(cell, unitAt(battle.game.mission.units, cell.x, cell.y, cell.z), false);
+    this.shiftHeld = false;
+  }
+
+  /** Picks an operative, as a click on them would; why not, if not. */
+  pick(unitId: number): string | null {
+    const battle = this.battle;
+    if (!battle) return 'No mission on the ground';
+    const unit = battle.game.mission.units.find((u) => u.id === unitId);
+    if (!unit || unit.faction !== 'squad') return 'Nobody of the squad by that id';
+    if (!isUp(unit)) return `${unit.name} is down`;
+    if (this.busy) return 'Something is playing out';
+    this.select(unitId, false);
+    return null;
+  }
+
+  /** Back to the start of the turn, without asking twice; why not, if it cannot be done. */
+  resetNow(): string | null {
+    if (!this.canReset) {
+      const mission = this.battle?.game.mission;
+      return !mission || mission.outcome ? 'The mission is over'
+        : this.resetTurnUsed === mission.turn ? 'Already done once this turn'
+        : !this.turnStart || this.turnStart.turn !== mission.turn ? 'The start of this turn is not known: it was loaded from a save'
+        : !this.acted ? 'Nothing has been done this turn' : 'Something is playing out';
+    }
+    this.resetTurn();
+    return null;
+  }
+
+  /** Every line the log writes from now on goes to this too; null to stop. */
+  listen(to: ((text: string, tone: Tone) => void) | null): void {
+    this.hud.onLog = to;
   }
 
   /** Takes the mission off the screen. */
   leave(): void {
+    for (const resolve of this.settledWaiters.splice(0)) resolve();
     this.active = false;
     this.root.hidden = true;
     this.script = null;
@@ -358,6 +491,10 @@ export class Game {
       contacts: [...battle.spotted].map((id) => mission.units.find((u) => u.id === id)).filter((u): u is Unit => u?.faction === 'hostile')
         .map((u) => ({ id: u.id, name: u.name })),
       hostileTurn: mission.side === 'hostile' && mission.outcome === null,
+      canReset: this.canReset,
+      resetArmed: this.resetArmed,
+      squadMode: this.squadMode,
+      squadOk: !hostileInView(battle),
     });
     drawMinimap(this.hud.minimap, mission, battle.sight, this.camera.level);
     if (this.mapLevel !== null) drawSiteMap(this.hud.mapCanvas, mission, battle.sight, this.mapLevel, battle.spotted, 12);
@@ -541,6 +678,7 @@ export class Game {
   /** Works out what a click on the hovered tile would do, and says so in the read-out line. */
   private replan(): void {
     this.plan = null;
+    this.previews = [];
     this.aim = null;
     this.aimPoint = null;
     this.hoverOk = false;
@@ -637,7 +775,8 @@ export class Game {
     }
     const plan = planMove(battle, selected, cell);
     if (!plan) {
-      this.hud.readout(known ? `${what}: no way there.` : 'Unexplored.', known ? 'bad' : 'warn');
+      const why = whyNoWay(battle, selected, cell);
+      this.hud.readout(known ? `${what}. ${why}` : why, known ? 'bad' : 'warn');
       return;
     }
     this.plan = plan;
@@ -646,7 +785,9 @@ export class Game {
     const where = asides === 0 ? what : `${what}, past ${asides === 1 ? 'a townsperson' : `${asides} townspeople`}`;
     if (plan.affordable === plan.steps.length) {
       this.hoverOk = true;
-      this.hud.readout(`${where}: ${plan.total} TU to walk there, ${selected.tu - plan.total} left.`, 'good');
+      const following = hostileInView(battle) ? 0 : this.followers(selected).length;
+      const squad = following === 0 ? '' : this.squadMode ? ` The squad follows (${following}).` : ` Shift+click: the squad follows (${following}).`;
+      this.hud.readout(`${where}: ${plan.total} TU to walk there, ${selected.tu - plan.total} left.${squad}${this.fromThere(battle, selected, plan, cell)}`, 'good');
     } else if (plan.affordable > 0) {
       this.hoverOk = true;
       const short = plan.tired ? 'more than there is energy for' : `more than can be spent${kept}`;
@@ -678,8 +819,10 @@ export class Game {
     let tone: Aim['tone'] = 'warn';
     let label = '';
     let text: string;
+    let blockedAt: Vec3 | undefined;
     if (target && body) {
-      const each = hitChance(map, bodies, shooter.id, from, body, accuracyOf(shooter, mode));
+      const odds = shotOdds(map, bodies, shooter.id, from, body, accuracyOf(shooter, mode));
+      const each = odds.chance;
       // a burst stops when the clip runs dry
       const fired = Math.max(1, Math.min(def.rounds, roundsIn(gunIn(shooter)!.item)));
       const chance = 1 - (1 - each) ** fired;
@@ -687,22 +830,81 @@ export class Game {
       tone = chance >= 0.5 ? 'good' : chance >= 0.2 ? 'warn' : 'bad';
       const friend = blocker && blocker.faction === 'squad' ? ` ${blocker.name.split(' ').pop()} is in the line of fire.` : '';
       const rounds = fired > 1 ? `, ${Math.round(each * 100)}% a round` : '';
-      text = `${def.name} at the ${target.name.toLowerCase()}: ${cost} TU, ${label} to hit${rounds}.${friend}${short}`;
+      // no chance at all: what stops the shots, or that it is too far
+      let why = '';
+      if (Math.round(chance * 100) === 0) {
+        why = odds.outOfRange ? ` Out of range: a shot carries ${RANGE} cells.`
+          : odds.stoppedBy ? ` No clear shot: ${this.impactName(odds.stoppedBy, odds.stoppedAt)} is in the way.` : ' No clear shot.';
+        blockedAt = odds.outOfRange ? undefined : odds.stoppedAt ?? undefined;
+      }
+      // the squad sees it, but not the one about to shoot
+      const blind = canSeeUnit(map, shooter, target) ? '' : ` ${shooter.name.split(' ').pop()} cannot see it, only the others can.`;
+      text = `${def.name} at the ${target.name.toLowerCase()}: ${cost} TU, ${label} to hit${rounds}.${why}${friend}${blind}${short}`;
       if (friend) tone = 'bad';
     } else {
-      const ends =
-        line.impact.kind === 'wall' ? WALLS[(line.impact.side === 'N' ? map.wallN : map.wallW)[line.impact.index]!]!.name.toLowerCase()
-          : line.impact.kind === 'object' ? OBJECTS[map.obj[line.impact.index]!]!.name.toLowerCase()
-          : line.impact.kind === 'unit' ? (blocker?.name ?? 'someone')
-          : 'the ground';
-      text = `${def.name} at this tile: ${cost} TU. The line of fire ends at ${ends}.${short}`;
+      text = `${def.name} at this tile: ${cost} TU. The line of fire ends at ${this.impactName(line.impact, line.to)}.${short}`;
       if (blocker?.faction === 'squad') tone = 'bad';
     }
     if (short) tone = 'bad';
-    this.aim = { from, to: line.to, cell, tone, label };
+    this.aim = { from, to: line.to, cell, tone, label, ...(blockedAt ? { blockedAt } : {}) };
     this.aimPoint = point;
     this.hoverOk = !short;
     this.hud.readout(text, tone);
+  }
+
+  /** How the hostiles in view would look from the end of a walk, facing each in turn, standing: whether it would be
+   *  in sight, and the chance of hitting it with the kind of shot marked and the time units left. Also sets the labels
+   *  drawn over them. Empty with nobody in view, or nothing to fire. */
+  private fromThere(battle: Battle, unit: Unit, plan: MovePlan, cell: Cell): string {
+    const { mission } = battle.game;
+    const { map } = mission;
+    const hostiles = [...battle.spotted].map((id) => mission.units.find((u) => u.id === id))
+      .filter((u): u is Unit => u !== undefined && u.faction === 'hostile' && isUp(u));
+    const held = gunIn(unit);
+    const modes = modesOf(unit);
+    const mode = modes.includes(this.fireMode) ? this.fireMode : modes[0];
+    if (hostiles.length === 0 || !held || !mode || plan.steps.length === 0) return '';
+    const def = modeOf(unit, mode)!;
+    const cost = shotCost(unit, mode);
+    const last = plan.steps[plan.steps.length - 1]!;
+    const left = unit.tu - plan.total;
+    const fired = Math.max(1, Math.min(def.rounds, roundsIn(held.item)));
+    const parts: string[] = [];
+    for (const target of hostiles) {
+      const facing = dirTowards(target.x - cell.x, target.y - cell.y) ?? last.dir;
+      const there: Unit = { ...unit, x: cell.x, y: cell.y, z: cell.z, kneeling: false, facing };
+      const turn = turnSteps(last.dir, facing) * COST.turn;
+      const name = `the ${target.name.toLowerCase()}`;
+      if (!canSeeUnit(map, there, target)) {
+        parts.push(`${name} out of sight`);
+        this.previews.push({ cell: target, label: '-', tone: 'bad' });
+        continue;
+      }
+      // the shot as it would be from there: with the operative's own body moved there, out of its own way
+      const bodies = bodiesOf(map, mission.units.filter((u) => u.faction === 'squad' || battle.spotted.has(u.id)).map((u) => (u.id === unit.id ? there : u)));
+      const body = bodies.find((b) => b.id === target.id);
+      if (!body) continue;
+      const each = shotOdds(map, bodies, unit.id, muzzleOf(map, there), body, accuracyOf(there, mode)).chance;
+      const chance = 1 - (1 - each) ** fired;
+      const short = left - turn < cost;
+      parts.push(`${name} in view, ${def.name.toLowerCase()} ${Math.round(chance * 100)}%${short ? ', but no time left to fire' : ''}`);
+      this.previews.push({ cell: target, label: `${Math.round(chance * 100)}%`, tone: short ? 'bad' : chance >= 0.5 ? 'good' : chance >= 0.2 ? 'warn' : 'bad' });
+    }
+    return parts.length ? ` From there: ${parts.join('; ')}.` : '';
+  }
+
+  /** What a shot runs into, in words: the wall, the crate, Novak, the skitter, the ground or a floor. */
+  private impactName(impact: Impact, at: Vec3 | null): string {
+    const { mission } = this.battle!.game;
+    const { map } = mission;
+    if (impact.kind === 'wall') return `the ${WALLS[(impact.side === 'N' ? map.wallN : map.wallW)[impact.index]!]!.name.toLowerCase()}`;
+    if (impact.kind === 'object') return `the ${OBJECTS[map.obj[impact.index]!]!.name.toLowerCase()}`;
+    if (impact.kind === 'unit') {
+      const unit = mission.units.find((u) => u.id === impact.unitId);
+      return !unit ? 'someone' : unit.faction === 'squad' ? unit.name.split(' ').pop()! : unit.faction === 'civilian' ? 'a townsperson' : `the ${unit.name.toLowerCase()}`;
+    }
+    if (impact.kind === 'ground') return at && at.z > 0.5 ? 'a floor' : 'the ground';
+    return 'nothing';
   }
 
   /** Works out the throw a click would make: where the arc would come down, and who a blast would reach. */
@@ -802,7 +1004,20 @@ export class Game {
       title: n === 0 ? 'Right hand' : 'Left hand', slot: `hand:${n}`, room: n === unit.hand ? 'in use' : '',
       items: unit.hands[n] ? [entry({ at: 'hand', hand: n })] : [], put: put({ at: 'hand', hand: n }, `hand:${n}`),
     });
+    const notes = [
+      unit.kneeling ? 'kneeling' : 'standing',
+      unit.reserve === 'none' ? '' : `keeps ${reserveOf(unit)} back for ${unit.reserve === 'auto' ? 'a burst' : unit.reserve === 'aimed' ? 'an aimed shot' : 'a snap shot'}`,
+      unit.holdFire ? 'holding fire' : '',
+      unit.done ? 'done for the turn' : '',
+    ].filter(Boolean);
+    const SPOILS: Record<BodyPart, string> = {
+      head: 'spoils the aim', rightArm: 'spoils the aim', leftArm: 'spoils the aim', torso: 'slows the return of energy',
+      rightLeg: 'cuts time units', leftLeg: 'cuts time units',
+    };
+    const wounds = (Object.entries(unit.wounds) as [BodyPart, number][]).filter(([, n]) => n > 0)
+      .map(([part, count]) => ({ part: part.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ (\w)/, (_, c: string) => ` ${c.toLowerCase()}`), count, spoils: SPOILS[part] }));
     this.hud.showInventory({
+      card: { unit, notes, wounds, weight: weightOf(unit, mission.units) },
       name: unit.name,
       tu: unit.tu,
       places: [
@@ -822,6 +1037,7 @@ export class Game {
     const battle = this.battle;
     const unit = battle ? selectedUnit(battle.game.mission) : undefined;
     if (!battle || !unit || !this.inventory || this.busy) return;
+    this.acted = true;
     const [what, ...rest] = arg.split(':');
     if (what === 'pick') {
       const place = Game.parsePlace(rest.join(':'));
@@ -846,8 +1062,12 @@ export class Game {
 
   /** Starts an order. Its beats are then shown one after another by the frame loop. */
   private play(script: Script): void {
+    this.hud.showReport(null);
+    this.acted = true;
+    this.resetArmed = false;
     this.script = script;
     this.plan = null;
+    this.previews = [];
     this.aim = null;
     this.halt = false;
     this.advance();
@@ -872,13 +1092,13 @@ export class Game {
   private stage(beat: Beat): boolean {
     const { anim } = beat;
     const battle = this.battle!;
-    if (!anim || !beat.seen) return false;
+    if (!anim || !beat.seen || this.instant) return false;
     if (anim.kind === 'step') {
       this.walk = { unitId: anim.unitId, from: anim.from, to: anim.to, t: 0, swapId: anim.swapId };
       const dx = anim.to.x - anim.from.x;
       const dy = anim.to.y - anim.from.y;
       const ours = battle.game.mission.units.find((u) => u.id === anim.unitId)?.faction === 'squad';
-      const pace = PACE[(ours ? this.settings.squadSpeed : this.settings.hostileSpeed) - 1] ?? 1;
+      const pace = (PACE[(ours ? this.settings.squadSpeed : this.settings.hostileSpeed) - 1] ?? 1) * (anim.quick ? 0.5 : 1);
       this.walkTime = (anim.from.z !== anim.to.z ? CLIMB_TIME : dx !== 0 && dy !== 0 ? DIAGONAL_TIME : STEP_TIME) * pace;
       this.applyAutoLevel();
       if (!this.camera.inComfortZone(anim.to.x, anim.to.y, anim.to.z)) this.camera.lookAt(anim.to.x, anim.to.y, anim.to.z);
@@ -927,10 +1147,149 @@ export class Game {
     }
     if (this.saveWhenDone || battle.game.mission.outcome) this.host.save(false);
     this.saveWhenDone = false;
+    for (const resolve of this.settledWaiters.splice(0)) resolve();
+    if (this.reportFrom !== null) {
+      const lines = battle.game.mission.outcome ? [] : this.turnReport(this.reportFrom);
+      this.reportFrom = null;
+      this.hud.showReport(lines.length ? lines : null);
+      if (!battle.game.mission.outcome && battle.game.mission.side === 'squad') this.keepTurnStart();
+    }
+  }
+
+  /** Keeps the squad's turn as it begins, to go back to. */
+  private keepTurnStart(): void {
+    const game = this.battle!.game;
+    this.turnStart = { turn: game.mission.turn, mission: JSON.stringify(game.mission), rng: game.rng, seq: this.seq };
+    this.acted = false;
+  }
+
+  /** Can the squad go back to the start of its turn now? Once a turn, with something done since, nothing playing out. */
+  private get canReset(): boolean {
+    const mission = this.battle?.game.mission;
+    return !!mission && !!this.turnStart && this.turnStart.turn === mission.turn && this.acted && this.script === null
+      && mission.side === 'squad' && !mission.outcome && this.resetTurnUsed !== mission.turn;
+  }
+
+  /** Everything done this turn undone: the mission and the dice as they were when it began, the journal cut back to
+   *  then, the view left where it is. The autosave follows. */
+  private resetTurn(): void {
+    const battle = this.battle;
+    const start = this.turnStart;
+    if (!battle || !start || !this.canReset) return;
+    const game = battle.game;
+    game.mission = JSON.parse(start.mission) as typeof game.mission;
+    game.rng = start.rng;
+    this.journal = this.journal.filter((e) => e.seq <= start.seq);
+    this.resetTurnUsed = start.turn;
+    this.acted = false;
+    this.enter(openBattle(game), this.view, true);
+    this.sfx.endTurn();
+    this.hud.banner(`Turn ${start.turn}, again`);
+    this.hud.log('Back to the start of the turn: everything done in it is undone. Once a turn.', 'warn');
+    this.host.save(false);
+  }
+
+  /** Brings the view to a cell, and up to its level if that is above the one shown, where it would not be drawn. */
+  private showCell(at: Cell): void {
+    if (at.z > this.camera.level) {
+      this.allLevels = false;
+      this.camera.autoLevel = false;
+      this.camera.level = at.z;
+    }
+    this.camera.lookAt(at.x, at.y, at.z);
+  }
+
+  /** Rings over what an order found, for a few seconds, with what it is above them. */
+  private markFound(id: ObjectiveId, at: Cell, seconds: number): void {
+    this.effects = this.effects.filter((e) => e.kind !== 'mark');
+    this.spawn('mark', { x: at.x + 0.5, y: at.y + 0.5, z: at.z }, '#ffb23f', seconds, id === 'core' ? 'Power source' : 'Their craft');
   }
 
   private spawn(kind: Effect['kind'], at: Vec3, color: string, life: number, text?: string): void {
     this.effects.push({ kind, at, age: 0, life, color, text, seed: Math.floor(this.time * 1000) + this.effects.length });
+  }
+
+  /** Keeps an entry for an event, if the squad knows of it: one it saw, one that happened to one of its own, one that
+   *  everyone knows of (a turn, the end, an order met, a hostile coming into view). null for the rest. */
+  private record(event: GameEvent, seen: boolean, shown: (id: number) => boolean): JournalEntry | null {
+    if (UNRECORDED.has(event.type)) return null;
+    const { mission } = this.battle!.game;
+    const unitId = 'unitId' in event ? event.unitId : undefined;
+    const ours = unitId !== undefined && mission.units.find((u) => u.id === unitId)?.faction === 'squad';
+    if (!seen && !ours && !ANNOUNCED.has(event.type) && !(unitId !== undefined && shown(unitId))) return null;
+    const entry: JournalEntry = { seq: ++this.seq, turn: mission.turn, side: mission.side, event: structuredClone(event), text: '', tone: 'info' };
+    this.journal.push(entry);
+    if (this.journal.length > 4000) this.journal.splice(0, this.journal.length - 4000);
+    return entry;
+  }
+
+  /** Writes a line in the log, and adds it to the journal's entry for the event being handled. */
+  private note(text: string, tone: Tone = 'info'): void {
+    this.hud.log(text, tone);
+    if (!this.entry) return;
+    this.entry.text = this.entry.text ? `${this.entry.text} ${text}` : text;
+    if (tone !== 'info') this.entry.tone = tone;
+  }
+
+  /** The journal's entries after a given one: everything, from 0. */
+  journalSince(seq: number): JournalEntry[] {
+    return this.journal.filter((e) => e.seq > seq);
+  }
+
+  /** What happened to the squad between the end of its turn and now, an operative to a line, and what came into
+   *  view: shown when its next turn begins, so that a wound taken in the other side's turn is not missed. */
+  private turnReport(from: number): { text: string; tone: Tone }[] {
+    const { mission } = this.battle!.game;
+    interface Tally { hits: number; damage: number; stun: number; wounds: string[]; bleed: number; died: boolean; out: boolean; panic: string }
+    const tallies = new Map<number, Tally>();
+    const tally = (id: number): Tally => {
+      let t = tallies.get(id);
+      if (!t) tallies.set(id, (t = { hits: 0, damage: 0, stun: 0, wounds: [], bleed: 0, died: false, out: false, panic: '' }));
+      return t;
+    };
+    const seen = new Map<string, number>();
+    const fell = new Map<string, number>();
+    for (const { event } of this.journalSince(from)) {
+      const unit = 'unitId' in event ? mission.units.find((u) => u.id === event.unitId) : undefined;
+      if (!unit) continue;
+      if (unit.faction !== 'squad') {
+        if (event.type === 'spotted') seen.set(unit.kind, (seen.get(unit.kind) ?? 0) + 1);
+        if ((event.type === 'died' || event.type === 'out') && unit.faction === 'hostile') fell.set(unit.kind, (fell.get(unit.kind) ?? 0) + 1);
+        continue;
+      }
+      const t = tally(unit.id);
+      if (event.type === 'hit') {
+        if (event.stun) t.stun += event.damage;
+        else {
+          t.hits++;
+          t.damage += event.damage;
+          if (event.wound) t.wounds.push(event.wound.replace(/([A-Z])/g, ' $1').toLowerCase());
+        }
+      } else if (event.type === 'bleed') t.bleed += event.damage;
+      else if (event.type === 'died') t.died = true;
+      else if (event.type === 'out') t.out = true;
+      else if (event.type === 'panic') t.panic = event.how;
+    }
+    const lines: { text: string; tone: Tone }[] = [];
+    for (const unit of mission.units.filter((u) => u.faction === 'squad')) {
+      const t = tallies.get(unit.id);
+      if (!t) continue;
+      const parts: string[] = [];
+      if (t.died) parts.push('down');
+      else if (t.out) parts.push('knocked out');
+      if (t.hits) parts.push(`hit ${t.hits === 1 ? 'once' : `${t.hits} times`}, ${t.damage} in all${t.wounds.length ? `, a wound to the ${t.wounds.join(' and the ')}` : ''}`);
+      if (t.stun) parts.push(`dazed ${t.stun}`);
+      if (t.bleed) parts.push(`bled ${t.bleed}`);
+      if (t.panic) parts.push(`panicked and ${t.panic}`);
+      if (parts.length === 0) continue;
+      const bleeding = totalWounds(unit);
+      const state = unit.health > 0 ? ` ${unit.health}/${unit.stats.health} health${bleeding ? `, bleeding ${bleeding} a turn` : ''}.` : '';
+      lines.push({ text: `${unit.name}: ${parts.join('; ')}.${state}`, tone: t.died || t.out || t.hits ? 'bad' : 'warn' });
+    }
+    const count = (m: Map<string, number>): string => [...m].map(([kind, n]) => (n === 1 ? `a ${kind}` : `${n} ${kind}s`)).join(', ');
+    if (fell.size) lines.push({ text: `Neutralised in their turn: ${count(fell)}.`, tone: 'good' });
+    if (seen.size) lines.push({ text: `Came into view: ${count(seen)}.`, tone: 'warn' });
+    return lines;
   }
 
   /** Plays the sound, shows the effect and writes the message for each thing that happened. */
@@ -947,6 +1306,7 @@ export class Game {
     };
     const heard = new Set<string>(); // the kinds of them already heard coming into view
     for (const event of events) {
+      this.entry = this.record(event, seen, shown);
       switch (event.type) {
         case 'step':
           if (!seen) break;
@@ -955,7 +1315,7 @@ export class Game {
           else this.sfx.hover(); // a flight suit in the open air: no footstep
           break;
         case 'swapped':
-          this.hud.log(`${called(unitOf(event.otherId))} steps aside for ${called(unitOf(event.unitId))}.`);
+          this.note(`${called(unitOf(event.otherId))} steps aside for ${called(unitOf(event.unitId))}.`);
           break;
         case 'turn':
           if (seen) this.sfx.turn();
@@ -969,14 +1329,19 @@ export class Game {
         case 'denied':
           if (seen) {
             this.sfx.deny();
-            this.hud.log(`${event.reason}.`, 'bad');
+            this.note(`${event.reason}.`, 'bad');
           }
           break;
         case 'objective':
           if (event.id === 'clear') break; // the summary says it better
           this.sfx.objective();
           this.hud.banner(event.text, 'good');
-          this.hud.log(`Done: ${event.text.toLowerCase()}.`, 'good');
+          this.note(FOUND[event.id] ?? `Done: ${event.text.toLowerCase()}.`, 'good');
+          if (event.at) {
+            // what was found is marked where it is, and the view goes there if it is off the screen
+            this.markFound(event.id, event.at, 6);
+            if (!this.camera.inComfortZone(event.at.x, event.at.y, event.at.z)) this.showCell(event.at);
+          }
           break;
         case 'spotted': {
           const unit = unitOf(event.unitId);
@@ -986,7 +1351,7 @@ export class Game {
             heard.add(unit.kind);
             this.sfx.voice(unit.kind as Them, 'seen');
           }
-          this.hud.log(`Hostile in view: a ${unit?.name.toLowerCase() ?? 'contact'}.`, 'warn');
+          this.note(`Hostile in view: a ${unit?.name.toLowerCase() ?? 'contact'}.`, 'warn');
           if (unit && !this.camera.inComfortZone(unit.x, unit.y, unit.z)) this.camera.lookAt(unit.x, unit.y, unit.z);
           break;
         }
@@ -996,7 +1361,7 @@ export class Game {
           if (shooter && (shooter.faction === 'squad' || battle.spotted.has(shooter.id))) {
             this.spawn('flash', muzzleOf(mission.map, shooter), '#fff3c4', 0.09);
           }
-          if (event.reaction) this.hud.log(`${called(shooter)} fires in reaction.`, shooter?.faction === 'squad' ? 'good' : 'warn');
+          if (event.reaction) this.note(`${called(shooter)} fires in reaction.`, shooter?.faction === 'squad' ? 'good' : 'warn');
           break;
         }
         case 'hit': {
@@ -1005,25 +1370,25 @@ export class Game {
           if (!shown(event.unitId) && !mine) break;
           if (event.stun) {
             this.spawn('text', event.at, '#b9dbe8', 0.9, `-${event.damage}`);
-            if (event.damage > 0 && event.by !== -1) this.hud.log(`${called(victim)} is dazed: ${event.damage}.`, mine ? 'warn' : 'info');
+            if (event.damage > 0 && event.by !== -1) this.note(`${called(victim)} is dazed: ${event.damage}.`, mine ? 'warn' : 'info');
             break;
           }
           this.sfx.impact('body');
           this.spawn('spark', event.at, mine ? '#ff6b5a' : '#6ff5dd', 0.35);
           this.spawn('text', event.at, mine ? '#ff6b5a' : '#ffe066', 0.9, `-${event.damage}`);
           const where = event.wound ? `, a wound to the ${event.wound.replace(/([A-Z])/g, ' $1').toLowerCase()}` : '';
-          this.hud.log(`${called(victim)} is hit: ${event.damage}${where}.`, mine ? 'bad' : 'info');
+          this.note(`${called(victim)} is hit: ${event.damage}${where}.`, mine ? 'bad' : 'info');
           break;
         }
         case 'bleed':
-          if (ours(event.unitId)) this.hud.log(`${called(unitOf(event.unitId))} is bleeding: ${event.damage}.`, 'bad');
+          if (ours(event.unitId)) this.note(`${called(unitOf(event.unitId))} is bleeding: ${event.damage}.`, 'bad');
           break;
         case 'died': {
           const victim = unitOf(event.unitId);
           const mine = victim?.faction === 'squad';
           if (victim && VOICED.has(victim.kind)) this.sfx.voice(victim.kind as Them, 'dies');
           else this.sfx.death(mine);
-          this.hud.log(mine ? `${victim?.name ?? 'An operative'} is down.` : `${called(victim)} is neutralised.`, mine ? 'bad' : 'good');
+          this.note(mine ? `${victim?.name ?? 'An operative'} is down.` : `${called(victim)} is neutralised.`, mine ? 'bad' : 'good');
           break;
         }
         case 'out': {
@@ -1031,14 +1396,14 @@ export class Game {
           const mine = victim?.faction === 'squad';
           if (victim && VOICED.has(victim.kind)) this.sfx.voice(victim.kind as Them, 'out');
           else this.sfx.death(mine);
-          this.hud.log(mine ? `${victim?.name ?? 'An operative'} is knocked out.` : `${called(victim)} is knocked out: it can be taken alive.`, mine ? 'bad' : 'good');
+          this.note(mine ? `${victim?.name ?? 'An operative'} is knocked out.` : `${called(victim)} is knocked out: it can be taken alive.`, mine ? 'bad' : 'good');
           break;
         }
         case 'woke': {
           const unit = unitOf(event.unitId);
-          if (unit?.faction === 'squad') this.hud.log(`${unit.name} comes round.`, 'good');
+          if (unit?.faction === 'squad') this.note(`${unit.name} comes round.`, 'good');
           else if (shown(event.unitId)) {
-            this.hud.log(`${called(unit)} comes round.`, 'warn');
+            this.note(`${called(unit)} comes round.`, 'warn');
             if (unit && VOICED.has(unit.kind)) this.sfx.voice(unit.kind as Them, 'wakes');
           }
           break;
@@ -1050,7 +1415,7 @@ export class Game {
         case 'thrown': {
           const thrower = unitOf(event.unitId);
           this.sfx.toss();
-          this.hud.log(`${called(thrower)} throws a ${GEAR[event.kind].name.toLowerCase()}${event.short ? ': it hits something and drops short' : ''}.`, event.short ? 'warn' : 'info');
+          this.note(`${called(thrower)} throws a ${GEAR[event.kind].name.toLowerCase()}${event.short ? ': it hits something and drops short' : ''}.`, event.short ? 'warn' : 'info');
           break;
         }
         case 'blast':
@@ -1059,17 +1424,17 @@ export class Game {
           this.spawn('debris', event.at, '#6b5a44', 0.8);
           break;
         case 'tripped':
-          this.hud.log('Something goes off.', 'warn');
+          this.note('Something goes off.', 'warn');
           break;
         case 'smoked':
           this.sfx.smoke();
           this.spawn('debris', event.at, '#c9d0d6', 0.9);
-          this.hud.log('Smoke billows out.', 'info');
+          this.note('Smoke billows out.', 'info');
           break;
         case 'ignited':
           this.sfx.ignite();
           this.spawn('flash', event.at, '#ff9a2e', 0.4);
-          this.hud.log('Fire!', 'warn');
+          this.note('Fire!', 'warn');
           break;
         case 'smashed':
           this.sfx.impact('smash');
@@ -1081,48 +1446,48 @@ export class Game {
           this.sfx.psi(event.success);
           if (who?.faction === 'squad') {
             const done = event.how === 'control' ? 'it fights for the squad until the turn ends' : 'its nerve breaks';
-            this.hud.log(`${called(who)} pushes at the ${target?.name.toLowerCase() ?? 'mind'}: ${event.success ? done : 'it holds'}.`, event.success ? 'good' : 'warn');
+            this.note(`${called(who)} pushes at the ${target?.name.toLowerCase() ?? 'mind'}: ${event.success ? done : 'it holds'}.`, event.success ? 'good' : 'warn');
           } else if (target) {
-            this.hud.log(`Something pushes at ${called(target)}'s mind${event.success ? ', and their nerve breaks' : ', and is pushed back'}.`, event.success ? 'bad' : 'info');
+            this.note(`Something pushes at ${called(target)}'s mind${event.success ? ', and their nerve breaks' : ', and is pushed back'}.`, event.success ? 'bad' : 'info');
           }
           break;
         }
         case 'released':
-          if (event.unitIds.length > 0) this.hud.log('Those the squad took over are theirs again.', 'warn');
+          if (event.unitIds.length > 0) this.note('Those the squad took over are theirs again.', 'warn');
           break;
         case 'panic': {
           const unit = unitOf(event.unitId);
           if (!seen) break;
           this.sfx.panic();
-          this.hud.log(`${called(unit)} panics and ${event.how}${event.how === 'runs' ? ', dropping what is in hand' : ''}.`, unit?.faction === 'squad' ? 'bad' : 'good');
+          this.note(`${called(unit)} panics and ${event.how}${event.how === 'runs' ? ', dropping what is in hand' : ''}.`, unit?.faction === 'squad' ? 'bad' : 'good');
           break;
         }
         case 'handled': {
           const name = GEAR[event.kind].name.toLowerCase();
           if (event.what === 'reloaded') {
             this.sfx.reload();
-            this.hud.log(`${called(unitOf(event.unitId))} reloads the ${name}.`);
+            this.note(`${called(unitOf(event.unitId))} reloads the ${name}.`);
           } else if (event.what === 'primed') {
             this.sfx.click();
-            this.hud.log(`${called(unitOf(event.unitId))} ${event.kind === 'mine' ? 'arms' : 'primes'} the ${name}.`, 'warn');
+            this.note(`${called(unitOf(event.unitId))} ${event.kind === 'mine' ? 'arms' : 'primes'} the ${name}.`, 'warn');
           } else this.sfx.kneel(event.what === 'dropped');
           break;
         }
         case 'struck': {
           this.sfx.impact(event.hit ? 'body' : 'hard');
-          this.hud.log(`${called(unitOf(event.unitId))} strikes at ${called(unitOf(event.targetId)).toLowerCase()}${event.hit ? '' : ', and misses'}.`, event.hit ? 'info' : 'warn');
+          this.note(`${called(unitOf(event.unitId))} strikes at ${called(unitOf(event.targetId)).toLowerCase()}${event.hit ? '' : ', and misses'}.`, event.hit ? 'info' : 'warn');
           break;
         }
         case 'healed': {
           this.sfx.objective();
           const patient = unitOf(event.patient);
           const parts = event.parts.map((part) => `the ${part.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
-          this.hud.log(`${called(patient)} is treated${parts.length ? `: ${parts.join(' and ')} ${parts.length > 1 ? 'stop' : 'stops'} bleeding` : ''}.`, 'good');
+          this.note(`${called(patient)} is treated${parts.length ? `: ${parts.join(' and ')} ${parts.length > 1 ? 'stop' : 'stops'} bleeding` : ''}.`, 'good');
           break;
         }
         case 'scanned':
           this.sfx.scan(event.blips.length);
-          this.hud.log(event.blips.length ? `The sensor picks up ${event.blips.length} thing${event.blips.length > 1 ? 's' : ''} that moved.` : 'The sensor picks up nothing moving nearby.', event.blips.length ? 'warn' : 'info');
+          this.note(event.blips.length ? `The sensor picks up ${event.blips.length} thing${event.blips.length > 1 ? 's' : ''} that moved.` : 'The sensor picks up nothing moving nearby.', event.blips.length ? 'warn' : 'info');
           break;
         case 'side':
           this.theirTurn = event.side !== 'squad';
@@ -1145,6 +1510,7 @@ export class Game {
           break;
       }
     }
+    this.entry = null;
   }
 
   /* ---------- orders ---------- */
@@ -1161,6 +1527,9 @@ export class Game {
     if (!battle || this.busy) return;
     const unit = selectedUnit(battle.game.mission);
     if (!unit) return;
+    this.acted = true;
+    this.resetArmed = false;
+    this.hud.showReport(null);
     this.react(run(battle, unit), true);
     this.afterChange();
   }
@@ -1179,7 +1548,10 @@ export class Game {
     if (this.inventory) this.inventory.picked = null;
     this.sfx.select();
     this.afterChange();
-    if (centre || !this.camera.inComfortZone(unit.x, unit.y, unit.z)) this.camera.lookAt(unit.x, unit.y, unit.z);
+    // picked from the roster, with Tab or by number: to them, unless the settings say to leave the view be while
+    // they are on the screen
+    const always = centre && this.settings.centreOnPick === 'always';
+    if (always || !this.camera.inComfortZone(unit.x, unit.y, unit.z)) this.camera.lookAt(unit.x, unit.y, unit.z);
   }
 
   /** The next operative, or the one before: those marked done for the turn are passed by, while there are others. */
@@ -1208,7 +1580,7 @@ export class Game {
     const plan = planMove(battle, unit, cell);
     if (!plan || plan.affordable === 0) {
       this.sfx.deny();
-      this.hud.log(!plan ? 'No way there.' : plan.tired ? 'Too tired to go on.' : 'Not enough time units.', 'bad');
+      this.hud.log(!plan ? whyNoWay(battle, unit, cell) : plan.tired ? 'Too tired to go on.' : 'Not enough time units.', 'bad');
       return;
     }
     this.tapped = null;
@@ -1318,13 +1690,50 @@ export class Game {
       case 'contact': {
         const unit = battle?.game.mission.units.find((u) => u.id === Number(arg));
         if (!unit) return;
-        // a contact above the level shown would not be drawn: the view comes up to it
-        if (unit.z > this.camera.level) {
-          this.allLevels = false;
-          this.camera.autoLevel = false;
-          this.camera.level = unit.z;
+        this.showCell(unit);
+        this.afterChange();
+        return;
+      }
+      case 'resetTurn':
+        if (!this.canReset) {
+          this.sfx.deny();
+          return;
         }
-        this.camera.lookAt(unit.x, unit.y, unit.z);
+        if (!this.resetArmed) {
+          this.sfx.click();
+          this.resetArmed = true;
+          this.hud.log('Reset turn again to undo everything done this turn. It can be done once a turn.', 'warn');
+          this.afterChange();
+          return;
+        }
+        this.resetArmed = false;
+        this.resetTurn();
+        return;
+      case 'cardStep': {
+        // the next operative on their feet, or the one before, marked done or not; the card stays open
+        if (!battle) return;
+        const squad = squadOf(battle.game.mission);
+        const at = squad.findIndex((u) => u.id === battle.game.mission.selectedId);
+        const next = squad[(((at + Number(arg)) % squad.length) + squad.length) % squad.length];
+        if (next) this.select(next.id, true);
+        return;
+      }
+      case 'squadMode':
+        this.sfx.click();
+        this.squadMode = !this.squadMode;
+        this.hud.log(this.squadMode ? 'Walks are for the whole squad now, while no hostile is in view. Squad again for one at a time.' : 'Walks are for one operative again.');
+        this.afterChange();
+        return;
+      case 'closeReport':
+        this.sfx.click();
+        this.hud.showReport(null);
+        return;
+      case 'objective': {
+        const objective = battle?.game.mission.objectives.find((o) => o.id === arg);
+        if (!objective?.at) return;
+        this.sfx.click();
+        this.showCell(objective.at);
+        this.markFound(objective.id, objective.at, 3);
         this.afterChange();
         return;
       }
@@ -1498,6 +1907,13 @@ export class Game {
         this.afterChange();
         break;
       }
+      case 'hold':
+        if (!unit) break;
+        unit.holdFire = !unit.holdFire;
+        this.sfx.click();
+        this.hud.log(`${unit.name.split(' ').pop()} ${unit.holdFire ? 'holds fire: no shots of their own accord' : 'fires back again'}.`);
+        this.afterChange();
+        break;
       case 'done':
         if (!unit) break;
         unit.done = !unit.done;
@@ -1514,6 +1930,7 @@ export class Game {
         this.mapLevel = null;
         this.hud.showMap(null);
         this.saveWhenDone = true;
+        this.reportFrom = this.seq;
         this.play(endTurn(battle));
         break;
     }
@@ -1570,6 +1987,12 @@ export class Game {
       return;
     }
     const under = this.renderer.unitAt(sx, sy) ?? (cell ? unitAt(mission.units, cell.x, cell.y, cell.z) : undefined);
+    this.clickOn(cell, under, touch);
+  }
+
+  /** A left click on a cell, with whoever is drawn there: what it does depends on what is armed or waiting. */
+  private clickOn(cell: Cell | null, under: Unit | undefined, touch: boolean): void {
+    const battle = this.battle!;
     if (this.pending === 'strike') {
       const target = under && (under.faction === 'squad' || battle.spotted.has(under.id)) ? under : undefined;
       if (!target) {
@@ -1618,7 +2041,37 @@ export class Game {
     this.setHover(target);
     if (this.pending === 'throw') this.toss(target);
     else if (this.aim) this.fire();
-    else if (!this.armed) this.walkTo(target);
+    else if (!this.armed) {
+      if (this.shiftHeld || this.squadMode) this.squadTo(target);
+      else this.walkTo(target);
+    }
+  }
+
+  /** Those who follow the selected operative in a walk for the whole squad: everyone else on their feet who is not
+   *  marked done for the turn (N leaves someone behind), and none taken over from the other side. */
+  private followers(unit: Unit): Unit[] {
+    return squadOf(this.battle!.game.mission).filter((u) => u !== unit && !u.done && !u.charmed);
+  }
+
+  /** The selected operative walks there, and the rest of the squad comes after: only with no hostile in view. */
+  private squadTo(cell: Cell): void {
+    const battle = this.battle;
+    if (!battle || this.busy) return;
+    const unit = selectedUnit(battle.game.mission);
+    if (!unit) return;
+    if (hostileInView(battle)) {
+      this.sfx.deny();
+      this.hud.log('Not with a hostile in view: one at a time now.', 'bad');
+      return;
+    }
+    const plan = planMove(battle, unit, cell);
+    if (!plan || plan.affordable === 0) {
+      this.sfx.deny();
+      this.hud.log(!plan ? whyNoWay(battle, unit, cell) : plan.tired ? 'Too tired to go on.' : 'Not enough time units.', 'bad');
+      return;
+    }
+    this.tapped = null;
+    this.play(moveSquad(battle, unit, cell, this.followers(unit), { stop: () => this.halt }));
   }
 
   private bindInput(): void {
@@ -1631,6 +2084,7 @@ export class Game {
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (this.pointers.size === 1) {
         this.drag = { x: event.clientX, y: event.clientY, moved: false, button: event.button, touch: event.pointerType !== 'mouse' };
+        this.shiftHeld = event.shiftKey;
       } else if (this.pointers.size === 2 && this.drag) {
         this.drag.moved = true; // two fingers: a pinch, never a tap
         const [a, b] = [...this.pointers.values()];
@@ -1767,7 +2221,7 @@ export class Game {
       Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut',
       PageUp: 'levelUp', BracketRight: 'levelUp', PageDown: 'levelDown', BracketLeft: 'levelDown',
     };
-    const action = actions[code];
+    const action = code === 'KeyG' && shift ? 'hold' : code === 'Backspace' ? 'resetTurn' : actions[code];
     if (action) {
       this.act(action);
       return true;
@@ -1906,6 +2360,7 @@ export class Game {
         plan: quiet ? null : this.plan,
         walk: this.walk,
         aim: quiet ? null : this.aim,
+        previews: quiet ? [] : this.previews,
         tracers: this.tracers,
         effects: this.effects,
       });

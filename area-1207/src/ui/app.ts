@@ -13,6 +13,7 @@ import { Sfx } from '../audio/sfx.ts';
 import { buildAtlas } from '../render/sprites.ts';
 import { BaseScreen } from './base.ts';
 import { Game } from './game.ts';
+import { Agent } from './agent.ts';
 import { Shell, type ShellAction } from './shell.ts';
 import { WorldScreen } from './world.ts';
 import { here } from '../engine/here.ts';
@@ -30,6 +31,8 @@ export class App {
   readonly tactical: Game;
   readonly world: WorldScreen;
   readonly base: BaseScreen;
+  /** The game for a program to play (ui/agent.ts): `area1207.agent` in the page. */
+  readonly agent: Agent;
   private readonly shell: Shell;
   private readonly guide: GuidePanel;
   private readonly sfx = new Sfx();
@@ -78,6 +81,18 @@ export class App {
       if (action === 'guideSkip') this.campaign.guide = null;
       else guideButton(this.campaign);
       this.watchGuide(true);
+    }, () => {
+      // the map's header, measured: it takes two rows in a narrow window
+      const box = worldRoot.querySelector('header')?.getBoundingClientRect();
+      return box && box.height > 0 ? box.bottom - guideRoot.getBoundingClientRect().top : null;
+    });
+
+    this.agent = new Agent({
+      screen: () => this.shell.open ?? (this.mode === 'tactical' ? 'ground' : this.base.open ? 'base' : 'map'),
+      campaign: () => this.campaign,
+      game: this.tactical,
+      speed: () => this.world.speed,
+      roots: { title: shellRoot, map: worldRoot, base: baseRoot, ground: tacticalRoot },
     });
 
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -259,7 +274,7 @@ export class App {
         const [key, value] = arg.split(':');
         const s = this.settings as unknown as Record<string, number | string | boolean>;
         if (key && key in s && value !== undefined) {
-          s[key] = key === 'edgeScroll' ? value : key === 'sound' || key === 'music' ? value === 'on' : Number(value);
+          s[key] = typeof s[key] === 'string' ? value : typeof s[key] === 'boolean' ? value === 'on' : Number(value);
         }
         this.sfx.music.enabled = this.settings.music;
         this.sfx.setEnabled(this.settings.sound);

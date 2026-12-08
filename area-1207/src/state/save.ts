@@ -7,7 +7,7 @@
 import type { Base, Campaign, Craft, FireMode, Item, Kit, Mission, SaveFile, Soldier, Unit, ViewState, World } from './types.ts';
 import { AIR_WEAPONS, CRAFT } from '../engine/fleet.ts';
 import { itemById } from '../engine/tech.ts';
-import { COLOURS } from '../engine/roster.ts';
+import { FIRST_COLOURS } from '../engine/roster.ts';
 
 /** Where each slot is kept. Slot 0, the autosave, is where the single save used to be. */
 const keyOf = (slot: number): string => (slot === 0 ? 'area-1207.save' : `area-1207.slot.${slot}`);
@@ -151,8 +151,8 @@ function complete(world: World): void {
   w.outposts ??= [];
   for (const base of w.bases) base.platforms ??= [];
   w.presets ??= [];
-  // a colour each, from the place on the roster
-  for (const soldier of w.soldiers) soldier.color ??= soldier.id % COLOURS;
+  // a colour each, from the place on the roster, among the ten there were then: as they were drawn before
+  for (const soldier of w.soldiers) soldier.color ??= soldier.id % FIRST_COLOURS;
   // a mind tested by nobody yet: its strength comes from who they are, as for a new recruit
   for (const soldier of w.soldiers) {
     soldier.stats.psiStrength ??= 10 + (Math.imul(soldier.id + 1, 2654435761) >>> 0) % 81;
@@ -371,11 +371,14 @@ export interface Settings {
   hostileSpeed: number;
   /** Scrolling at the edge of the screen: never, whenever the pointer is there, or only while a button is held. */
   edgeScroll: 'off' | 'auto' | 'held';
+  /** Picking an operative from the roster, with Tab or by number: the view goes to them every time, or only when
+   *  they are off the screen, so that what was being looked at stays in view. */
+  centreOnPick: 'always' | 'off-screen';
 }
 
 const SETTINGS_KEY = 'area-1207.settings';
 const DEFAULTS: Settings = {
-  sound: true, music: true, showReach: true, fireMode: 'snap', scrollSpeed: 3, shotSpeed: 4, squadSpeed: 4, hostileSpeed: 4, edgeScroll: 'off',
+  sound: true, music: true, showReach: true, fireMode: 'snap', scrollSpeed: 3, shotSpeed: 4, squadSpeed: 4, hostileSpeed: 4, edgeScroll: 'off', centreOnPick: 'off-screen',
 };
 
 export function loadSettings(): Settings {

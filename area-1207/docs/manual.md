@@ -108,6 +108,7 @@ settings:
 | Squad walking | 1–6 | how fast your operatives are shown walking |
 | Hostiles walking | 1–6 | how fast the others are shown walking |
 | Screen edge | off, auto, held | whether touching the screen's edge moves the view: never, always, or only while a mouse button is held |
+| Go to who is picked | always, off-screen | an operative picked from the list, with Tab or by number: the view goes to them every time, or only when they are off the screen, so that what you were looking at stays in view |
 
 Add `?seed=1207` (or any number) to the page's address to play the same campaign or the same skirmish
 every time.
@@ -554,7 +555,9 @@ The Rooms tab also lets you **rename** the base, and shows what the base holds a
 for: beds, benches, shelves, hangars, containment, defence. Click a room to see what is in it: the
 living quarters' beds and who sleeps in each, the stores' racks and how full they are, the cells and
 what is held in them, the psi lab's chairs and who trains in them. A radar shows whether a contact is in
-its reach, and the missile defence whether a raid is on its way.
+its reach, and the missile defence whether a raid is on its way. While the tab is open the radars are
+heard as they are drawn: a soft note each time the sweep comes round, then a blip for each contact in
+reach; the deep radar's pulse, lower, each time it runs out.
 
 ![Every room a base can have, as the plan shows it](images/rooms.png)
 *Every room, as the plan shows it: the hangar; along the top, the access lift, living quarters,
@@ -589,8 +592,8 @@ in the pack, then the vest), each place a small picture of what is in it, red if
 one to see their stats, missions and kills, the days until they are fit again and the aircraft they
 would fly in. The arrows step through the roster, and any operative can be renamed.
 
-**Colours.** Each operative has a colour of their own, chosen from ten beside their picture in the
-panel. It marks them everywhere: their face on the roster, the stripe on their armour on the ground,
+**Colours.** Each operative has a colour of their own, chosen from fourteen beside their picture in the
+panel: ten colours, then white, light grey, dark grey and black. It marks them everywhere: their face on the roster, the stripe on their armour on the ground,
 their bar in the squad's list and their dot on the minimap, the same on every mission. Someone new is
 given the colour fewest at the base wear.
 
@@ -824,6 +827,7 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | --- | --- |
 | Click an operative | select them |
 | Click a tile | walk there. On a touch screen, the first tap shows the route and the second walks it |
+| Shift+click a tile, or Squad then click | the whole squad goes: the selected operative walks there and the others follow, while no hostile is in view (see *Moving*) |
 | Click a hostile | fire at it with the gun in the hand in use, using the kind of shot marked `›` |
 | The boxes along the bottom | every order the operative can be given for what it carries, with its price in time units: a box for each hand, and one for each thing on the belt or in the pack that has an order of its own (the sidearm, a grenade, the medkit). An order for the other hand makes it the hand in use; one for something on the belt or in the pack first takes it into a free hand, and its price counts that in. Click a hand's name to make it the hand in use |
 | Z, X, V | arm a snap shot, an aimed shot or a burst: the next click fires it, at a hostile or at any tile. The keys go by the hand in use, or the other hand if only that one can do it |
@@ -832,8 +836,9 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | B | throw what is in hand, a gun apart: the next click throws it at that tile |
 | H | strike someone right next to you: a baton knocks out, a gun butt hurts |
 | Y | use what is in hand: treat someone with the medkit, sweep with the motion sensor, push with the psi lens (once to break a nerve, twice to take a mind over, then click the hostile; the lens's box has a button for each) |
-| I | the pack: move things between hands, belt, pack and the ground underfoot |
-| G | how many time units walking leaves untouched: none, or enough for a snap, aimed or burst shot |
+| I, Card, or a click on the portrait | the operative's card: how they stand against their best, their wounds and armour, and what they carry, to move between hands, belt, pack and the ground underfoot. ‹ and › step through the squad |
+| G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst |
+| Shift+G | Hold fire: the operative fires at nobody of their own accord until told otherwise |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | K | kneel or stand |
 | O | open or shut the door beside you |
@@ -849,7 +854,9 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | C | centre on the selected operative |
 | R | show how far the operative can walk this turn |
 | M, F | sound on or off, full screen |
+| Show, beside an order met | brings the view to what it found: their craft, the power source |
 | Enter | end the turn |
+| Backspace, or Reset turn | back to the start of the turn, everything done in it undone: once a turn, and pressed twice to be sure |
 | Esc | cancel, stop walking, or the menu |
 
 ### Time units
@@ -899,6 +906,9 @@ click. G only goes round the kinds of shot that what is left still pays for, and
 greyed out when none is (unless something is already kept back, to be let go). Kneel and Turn are greyed
 out the same way when the time units left do not pay for them.
 
+Keep holds back only walking. It does not stop an operative firing in reaction with whatever is left
+over: for that, there is **Hold fire** (Shift+G), below.
+
 ### Seeing and being seen
 
 An operative sees 12 tiles, in a cone 120° wide in front, plus the eight tiles around them. Walls,
@@ -921,6 +931,16 @@ into the dark: that is how a closed door is walked through.
   through the air if that is shorter. A flier shot out of the air falls to the floor below.
 - **Townspeople** in your way, in a doorway or on a stair, step aside: you trade places with them, for
   4 more time units, wherever they could make the same step the other way.
+- **The whole squad.** While no hostile is in view, Shift+click a tile (or turn on **Squad** and click):
+  the selected operative walks there first, then each of the others, the nearest first, to a free cell
+  near where it stopped, as far as their time units go, keeping back what Keep says. Anyone marked done
+  (N) stays where they are. Everyone stops as soon as a hostile comes into view, or something is found.
+- **When there is no way**, the readout and the log say why: someone standing in the way (*The way is
+  blocked by Novak*), something in the cell, nothing to stand on, or ground nobody has seen yet.
+- **From where you would stand.** While a walk is being planned, with hostiles in view, the readout says
+  how each would look from the end of it, standing and turned to it: in view or not, and the chance of
+  hitting it with the kind of shot marked. The same chance, or a dash for out of sight, is drawn over
+  each of them.
 
 ### Guns
 
@@ -929,7 +949,9 @@ shooter's accuracy, the kind of shot, kneeling (steadier), wounds to the head an
 health, and a two-handed gun fired with something in the other hand (less steady). Then it flies
 straight until it meets something: its target, a wall, a crate, someone else. The percentage shown
 while you aim is worked out by firing two hundred trial shots through the real terrain, so cover counts
-for exactly what it covers.
+for exactly what it covers. When it comes to nothing, the readout says why: what most of the trial
+shots ran into (*the wall is in the way*), crossed out in red where it is, or that the target is further
+than a shot carries. It also says when the one aiming cannot see the target itself, only the others can.
 
 | Gun | Hands | Weight | Rounds | Damage | Snap shot | Aimed shot | Burst of 3 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -962,6 +984,11 @@ answers if it can see the shooter and is now the more alert, and so on, up to fo
 
 Alertness is reactions multiplied by the share of time units still unspent. So a unit that keeps time
 units back covers its ground, and one that has spent everything is helpless until its next turn.
+
+**Hold fire** (Shift+G, or its button) tells an operative to fire at nobody of their own accord, in
+either side's turn, and not to answer if fired on: for when one of them is to be taken alive, or a
+shot would give someone away. An order to fire still fires. The button stays lit, and the card says
+*holding fire*, until it is pressed again.
 
 An operative sees a hostile, to fire at it and to push at it with the psi lens, whenever the squad has it
 in view (it is drawn, and walks stop on it) and it is in front of them, within their 12 tiles and not lost
@@ -1043,6 +1070,11 @@ A hard hit can leave a **wound**, to the head, the body, an arm or a leg. A woun
 health every turn until it is treated. Head and arm wounds spoil the aim, body wounds slow the return
 of energy, leg wounds cut time units.
 
+The wounded stand out in the squad's list: health left (*11/33*) and what bleeds (*+2*) in red, and a red
+edge round anyone below half. When your turn begins, a box, *While they moved*, says what happened to
+each operative in the others' turn (hits, wounds, bleeding, panic, anyone down) and who came into view.
+It stays until it is closed or the next order is given. The card (I) has each wound and what it spoils.
+
 The **medkit** (Y, then click someone next to you, or yourself) stops the two worst wounds bleeding,
 gives 6 health back and 2 more for each point a turn of bleeding it stopped, and takes 30 off someone's
 stun, bringing them round sooner. It has four uses a mission. TREAT, in its box at the
@@ -1119,7 +1151,8 @@ lost costs 40 points.
 ### Ending a mission
 
 - **Won:** the site is secured. Everything on it comes home: your wounded, the dead, those knocked out,
-  their alloy, the power source if you reached it, and all the gear lying about, theirs and yours.
+  their alloy, the power source (the site is searched, so it comes home whether or not anyone saw it), and
+  all the gear lying about, theirs and yours. Nothing is left behind by finishing the fight early.
 - **Pulling out** (*Withdraw the squad* in the menu): only those standing on the landing zone go home,
   with what they carry and what lies there. Everyone else is left behind and lost.
 - **Lost:** if the whole squad falls, the transport is lost with it.

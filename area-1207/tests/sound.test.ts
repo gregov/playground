@@ -3,7 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { placeOf } from '../src/audio/places.ts';
+import { makeBed, placeOf } from '../src/audio/places.ts';
+import type { Synth } from '../src/audio/synth.ts';
 import { newCampaign } from '../src/engine/campaign.ts';
 import { here } from '../src/engine/here.ts';
 import { TERRAINS } from '../src/engine/mapgen.ts';
@@ -42,4 +43,24 @@ test('a town under attack has its sirens; an outpost and a raid on the base soun
   const world = newCampaign(5).world!;
   const raid = missionFor(3, squadOf(8), { warders: 2, skitters: 4 }, { kind: 'defence', facilities: here(world).facilities });
   assert.deepEqual(placeOf(raid.mission), { kind: 'base', busy: false });
+});
+
+test('the map and the title have no wind: only the drone under the music', () => {
+  // a stand-in for the synth that notes what each place asks it to play
+  const made: string[] = [];
+  const node = { gain: { setTargetAtTime: () => undefined }, connect: () => undefined, disconnect: () => undefined };
+  const synth = new Proxy({ now: 0 }, {
+    get: (target, name: string) => name in target ? (target as Record<string, unknown>)[name]
+      : name === 'bus' || name === 'muffle' ? () => node
+      : (..._: unknown[]) => {
+        made.push(name);
+        return [];
+      },
+  }) as unknown as Synth;
+  makeBed(synth, { kind: 'map' });
+  assert.ok(made.includes('loopDrone'), 'the drone');
+  assert.ok(!made.includes('loopNoise'), `no wind: ${made}`);
+  made.length = 0;
+  makeBed(synth, { kind: 'base', busy: false });
+  assert.ok(made.includes('loopNoise'), 'the base still has its air in the vents');
 });

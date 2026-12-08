@@ -16,12 +16,16 @@ const PLACE: Record<'map' | 'ground', string> = {
 export class GuidePanel {
   private readonly root: HTMLElement;
   private readonly baseSlot: HTMLElement;
+  /** On the map: where the header ends, in pixels from the top of the screen. The header wraps onto a second row
+   *  when the window is narrow, and the box has to clear the clock's buttons either way. */
+  private readonly mapTop: () => number | null;
   private folded = false;
   private shown = '';
 
-  constructor(root: HTMLElement, baseSlot: HTMLElement, onAction: (action: GuideAction) => void) {
+  constructor(root: HTMLElement, baseSlot: HTMLElement, onAction: (action: GuideAction) => void, mapTop: () => number | null = () => null) {
     this.root = root;
     this.baseSlot = baseSlot;
+    this.mapTop = mapTop;
     const listen = (event: MouseEvent): void => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-act^=guide]');
       if (!button) return;
@@ -44,7 +48,10 @@ export class GuidePanel {
     const id = campaign?.guide ?? null;
     const step = id ? GUIDE[id] : undefined;
     const key = step && screen ? `${id}|${screen}|${this.folded}` : '';
-    if (key === this.shown) return;
+    if (key === this.shown) {
+      if (screen === 'map') this.clearHeader();
+      return;
+    }
     this.shown = key;
     this.root.innerHTML = '';
     this.baseSlot.innerHTML = '';
@@ -67,5 +74,15 @@ export class GuidePanel {
           <div class="flex items-center gap-2">${title}<span class="ml-auto">${fold}</span></div>
           ${this.folded ? '' : `${text}<div class="flex justify-end gap-2">${buttons}</div>`}
         </aside>`;
+    if (screen === 'map') this.clearHeader();
+  }
+
+  /** On the map, puts the box a little below the header, however many rows it takes. */
+  private clearHeader(): void {
+    const box = this.root.firstElementChild as HTMLElement | null;
+    const bottom = this.mapTop();
+    if (!box || bottom === null) return;
+    const top = `${Math.round(bottom + 6)}px`;
+    if (box.style.top !== top) box.style.top = top;
   }
 }

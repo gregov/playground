@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import type { Dir, Intruder, MapState, Mission, Unit, UnitKind, World } from '../src/state/types.ts';
 import { type Rng, bindRng, makeRng } from '../src/state/rng.ts';
-import { type Battle, openBattle } from '../src/engine/actions.ts';
+import { type Battle, checkOutcome, look, openBattle } from '../src/engine/actions.ts';
 import { civilianTurn, foesInSight } from '../src/engine/ai.ts';
 import { beginAssault, beginDefence, endAssault, newCampaign } from '../src/engine/campaign.ts';
 import { terrainAt } from '../src/engine/earth.ts';
@@ -16,7 +16,7 @@ import { emptyMap, idx } from '../src/engine/grid.ts';
 import { ARMS, makeItem } from '../src/engine/items.ts';
 import { canSeeUnit, updateSight, makeSight } from '../src/engine/los.ts';
 import { TERRAINS, baseSite, generateSite, light, outpostSite } from '../src/engine/mapgen.ts';
-import { missionFor, onLandingZone, recruit } from '../src/engine/mission.ts';
+import { missionFor, onLandingZone, recovery, recruit, summarize } from '../src/engine/mission.ts';
 import { starterKits } from '../src/engine/roster.ts';
 import { F, KINDS, O, areFoes } from '../src/engine/tiles.ts';
 import { EXPOSED, type WorldEvent, advance, dispatch, raid } from '../src/engine/world.ts';
@@ -361,4 +361,33 @@ test('missile defence enough to bring a raider down', () => {
   assert.ok(wreck, 'a wreck');
   assert.deepEqual([wreck.cause, wreck.kind, wreck.known], ['crash', 'barge', true]);
   assert.ok(distanceKm(wreck, here(world)) < 260);
+});
+
+test('an order to find something keeps where it was found; a site secured gives up its power source, seen or not', () => {
+  // a crashed dart that kept its power source
+  const seed = Array.from({ length: 40 }, (_, n) => 100 + n).find((n) => generateSite(n, { craft: { kind: 'dart', landed: false } }).core)!;
+  const { mission } = missionFor(seed, squadOf(4), { warders: 1, skitters: 1 }, { site: { craft: { kind: 'dart', landed: false } } });
+  const battle = openBattle({ version: 5, rng: 7, mission });
+  const { map } = mission;
+  // the whole site seen: the craft and its power source are found, and where
+  map.explored.fill(7);
+  look(battle);
+  const locate = mission.objectives.find((o) => o.id === 'locate')!;
+  const core = mission.objectives.find((o) => o.id === 'core')!;
+  assert.ok(locate.done && locate.at, 'the craft found, and where');
+  assert.ok(([F.Hull, F.HullRoof] as number[]).includes(map.floor[idx(map, locate.at.x, locate.at.y, locate.at.z)]!), 'on its deck or roof');
+  assert.ok(core.done && core.at);
+  assert.equal(map.obj[idx(map, core.at.x, core.at.y, core.at.z)], O.Core, 'the power source where it was found');
+
+  // another time, nobody sees it before the last of them falls: it comes home all the same, and counts once
+  const again = missionFor(seed, squadOf(4), { warders: 1, skitters: 1 }, { site: { craft: { kind: 'dart', landed: false } } }).mission;
+  const battle2 = openBattle({ version: 5, rng: 7, mission: again });
+  assert.equal(again.objectives.find((o) => o.id === 'core')!.done, false, 'not seen from the landing zone');
+  for (const u of again.units) if (u.faction === 'hostile') u.health = 0;
+  checkOutcome(battle2);
+  assert.equal(again.outcome, 'won');
+  assert.equal(again.objectives.find((o) => o.id === 'core')!.done, true, 'found when the site is searched');
+  assert.equal(recovery(again).cores, 1);
+  const lines = summarize(again).lines.filter((l) => l.label === 'Power source recovered');
+  assert.deepEqual(lines.map((l) => [l.count, l.points]), [[1, 50]]);
 });

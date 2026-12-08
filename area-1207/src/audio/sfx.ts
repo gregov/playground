@@ -148,6 +148,20 @@ export class Sfx extends Synth {
     }
   }
 
+  /** A radar in the base, its sweep come round: a soft note, if there is a radar whose sweep is drawn, and then a
+   *  blip for each contact in reach, high and short, in threes as the motion sensor's are. */
+  radar(contacts: number, sweep: boolean): void {
+    if (sweep) this.tone('sine', 880, 880, 0.08, 0.02);
+    for (let i = 0; i < Math.min(contacts, MAX_BLIPS); i++) {
+      this.tone('sine', 1760, 1760, 0.05, 0.03, 0.22 + i * 0.12 + Math.floor(i / 3) * 0.1);
+    }
+  }
+
+  /** The deep radar's pulse running out: low, quiet, falling a little. */
+  radarPulse(): void {
+    this.shaped('sine', [[0, 330], [0.45, 290]], [[0, 0], [0.02, 0.014], [0.45, 0]]);
+  }
+
   shot(weapon: WeaponId): void {
     if (weapon === 'carbine' || weapon === 'sidearm') {
       const small = weapon === 'sidearm';

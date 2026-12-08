@@ -97,6 +97,7 @@ src/
     campaign.ts            a new campaign, where its base goes and what it is called; a site on the map
                            becomes a mission, and its result comes home
     guide.ts               the guide for a first campaign: its steps, and when each is done
+    known.ts               what the squad knows of a mission, as data and as a text map: for a program playing it
   render/                the picture
     iso.ts                 the projection
     pix.ts                 a pixel painter with no smoothing
@@ -112,7 +113,7 @@ src/
   audio/
     synth.ts               the instrument: oscillators and filtered noise, shaped; their tuning, thirteen to the octave
     sfx.ts                 footsteps, shots, doors, alarms, fire; the voices of the three kinds of them
-    places.ts              what runs under it all: the map's wind and drone, the base's air, each terrain by day and night
+    places.ts              what runs under it all: the map's drone, the base's air, each terrain by day and night
     music.ts               the music: one tune through all of it, each screen's piece, and what each follows
   ui/
     app.ts                 the top: which screen is showing, saving and loading
@@ -126,6 +127,7 @@ src/
     techTree.ts            the research tree's layout, and what each finding opens up
     specs.ts               each archive entry's figures, from the tables the rules use
     game.ts, hud.ts        a mission on the ground: its controller and its panels
+    agent.ts               the game for a program to play: area1207.agent in the page
 tests/
   engine.test.ts           the ground
   kit.test.ts              what is carried, bodies, smoke and fire, the end of a mission
@@ -247,7 +249,7 @@ reaches further than a spire.
 is done. The transport takes the squad there, as many of those picked in the base as it seats, with what
 they were given to carry; if nobody is picked, the fittest go. The mission that follows is played on the
 ground. Who comes back, hurt or not, is who is on the roster afterwards, and the wounded mend with time.
-A site that is secured gives up its alloy, the crew's dead and, if the squad reached it, its power source.
+A site that is secured gives up its alloy, the crew's dead and its power source, seen or not.
 
 **As the months go by** the others send more, and more of them. From the third month the needle comes,
 thin and very fast and hard to hit, which no Kestrel can catch; from the fifth, the spire, huge, with a
@@ -374,7 +376,7 @@ for the squad to pick up. The first squad goes out as the first squad always has
 sidearm for one, the heavy gun for another, and a grenade each. The roster shows every kit at a glance,
 place by place. A kit can be kept under the name of a role and given to anyone in one go, as far as what
 is free allows. The hold is shown place by place beside the transports at the base, each place filled
-from a list. Each operative has a colour of their own, one of ten, which
+from a list. Each operative has a colour of their own, one of fourteen (ten, then white, two greys and black), which
 marks them on the roster and on the ground (their sprite, their bar, their dot on the minimap).
 
 | Gear | Kind | Bought | What it does |
@@ -449,6 +451,7 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | --- | --- |
 | Click an operative | select |
 | Click a tile | walk there; on a touch screen the first tap shows the route, the second walks it |
+| Shift+click a tile, or Squad then click | the whole squad goes there, while no hostile is in view: the selected operative first, then the others, nearest first, to free cells round where it stopped; anyone marked done stays |
 | Click a hostile | fire at it with the gun in the hand in use, with the kind of shot marked `›` |
 | The boxes along the bottom | a button for every order, with its price: a box for each hand, and one for each thing on the belt or in the pack with an order of its own (sidearm, grenade, medkit). An order for something on the belt takes it into a free hand first; one for the other hand makes it the hand in use |
 | Z, X, V | arm a snap shot, an aimed shot or a burst: the next click fires it, at a hostile or at any tile |
@@ -457,8 +460,9 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | B | throw what is in hand, a gun apart: the next click throws it at that tile |
 | H | strike someone right next to you: a baton knocks out, a gun butt hurts |
 | Y | use what is in hand: treat someone with the medkit, sweep with the motion sensor |
-| I | the pack: move things between hands, belt, pack and the ground underfoot |
-| G | choose how many time units walking leaves untouched: none, or enough for one kind of shot |
+| I, Card, or the portrait | the operative's card: how they stand against their best, wounds and what each spoils, armour by side, load; under it, hands, belt, pack and the ground underfoot, to move things between. ‹ › step through the squad |
+| G | Keep: how many time units walking leaves untouched, named on the button: none, a snap shot, an aimed shot or a burst |
+| Shift+G | Hold fire: no shots of the operative's own accord, in either turn, until pressed again |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | Drag, arrows, WASD; the screen's edge | move the view (the edge only if the settings say so) |
 | Wheel, + and − | zoom |
@@ -469,8 +473,20 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | K, O | kneel or stand, open or shut the door beside you |
 | Q, E | turn left, right |
 | C, R, M, F | centre, reach overlay, sound, full screen |
+| Show, beside an order met | bring the view to what it found, their craft or its power source; the site map marks both on every level |
 | Enter | end the turn |
+| Backspace, or Reset turn | back to the start of the turn, everything in it undone, the dice too: once a turn, pressed twice |
 | Esc | cancel, stop walking, pause and settings |
+
+A walk that cannot be made says why: who is in the way, what stands in the cell, nothing to stand on,
+ground nobody has seen. A shot with no chance says what most of the trial shots ran into, crossed out
+in red where it is, or that it is out of range; and when the one aiming cannot see the target itself.
+While a walk is planned with hostiles in view, the readout, and a label over each, say how each would
+look from its end: in view or not, and the chance with the kind of shot marked. The squad's list shows
+health left and bleeding in red, and a red edge below half; when the squad's turn begins, *While they
+moved* says what happened to each operative in the other side's turn and who came into view. Picking
+an operative from the list or with Tab brings the view to them only if they are off the screen, unless
+the settings (*Go to who is picked*) say every time.
 
 Everything costs time units, which come back at the start of each turn:
 
@@ -571,7 +587,8 @@ doors go easily, plank and plaster walls to a hard hit, hull plating not at all.
 snap shot, and is more alert than the mover fires at it. Then the two trade shots: the one fired at
 answers if it can see the shooter and is now the more alert of the two, and so on, four shots at most.
 Alertness is reactions times the share of time units still unspent, so a unit that keeps time units back
-covers its ground, and one that has spent everything is helpless until its next turn.
+covers its ground, and one that has spent everything is helpless until its next turn. Keep only holds
+walking back; an operative told to **hold fire** takes no reaction shots and answers none.
 
 **Morale.** Wounds, and the fall of someone on one's own side, wear morale down; losing an officer hurts
 more. Kills raise it. Below 50 a unit may panic at the start of its turn and freeze, run (dropping what is
@@ -655,6 +672,34 @@ react with.
 
 The mission is won when the crew is neutralised and lost when the squad is. The other three orders
 count towards the score.
+
+## For agents and scripts
+
+`area1207.agent`, in the page's console or from a browser driven by a program, plays the game without
+pixels (`ui/agent.ts`, with `engine/known.ts`). It tells only what the player could see: the squad in full,
+hostiles and townspeople only while in view, the ground and what lies on it only where it has been seen.
+Every order goes through the same buttons and clicks a player has, and comes back once it has played out,
+as `{ ok, reason?, said, events }`: whether it was taken, why not, what the log said, and what happened.
+
+| Call | What it does |
+| --- | --- |
+| `screen()`, `buttons()`, `press(act, arg?)` | the screen on show (title, menu, setup, slots, map, base, ground); the buttons on it; a click on one |
+| `state()` | on the ground: the turn, the squad, who is in view, what lies where, the orders and where they were met. On the map: the date, funds, bases, aircraft, contacts, sites, fights, the last of the log and any dialog |
+| `map(z, window?)` | a level of the site as text, two characters to a cell so that walls have a place, with its legend |
+| `reach(id)`, `route(id, cell)`, `odds(id, targetId, { mode, from })` | where an operative can get and for what; the way to a cell or why there is none; a shot's chance, its cost, whether the shooter sees, what stops it, from where it stands or another cell |
+| `select`, `move`, `moveSquad`, `fire`, `throwAt`, `face`, `act(id, button, arg, cell?)`, `endTurn`, `resetTurn` | orders by unit and cell |
+| `events(since)` | the journal: what the squad saw happen, numbered, since a given entry |
+| `idle()`, `instant(on)` | wait for whatever is playing out; play orders with no animation |
+| `dialog()`, `waitFor({ hours, speed })` | on the map: the dialog open and its buttons; run the clock until something happens |
+
+```js
+const a = area1207.agent;
+await a.press('skirmish');
+const { squad } = a.state();
+await a.moveSquad(squad[0].id, { x: 12, y: 20, z: 0 });
+const r = await a.endTurn();      // the other side's turn, played out
+r.events.filter((e) => e.event.type === 'hit');
+```
 
 ## Where it stands
 

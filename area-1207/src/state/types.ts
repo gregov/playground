@@ -166,6 +166,8 @@ export interface Unit {
   done: boolean;
   /** A hostile the squad has taken control of with a psi lens: it fights for the squad until the turn ends. */
   charmed?: boolean;
+  /** Told to hold its fire: it takes no reaction shots, and answers none, until told otherwise. Orders still fire. */
+  holdFire?: boolean;
 }
 
 export type ObjectiveId = 'locate' | 'enter' | 'core' | 'clear' | 'civilians';
@@ -178,6 +180,8 @@ export interface Objective {
   id: ObjectiveId;
   text: string;
   done: boolean;
+  /** For an order to find something (the craft, its power source): where it was first seen, once it has been. */
+  at?: Cell;
 }
 
 export interface Mission {

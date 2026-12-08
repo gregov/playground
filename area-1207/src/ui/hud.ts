@@ -6,8 +6,10 @@ import type { Mission, MissionKind, Unit } from '../state/types.ts';
 import { COST } from '../engine/tiles.ts';
 import { DIR_NAMES } from '../engine/grid.ts';
 import { rankIndex } from '../engine/ranks.ts';
+import { VEST_NAMES, totalWounds } from '../engine/items.ts';
+import { meter } from './worldHud.ts';
 import type { Summary } from '../engine/mission.ts';
-import { ACCENTS, type Atlas, accentOf } from '../render/sprites.ts';
+import { ACCENTS, type Atlas, accentEdge, accentOf } from '../render/sprites.ts';
 
 /** The words for how a mission ended, by what kind of mission it was. */
 export function outcomeTitle(kind: MissionKind | undefined, outcome: 'won' | 'lost' | 'withdrawn'): string {
@@ -19,12 +21,15 @@ export function outcomeTitle(kind: MissionKind | undefined, outcome: 'won' | 'lo
 
 export type Tone = 'info' | 'good' | 'warn' | 'bad';
 
+/** The kinds of shot Keep can hold time units back for, as the button says them: a burst is what the rules call auto. */
+const KEEP_NAMES: Record<'snap' | 'aimed' | 'auto', string> = { snap: 'snap', aimed: 'aimed', auto: 'burst' };
+
 /** What the buttons do. The controller supplies these; some carry an argument (`data-arg`). */
 export type HudAction =
   | 'kneel' | 'turn' | 'door' | 'next' | 'done' | 'centre' | 'endTurn' | 'rise' | 'sink'
-  | 'snap' | 'aimed' | 'auto' | 'throw' | 'prime' | 'fuse' | 'reload' | 'strike' | 'use' | 'control' | 'hand' | 'reserve'
-  | 'inventory' | 'inv' | 'map' | 'mapLevel' | 'contact' | 'allLevels'
-  | 'dismiss' | 'finish'
+  | 'snap' | 'aimed' | 'auto' | 'throw' | 'prime' | 'fuse' | 'reload' | 'strike' | 'use' | 'control' | 'hand' | 'reserve' | 'hold'
+  | 'inventory' | 'inv' | 'map' | 'mapLevel' | 'contact' | 'objective' | 'allLevels'
+  | 'dismiss' | 'finish' | 'closeReport' | 'resetTurn' | 'cardStep' | 'squadMode'
   | 'levelUp' | 'levelDown' | 'levelAuto' | 'zoomIn' | 'zoomOut'
   | 'sound' | 'reach' | 'fullscreen' | 'menu';
 
@@ -96,10 +101,28 @@ export interface HudView {
   /** Hostiles in view right now. */
   contacts: { id: number; name: string }[];
   hostileTurn: boolean;
+  /** Whether the squad can go back to the start of its turn, and whether Reset turn has been pressed once already. */
+  canReset: boolean;
+  resetArmed: boolean;
+  /** Walks are for the whole squad (the Squad button); and whether that can be, with no hostile in view. */
+  squadMode: boolean;
+  squadOk: boolean;
 }
 
-/** The inventory: what the selected operative carries, and what lies at its feet. */
+/** An operative as the card shows them, on top of what they carry: who, how they stand now against what they are at
+ *  their best, their wounds, their armour, and what weighs on them. */
+export interface OperativeCard {
+  unit: Unit;
+  /** Lines under the name: kneeling, holding fire, time kept back, done for the turn. */
+  notes: string[];
+  /** Each wound, where, how many, and what it spoils. */
+  wounds: { part: string; count: number; spoils: string }[];
+  weight: number;
+}
+
+/** The inventory: what the selected operative carries, and what lies at its feet; with their card above it. */
 export interface InventoryView {
+  card: OperativeCard;
   name: string;
   tu: number;
   /** Each place, with what is in it. `picked` marks the one in the cursor; `put` is the price of putting it here, or why not. */
@@ -179,6 +202,12 @@ const TEMPLATE = `
 
   <div class="flex min-h-0 flex-1 items-start justify-between gap-2">
     <aside data-ref="roster" class="pointer-events-auto flex w-36 flex-col gap-1 sm:w-44 short:w-auto short:flex-row"></aside>
+    <!-- what happened to the squad in the other side's turn: until it is put away, or the next order is given -->
+    <section data-ref="report" class="bevel pointer-events-auto hidden w-[min(28rem,100%)] flex-col gap-1.5 px-3 py-2" aria-live="polite">
+      <div class="flex items-center gap-2"><h2 class="m-0 text-[10px] font-normal text-amber">While they moved</h2>
+        <button class="btn ml-auto !px-2 !py-0.5" data-act="closeReport" title="Put the report away">Close</button></div>
+      <ul data-ref="reportLines" class="m-0 flex list-none flex-col gap-1 p-0 normal-case tracking-normal"></ul>
+    </section>
     <aside class="flex w-44 flex-col items-end gap-2 sm:w-52 short:hidden">
       <section class="bevel pointer-events-auto w-full px-2 py-1.5">
         <h2 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">Orders</h2>
@@ -201,7 +230,7 @@ const TEMPLATE = `
     <div data-ref="readout" class="bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal"></div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 short:hidden">
-        <div class="bevel-in h-[52px] w-[50px] shrink-0 overflow-hidden"><canvas data-ref="portrait" width="92" height="96" class="block h-[48px] w-[46px]"></canvas></div>
+        <button class="bevel-in h-[52px] w-[50px] shrink-0 cursor-pointer overflow-hidden p-0" data-act="inventory" title="The operative's card (I)"><canvas data-ref="portrait" width="92" height="96" class="block h-[48px] w-[46px]"></canvas></button>
         <div class="flex w-36 flex-col gap-1">
           <b data-ref="name" class="truncate font-normal text-amber"></b>
           <span data-ref="rank" class="truncate text-[10px] text-phos-dim"></span>
@@ -210,10 +239,10 @@ const TEMPLATE = `
       </div>
       <div class="flex min-w-40 flex-1 flex-col gap-1">
         ${bar('tu', 'Time', 'bg-phos')}
-        ${bar('energy', 'Energy', 'bg-amber')}
+        ${bar('health', 'Health', 'bg-alert')}
       </div>
       <div class="hidden min-w-40 flex-1 flex-col gap-1 lg:flex">
-        ${bar('health', 'Health', 'bg-alert')}
+        ${bar('energy', 'Energy', 'bg-amber')}
         ${bar('morale', 'Morale', 'bg-ice')}
       </div>
       <div data-ref="stats" class="hidden flex-col gap-0.5 text-[10px] text-phos-dim 2xl:flex"></div>
@@ -222,9 +251,10 @@ const TEMPLATE = `
       <!-- a box for each thing the operative can act with, with every order it can be given -->
       <span data-ref="kit" class="contents"></span>
       <button class="btn" data-act="strike" data-ref="strike" title="A blow at someone right next to you, with what is in the hand in use: a baton knocks out, a gun butt hurts, a fist dazes (H)"></button>
-      <button class="btn" data-act="inventory" title="What the operative carries, and what lies at its feet (I)">Pack</button>
+      <button class="btn" data-act="inventory" title="The operative's card: how they stand, their wounds and armour, what they carry and what lies at their feet (I)">Card</button>
       <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      <button class="btn" data-act="reserve" data-ref="reserve" title="Walking orders leave enough time units for this kind of shot, so the operative can still fire back (G)"></button>
+      <button class="btn" data-act="reserve" data-ref="reserve" title="Keep time units back from walking: none, or enough for a snap shot, an aimed shot or a burst, so the operative can still fire back. It only holds walking back; it does not stop them firing (G)"></button>
+      <button class="btn" data-act="hold" data-ref="hold" title="Hold fire: they shoot at nobody of their own accord, on either side's turn, until told otherwise. Orders to fire still fire (Shift+G)">Hold fire</button>
       <button class="btn" data-act="kneel" data-ref="kneel" title="Kneeling steadies the aim and is harder to see (K)"></button>
       <button class="btn hidden" data-act="rise" data-ref="rise" title="Straight up a level: flying, or on a lift pad (.)"></button>
       <button class="btn hidden" data-act="sink" data-ref="sink" title="Straight down a level: flying, or on a lift pad (,)"></button>
@@ -232,8 +262,10 @@ const TEMPLATE = `
       <button class="btn" data-act="door" data-ref="door" title="The door beside the operative (O)"></button>
       <!-- the turn's own orders, at the bottom right -->
       <span class="ml-auto flex flex-wrap items-center gap-1">
+        <button class="btn" data-act="squadMode" data-ref="squadMode" title="Walks for the whole squad: the selected operative leads, the others follow, while no hostile is in view. Shift+click does the same for one walk">Squad</button>
         <button class="btn" data-act="done" data-ref="doneBtn" title="Done with this one for the turn: Tab passes it by until the next (N)">Done</button>
         <button class="btn" data-act="next" title="The next operative not marked done (Tab)">Next</button>
+        <button class="btn" data-act="resetTurn" data-ref="resetTurn" title="Undo everything done this turn, and start it again: once a turn. Pressed twice, to be sure (Backspace)">Reset turn</button>
         <button class="btn btn-go" data-act="endTurn" data-ref="endTurn" title="The squad's turn is over: theirs begins (Enter)">End turn</button>
       </span>
     </div>
@@ -241,11 +273,16 @@ const TEMPLATE = `
 </div>
 
 <div data-ref="inventory" class="pointer-events-auto absolute inset-0 z-10 hidden place-items-center overflow-auto bg-void/70 p-3 font-mono text-[11px] uppercase tracking-widest text-phos">
-  <div class="bevel flex w-full max-w-2xl flex-col gap-2 p-4">
-    <div class="flex items-baseline justify-between gap-3">
+  <div class="bevel flex w-full max-w-3xl flex-col gap-2 p-4">
+    <div class="flex items-baseline gap-3">
       <h2 data-ref="invTitle" class="m-0 text-sm font-normal text-amber"></h2>
-      <button class="btn" data-act="inventory" title="(I)">Close</button>
+      <span class="ml-auto flex gap-1">
+        <button class="btn !px-2" data-act="cardStep" data-arg="-1" title="The operative before (Shift+Tab)">‹</button>
+        <button class="btn !px-2" data-act="cardStep" data-arg="1" title="The next operative (Tab)">›</button>
+        <button class="btn" data-act="inventory" title="(I)">Close</button>
+      </span>
     </div>
+    <div data-ref="invCard"></div>
     <div data-ref="invBody" class="grid gap-2 sm:grid-cols-2"></div>
     <p data-ref="invNote" class="m-0 normal-case tracking-normal text-phos-dim"></p>
   </div>
@@ -288,6 +325,8 @@ export class Hud {
   private rosterKey = '';
   private objectivesKey = '';
   private portraitKey = '';
+  /** Each unit's picture on its card, drawn once, as an image's address. */
+  private readonly figures = new Map<string, string>();
   private contactsKey = '';
   private kitKey = '';
   private readonly atlas: Atlas;
@@ -356,7 +395,7 @@ export class Hud {
 
     // The squad list is rebuilt only when something shown in it has changed.
     const squad = mission.units.filter((u) => u.faction === 'squad');
-    const rosterKey = squad.map((u) => `${u.id}:${u.tu}:${u.health}:${u.stun >= u.health}:${u.morale < 50}:${u.kneeling}:${u.done}:${u.id === mission.selectedId}:${u.rank}`).join('|');
+    const rosterKey = squad.map((u) => `${u.id}:${u.tu}:${u.health}:${totalWounds(u)}:${u.stun >= u.health}:${u.morale < 50}:${u.kneeling}:${u.done}:${u.id === mission.selectedId}:${u.rank}:${u.holdFire ?? false}`).join('|');
     if (rosterKey !== this.rosterKey) {
       this.rosterKey = rosterKey;
       this.ref('roster').innerHTML = squad
@@ -366,11 +405,16 @@ export class Hud {
           const tu = Math.round((100 * u.tu) / u.stats.timeUnits);
           const health = Math.round((100 * u.health) / u.stats.health);
           const mark = u.health <= 0 ? ' ✕' : u.stun >= u.health ? ' z' : u.morale < 50 ? ' !' : u.kneeling ? ' ▾' : u.done ? ' ✓' : '';
+          // the wounded stand out: what is left of their health, and what bleeds, in red; a red edge below half
+          const bleeding = u.health > 0 ? totalWounds(u) : 0;
+          const hurt = u.health > 0 && u.health < u.stats.health;
+          const low = u.health > 0 && u.health * 2 < u.stats.health;
+          const title = `${u.rank} ${u.name}: health ${Math.max(0, u.health)} of ${u.stats.health}${bleeding ? `, bleeding ${bleeding} a turn` : ''}${u.stun > 0 && !down ? `, dazed ${u.stun}` : ''}; ${u.tu} of ${u.stats.timeUnits} time units${u.holdFire ? '; holding fire' : ''}`;
           return `
-          <button data-unit="${u.id}" class="btn !justify-start !gap-2 !px-1.5 !py-1 text-left short:w-14 ${on ? '!text-amber' : u.done ? 'opacity-70' : ''}" aria-pressed="${on}" ${down ? 'disabled' : ''}>
-            <span class="h-7 w-1.5 shrink-0" style="background:${!down ? ACCENTS[accentOf(u) % ACCENTS.length] : '#2a3a31'}"></span>
+          <button data-unit="${u.id}" class="btn !justify-start !gap-2 !px-1.5 !py-1 text-left short:w-14 ${on ? '!text-amber' : u.done ? 'opacity-70' : ''}" style="${low ? 'box-shadow:inset 0 0 0 1px #ff4b3a' : ''}" aria-pressed="${on}" title="${title}" ${down ? 'disabled' : ''}>
+            <span class="h-7 w-1.5 shrink-0" style="background:${!down ? ACCENTS[accentOf(u) % ACCENTS.length] : '#2a3a31'};box-shadow:${!down ? accentEdge(ACCENTS[accentOf(u) % ACCENTS.length]!) || 'none' : 'none'}"></span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate">${n + 1} ${badge(u.rank)}<span class="short:hidden"> ${u.name.split(' ').pop()}</span>${mark}</span>
+              <span class="truncate">${n + 1} ${badge(u.rank)}<span class="short:hidden"> ${u.name.split(' ').pop()}</span>${mark}${bleeding ? ` <span class="text-alert">+${bleeding}</span>` : ''}${hurt ? `<span class="short:hidden ${low ? 'text-alert' : 'text-phos-dim'}"> ${u.health}/${u.stats.health}</span>` : ''}</span>
               <span class="bevel-in relative block h-1.5"><span class="absolute inset-y-0 left-0 bg-phos" style="width:${tu}%"></span></span>
               <span class="bevel-in relative block h-1.5"><span class="absolute inset-y-0 left-0 bg-alert" style="width:${health}%"></span></span>
             </span>
@@ -379,16 +423,18 @@ export class Hud {
         .join('');
     }
 
-    const objectivesKey = mission.objectives.map((o) => o.done).join();
+    const objectivesKey = mission.objectives.map((o) => `${o.done}:${o.at !== undefined}`).join();
     if (objectivesKey !== this.objectivesKey) {
       this.objectivesKey = objectivesKey;
+      // an order met to find something has a button that brings the view back to it
       this.ref('objectives').innerHTML = mission.objectives
-        .map((o) => `<li class="flex gap-1.5 ${o.done ? 'text-phos-dim line-through' : 'text-phos'}"><span class="no-underline ${o.done ? 'text-ice' : 'text-amber'}">${o.done ? '■' : '□'}</span>${o.text}</li>`)
+        .map((o) => `<li class="flex items-center gap-1.5 ${o.done ? 'text-phos-dim' : 'text-phos'}"><span class="${o.done ? 'text-ice' : 'text-amber'}">${o.done ? '■' : '□'}</span><span class="${o.done ? 'line-through' : ''}">${o.text}</span>${
+          o.done && o.at ? `<button class="btn ml-auto !px-1.5 !py-0" data-act="objective" data-arg="${o.id}" title="Bring the view to it">Show</button>` : ''}</li>`)
         .join('');
     }
 
     const locked = view.busy || !selected;
-    for (const name of ['kneel', 'turnBtn', 'door', 'reserve', 'doneBtn']) (this.ref(name) as HTMLButtonElement).disabled = locked;
+    for (const name of ['kneel', 'turnBtn', 'door', 'reserve', 'hold', 'doneBtn']) (this.ref(name) as HTMLButtonElement).disabled = locked;
     if (selected?.kind === 'platform') (this.ref('kneel') as HTMLButtonElement).disabled = true;
     // and greyed out, what the time units left do not pay for: kneeling or standing up, a turn, a shot to keep time for
     if (selected && selected.tu < (selected.kneeling ? COST.stand : COST.kneel)) (this.ref('kneel') as HTMLButtonElement).disabled = true;
@@ -403,10 +449,18 @@ export class Hud {
     this.priced('strike', `Hit ${view.strike.cost}`, view.strike, locked, view.striking);
 
     const reserve = selected?.reserve ?? 'none';
-    this.ref('reserve').innerHTML = `Keep ${reserve === 'none' ? '0' : view.keep}`;
+    this.ref('reserve').innerHTML = reserve === 'none' ? 'Keep: none' : `Keep: ${KEEP_NAMES[reserve]} ${view.keep}`;
     this.ref('reserve').setAttribute('aria-pressed', String(reserve !== 'none'));
+    this.ref('hold').setAttribute('aria-pressed', String(selected?.holdFire ?? false));
     this.ref('doneBtn').setAttribute('aria-pressed', String(selected?.done ?? false));
     (this.ref('endTurn') as HTMLButtonElement).disabled = view.busy;
+    const squadMode = this.ref('squadMode') as HTMLButtonElement;
+    squadMode.setAttribute('aria-pressed', String(view.squadMode));
+    squadMode.classList.toggle('opacity-50', view.squadMode && !view.squadOk);
+    const reset = this.ref('resetTurn') as HTMLButtonElement;
+    reset.disabled = !view.canReset;
+    reset.textContent = view.resetArmed && view.canReset ? 'Reset: sure?' : 'Reset turn';
+    reset.classList.toggle('!text-alert', view.resetArmed && view.canReset);
     (this.ref('door') as HTMLButtonElement).disabled = locked || view.door === null;
     this.ref('door').innerHTML = view.door === 'open' ? 'Shut door' : 'Open door';
     this.ref('kneel').innerHTML = selected?.kneeling ? `Stand ${COST.stand}` : `Kneel ${COST.kneel}`;
@@ -428,7 +482,7 @@ export class Hud {
     this.ref('name').textContent = selected.name;
     this.ref('rank').innerHTML = `${badge(selected.rank)} ${selected.rank}`;
     const wounds = Object.values(selected.wounds).reduce((sum, n) => sum + (n ?? 0), 0);
-    this.ref('stance').innerHTML = `${selected.kneeling ? 'Kneeling' : 'Standing'} · facing ${DIR_NAMES[selected.facing]}${wounds ? ` · <span class="text-alert">bleeding ${wounds}</span>` : ''}${selected.stun > 0 ? ` · <span class="text-amber">dazed ${selected.stun}</span>` : ''}`;
+    this.ref('stance').innerHTML = `${selected.kneeling ? 'Kneeling' : 'Standing'} · facing ${DIR_NAMES[selected.facing]}${wounds ? ` · <span class="text-alert">bleeding ${wounds}</span>` : ''}${selected.stun > 0 ? ` · <span class="text-amber">dazed ${selected.stun}</span>` : ''}${selected.holdFire ? ' · <span class="text-ice">holding fire</span>' : ''}`;
     this.setBar('tu', selected.tu, selected.stats.timeUnits);
     this.setBar('energy', selected.energy, selected.stats.stamina);
     this.setBar('health', selected.health, selected.stats.health);
@@ -470,7 +524,11 @@ export class Hud {
   }
 
   /** Adds a line to the message log. It fades by itself. */
+  /** Told of every line written in the log: the agents' interface listens, to say what an order came to. */
+  onLog: ((text: string, tone: Tone) => void) | null = null;
+
   log(text: string, tone: Tone = 'info'): void {
+    this.onLog?.(text, tone);
     const list = this.ref('log');
     const line = document.createElement('li');
     line.className = `log-line ${TONES[tone]}`;
@@ -502,11 +560,96 @@ export class Hud {
     el.classList.toggle('grid', on);
   }
 
+  /** The operative's card: a picture of them on the left; on the right, how they stand now against their best, what
+   *  they are good at, their wounds, armour and load. Laid out as the Squad tab lays out an operative. */
+  private cardHtml(card: OperativeCard): string {
+    const { unit } = card;
+    const s = unit.stats;
+    const row = (label: string, value: number, top: number, fill = 'bg-phos', shown = `${value}/${top}`): string => `
+      <div class="flex items-center gap-2"><span class="w-24 text-phos-dim">${label}</span><span class="w-14 text-right tabular-nums">${shown}</span><span class="flex-1">${meter(value / top, fill)}</span></div>`;
+    const plain = (label: string, value: number | string): string =>
+      `<div class="flex items-center gap-2"><span class="w-24 text-phos-dim">${label}</span><span class="tabular-nums">${value}</span></div>`;
+    const a = unit.armor;
+    const bleeding = card.wounds.reduce((sum, w) => sum + w.count, 0);
+    const over = Math.max(0, card.weight - s.strength);
+    return `<div class="flex gap-3">
+      <div class="bevel-in flex w-28 shrink-0 items-center justify-center bg-void px-1 py-2">${this.figure(unit)}</div>
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <div><p class="m-0 text-ice">${unit.kind === 'operative' ? `${badge(unit.rank)} ${unit.rank} ` : ''}${unit.name}</p>
+          ${card.notes.length ? `<p class="m-0 normal-case tracking-normal text-phos-dim">${card.notes.join(' · ')}</p>` : ''}</div>
+        <div class="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+          <div class="flex flex-col gap-0.5">
+            ${row('Time units', unit.tu, s.timeUnits)}
+            ${row('Energy', unit.energy, s.stamina, 'bg-amber')}
+            ${row('Health', Math.max(0, unit.health), s.health, unit.health * 2 < s.health ? 'bg-alert' : 'bg-phos')}
+            ${unit.stun > 0 ? row('Dazed', unit.stun, Math.max(1, unit.health), 'bg-ice') : ''}
+            ${unit.kind === 'platform' ? '' : row('Morale', unit.morale, 100, unit.morale < 50 ? 'bg-alert' : 'bg-ice')}
+          </div>
+          <div class="flex flex-col gap-0.5">
+            ${plain('Reactions', s.reactions)}${plain('Accuracy', s.accuracy)}
+            ${unit.kind === 'platform' ? '' : `${plain('Throwing', s.throwing)}${plain('Strength', s.strength)}${plain('Bravery', s.bravery)}`}
+            ${s.psiSkill ? plain('Psi skill', s.psiSkill) : ''}
+            ${plain('Kills', unit.kills)}
+          </div>
+        </div>
+        <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2 normal-case tracking-normal">
+          <div>
+            <h3 class="m-0 mb-0.5 text-[10px] font-normal uppercase tracking-widest text-phos-dim">Wounds</h3>
+            ${card.wounds.length ? `${card.wounds.map((w) => `<p class="m-0 text-alert">${w.part} ×${w.count}: ${w.spoils}</p>`).join('')}
+              <p class="m-0 text-phos-dim">Bleeding ${bleeding} a turn, until treated with a medkit.</p>` : `<p class="m-0 text-phos-dim">${unit.kind === 'platform' ? 'A machine: it takes no wounds.' : 'None.'}</p>`}
+          </div>
+          <div>
+            <h3 class="m-0 mb-0.5 text-[10px] font-normal uppercase tracking-widest text-phos-dim">Armour${unit.vest ? ` · ${VEST_NAMES[unit.vest]}` : ''}</h3>
+            <p class="m-0">Front ${a.front} · side ${a.side} · back ${a.rear} · below ${a.under}</p>
+            ${unit.kind === 'platform' ? '' : `<p class="m-0 ${over ? 'text-amber' : 'text-phos-dim'}">Carrying ${card.weight} for a strength of ${s.strength}${over ? `: ${over} time units lost each turn` : ''}.</p>`}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /** A picture of a unit for its card: an operative's portrait, whole, as the art draws them; else their sprite. */
+  private figure(unit: Unit): string {
+    const key = unit.kind === 'operative' && !unit.charmed ? `op:${accentOf(unit)}` : `${unit.kind}:${unit.hands[0]?.kind ?? ''}`;
+    let src = this.figures.get(key);
+    if (src === undefined) {
+      const art = unit.kind === 'operative' && !unit.charmed ? this.atlas.portrait(accentOf(unit), 'body') : null;
+      const sprite = (unit.kind === 'platform'
+        ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', 3, 0)
+        : unit.kind === 'operative' ? this.atlas.unit(accentOf(unit), 3, false, 0)
+        : this.atlas.hostile(unit.kind, 3, 0)).lit;
+      const canvas = document.createElement('canvas');
+      if (art) {
+        canvas.width = art.width;
+        canvas.height = art.height;
+        canvas.getContext('2d')!.drawImage(art, 0, 0);
+      } else {
+        canvas.width = sprite.width * 4;
+        canvas.height = sprite.height * 4;
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite, 0, 0, canvas.width, canvas.height);
+      }
+      src = canvas.toDataURL();
+      this.figures.set(key, src);
+    }
+    return `<img src="${src}" alt="${unit.name}" class="block h-auto max-h-48 max-w-full ${unit.kind === 'operative' && !unit.charmed ? '' : 'pixelated'}">`;
+  }
+
+  /** The report on the other side's turn, or none. */
+  showReport(lines: readonly { text: string; tone: Tone }[] | null): void {
+    const el = this.ref('report');
+    el.classList.toggle('hidden', lines === null);
+    el.classList.toggle('flex', lines !== null);
+    if (lines) this.ref('reportLines').innerHTML = lines.map((l) => `<li class="${TONES[l.tone]}">${l.text}</li>`).join('');
+  }
+
   /** The inventory panel, or none. */
   showInventory(view: InventoryView | null): void {
     this.show('inventory', view !== null);
     if (!view) return;
     this.ref('invTitle').textContent = `${view.name} · ${view.tu} TU`;
+    this.ref('invCard').innerHTML = this.cardHtml(view.card);
     this.ref('invBody').innerHTML = view.places.map((p) => `
       <section class="bevel-in flex flex-col gap-1 p-2">
         <h3 class="m-0 flex items-baseline justify-between gap-2 text-[10px] font-normal text-phos-dim"><span>${p.title}</span><span>${p.room}</span></h3>
