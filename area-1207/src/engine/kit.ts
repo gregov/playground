@@ -70,6 +70,39 @@ export function moveItem(battle: Battle, unit: Unit, from: Place, to: Slot): Gam
   return [{ type: 'handled', unitId: unit.id, kind: item.kind, what }];
 }
 
+/** With both hands full, the hand whose load can go where a thing on the belt or in the pack comes out of, to
+ *  change places with it: one with nothing burning in it first, then one with no gun, then the hand not in use.
+ *  Null if neither load goes there, or a hand is free and nothing has to change places. */
+export function swapHand(unit: Unit, from: Place): 0 | 1 | null {
+  if (unit.kind === 'platform' || (from.at !== 'belt' && from.at !== 'pack') || !unit.hands[0] || !unit.hands[1]) return null;
+  const fits = from.at === 'belt' ? fitsBelt : fitsPack;
+  const score = (n: 0 | 1): number => {
+    const item = unit.hands[n]!;
+    return (item.fuse !== null && item.fuse !== undefined ? 4 : 0) + (GEAR[item.kind].gun ? 2 : 0) + (n === unit.hand ? 1 : 0);
+  };
+  const hands = ([0, 1] as const).filter((n) => fits(unit.hands[n]!)).sort((a, b) => score(a) - score(b));
+  return hands[0] ?? null;
+}
+
+/** What changing a hand's load for a thing on the belt or in the pack costs: putting the one away, taking the other out. */
+export const swapCost = (from: Place['at']): number => moveCost('hand', from) + moveCost(from, 'hand');
+
+/** Puts what one hand holds away where a thing on the belt or in the pack was, and takes that thing into the hand. */
+export function swapItem(battle: Battle, unit: Unit, from: Place, hand: 0 | 1): GameEvent[] {
+  const { mission } = battle.game;
+  if (from.at !== 'belt' && from.at !== 'pack') return denied('Only what is on the belt or in the pack changes places with a hand');
+  const item = itemIn(mission, unit, from);
+  const held = unit.hands[hand];
+  if (!item || !held) return denied('Nothing there');
+  if (from.at === 'belt' ? !fitsBelt(held) : !fitsPack(held)) return denied(from.at === 'belt' ? 'Too big for the belt' : 'That does not go in a pack');
+  const cost = swapCost(from.at);
+  if (unit.tu < cost) return denied('Not enough time units');
+  unit.tu -= cost;
+  (from.at === 'belt' ? unit.belt : unit.pack)[from.index] = held;
+  unit.hands[hand] = item;
+  return [{ type: 'handled', unitId: unit.id, kind: item.kind, what: 'moved' }];
+}
+
 /** Lets go of whatever is in both hands: what a unit does when it panics and runs. */
 export function dropHands(mission: Mission, unit: Unit): Item[] {
   const dropped = unit.hands.filter((i): i is Item => i !== null);

@@ -26,7 +26,7 @@ import type { Step } from '../engine/movement.ts';
 import { PSI_TU, cannotPsi, psiAttack, psiChance } from '../engine/psi.ts';
 import {
   cannotHeal, cannotMove, cannotStrike, clipFor, groundAt, heal, itemIn, meleeCost, moveItem, reload, reloadCost, reviveTurnsLeft, scan,
-  scanCost, strikeAt,
+  scanCost, strikeAt, swapCost, swapHand, swapItem,
 } from '../engine/kit.ts';
 import { onLandingZone, summarize, surveyed } from '../engine/mission.ts';
 import { canSeeUnit } from '../engine/los.ts';
@@ -94,18 +94,27 @@ function freeHand(unit: Unit): 0 | 1 | null {
   return null;
 }
 
+/** The hand something off the belt or out of the pack goes into, and whether what that hand holds has to change
+ *  places with it first, both hands being full. Null if neither hand can take it. */
+function intoHand(unit: Unit, place: Place): { hand: 0 | 1; swap: boolean } | null {
+  const free = freeHand(unit);
+  if (free !== null) return { hand: free, swap: false };
+  const swap = swapHand(unit, place);
+  return swap === null ? null : { hand: swap, swap: true };
+}
+
 /** The operative as it would be with the thing in a place in a hand, and that hand the one in use: what the orders
- *  for it would cost then. A copy: the operative itself is not changed. */
-function takenUp(unit: Unit, place: Place, hand: 0 | 1): Unit {
+ *  for it would cost then. With `swap`, what the hand held goes where the thing was. A copy: the operative itself
+ *  is not changed. */
+function takenUp(unit: Unit, place: Place, hand: 0 | 1, swap = false): Unit {
   if (place.at === 'hand') return { ...unit, hand: place.hand };
   const item = place.at === 'belt' ? unit.belt[place.index] : place.at === 'pack' ? unit.pack[place.index] : undefined;
   const hands: Unit['hands'] = [unit.hands[0], unit.hands[1]];
+  const held = hands[hand];
   hands[hand] = item ?? null;
-  return {
-    ...unit, hand, hands,
-    belt: place.at === 'belt' ? unit.belt.filter((_, i) => i !== place.index) : unit.belt,
-    pack: place.at === 'pack' ? unit.pack.filter((_, i) => i !== place.index) : unit.pack,
-  };
+  const left = <T,>(list: T[], at: Place['at']): T[] =>
+    place.at !== at ? list : swap && held ? list.map((x, i) => (i === place.index ? held as T : x)) : list.filter((_, i) => i !== place.index);
+  return { ...unit, hand, hands, belt: left(unit.belt, 'belt'), pack: left(unit.pack, 'pack') };
 }
 
 /** Those of them that have a voice. */
@@ -507,6 +516,7 @@ export class Game {
       contacts: [...battle.spotted].map((id) => mission.units.find((u) => u.id === id)).filter((u): u is Unit => u?.faction === 'hostile')
         .map((u) => ({ id: u.id, name: u.name })),
       hostileTurn: mission.side === 'hostile' && mission.outcome === null,
+      over: mission.outcome !== null && this.script === null,
       canReset: this.canReset,
       resetArmed: this.resetArmed,
       squadMode: this.squadMode,
@@ -549,12 +559,18 @@ export class Game {
     const { mission } = battle.game;
     const def = GEAR[item.kind];
     const inHand = place.at === 'hand';
-    const hand = inHand ? place.hand : freeHand(unit);
+    const into = inHand ? null : intoHand(unit, place);
+    const hand = inHand ? place.hand : into?.hand ?? null;
+    const swap = into?.swap ?? false;
     const lit = inHand && unit.hand === place.hand;
-    const draw = inHand ? 0 : moveCost(place.at, 'hand');
+    // both hands full: what one of them holds goes where this was, and this into that hand
+    const draw = inHand ? 0 : swap ? swapCost(place.at) : moveCost(place.at, 'hand');
     // the operative with this in the hand in use, which is what each order is priced on
-    const as = takenUp(unit, place, hand ?? 0);
-    const from = inHand ? '' : ` It comes ${place.at === 'belt' ? 'off the belt' : 'out of the pack'} into the ${hand === 1 ? 'left' : 'right'} hand first: ${draw} TU of it.`;
+    const as = takenUp(unit, place, hand ?? 0, swap);
+    const side = hand === 1 ? 'left' : 'right';
+    const from = inHand ? ''
+      : swap ? ` Both hands are full: the ${describe(unit.hands[hand!]!, mission.units).toLowerCase()} in the ${side} hand goes ${place.at === 'belt' ? 'on the belt' : 'in the pack'} in its place first: ${draw} TU of it.`
+      : ` It comes ${place.at === 'belt' ? 'off the belt' : 'out of the pack'} into the ${side} hand first: ${draw} TU of it.`;
     const orders: KitOrder[] = [];
     const add = (act: HudAction, label: string, cost: number, why: string | null, on: boolean, title: string, mark = false): void => {
       const total = draw + cost;
@@ -636,14 +652,15 @@ export class Game {
     }
     const item = itemIn(battle.game.mission, unit, place);
     const order = item ? this.ordersFor(battle, unit, place, item).find((o) => o.act === action) : undefined;
-    const hand = freeHand(unit);
-    if (!item || !order || order.why !== null || hand === null) {
+    const into = intoHand(unit, place);
+    if (!item || !order || order.why !== null || into === null) {
       this.sfx.deny();
       this.hud.log(`${order?.why ?? 'Nothing there to do that with'}.`, 'bad');
       this.afterChange();
       return false;
     }
-    this.react(moveItem(battle, unit, place, { at: 'hand', hand }), true);
+    const { hand } = into;
+    this.react(into.swap ? swapItem(battle, unit, place, hand) : moveItem(battle, unit, place, { at: 'hand', hand }), true);
     if (unit.hands[hand] !== item) {
       this.afterChange();
       return false;
@@ -703,7 +720,7 @@ export class Game {
     const { mission } = battle.game;
     const { map } = mission;
     if (mission.outcome) {
-      this.hud.readout('The mission is over.');
+      this.hud.readout('The mission is over: the Report button (or Esc) brings back its report, and the way home.');
       return;
     }
     const selected = selectedUnit(mission);
@@ -1684,6 +1701,14 @@ export class Game {
         this.sfx.click();
         this.host.finish();
         return;
+      case 'endTurn':
+        // the mission over, the button is the way back to its report, and from there home
+        if (battle?.game.mission.outcome && !this.script && this.overlay === null) {
+          this.sfx.click();
+          this.showSummary();
+          return;
+        }
+        break;
       case 'dismiss':
         if (this.overlay === 'summary') {
           this.overlay = null;

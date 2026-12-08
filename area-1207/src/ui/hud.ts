@@ -104,6 +104,8 @@ export interface HudView {
   /** Hostiles in view right now. */
   contacts: { id: number; name: string }[];
   hostileTurn: boolean;
+  /** The mission is over and nothing is playing out: End turn becomes the way back to the report. */
+  over: boolean;
   /** Whether the squad can go back to the start of its turn, and whether Reset turn has been pressed once already. */
   canReset: boolean;
   resetArmed: boolean;
@@ -459,7 +461,10 @@ export class Hud {
     this.ref('reserve').setAttribute('aria-pressed', String(reserve !== 'none'));
     this.ref('hold').setAttribute('aria-pressed', String(selected?.holdFire ?? false));
     this.ref('doneBtn').setAttribute('aria-pressed', String(selected?.done ?? false));
-    (this.ref('endTurn') as HTMLButtonElement).disabled = view.busy;
+    const endTurn = this.ref('endTurn') as HTMLButtonElement;
+    endTurn.disabled = view.busy && !view.over;
+    endTurn.textContent = view.over ? 'Report' : 'End turn';
+    endTurn.title = view.over ? 'The mission is over: its report, and the way home (Esc)' : "The squad's turn is over: theirs begins (Enter)";
     const squadMode = this.ref('squadMode') as HTMLButtonElement;
     squadMode.setAttribute('aria-pressed', String(view.squadMode));
     squadMode.classList.toggle('opacity-50', view.squadMode && !view.squadOk);

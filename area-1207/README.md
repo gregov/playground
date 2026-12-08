@@ -454,7 +454,7 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | Click a tile | walk there; on a touch screen the first tap shows the route, the second walks it |
 | Shift+click a tile, or Squad then click | the whole squad goes there, while no hostile is in view: the selected operative first, then the others, nearest first, to free cells round where it stopped; anyone marked done stays |
 | Click a hostile | fire at it with the gun in the hand in use, with the kind of shot marked `›` |
-| The boxes along the bottom | a button for every order, with its price: a box for each hand, and one for each thing on the belt or in the pack with an order of its own (sidearm, grenade, medkit). An order for something on the belt takes it into a free hand first; one for the other hand makes it the hand in use |
+| The boxes along the bottom | a button for every order, with its price: a box for each hand, and one for each thing on the belt or in the pack with an order of its own (sidearm, grenade, medkit). An order for something on the belt takes it into a free hand first (both hands full, what one holds changes places with it, if it goes on the belt); one for the other hand makes it the hand in use |
 | Z, X, V | arm a snap shot, an aimed shot or a burst: the next click fires it, at a hostile or at any tile |
 | U | reload: a fresh clip from the other hand, the belt, the pack or the ground |
 | J | prime what is in hand: a fuse of so many turns; a mine is armed instead |

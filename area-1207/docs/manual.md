@@ -131,7 +131,9 @@ What follows is one sensible way through the first weeks. Nothing in it is requi
    the site, *Begin the assault*.
 5. **Clear the site carefully.** Move in short hops, keep time units back for reaction fire, kneel
    behind cover, and let the hostiles come to you. The mission is won when the crew is dead, knocked
-   out or taken alive, and their power source has been found.
+   out or taken alive, and their power source has been found. *Look at the site* on the report lets
+   you walk the map with nothing left to do; *Report* (where *End turn* was) or Esc brings the report,
+   and the way home, back.
 6. **Back at the base (B):** put the AIM-9X Sidewinder from the shelves into one of a Kestrel's two
    bays, in place of its cannon or its AMRAAM (Hangar tab, 3); start research (4); and buy what you
    are short of (Workshop tab, 5).
@@ -1016,7 +1018,11 @@ it can be given: the shots its gun takes, reloading it, priming it, throwing it,
 the belt or in the pack has an order of its own (a sidearm, a grenade, a mine, the medkit, the sensor, a
 psi lens, a baton) has a box too, one for each kind of thing. An order from the box of something on the
 belt takes it out into a free hand first, and its price counts that in: a medkit on the belt treats for
-16 TU, 6 to take it out and 10 to treat. With both hands full, those orders wait until one is free.
+16 TU, 6 to take it out and 10 to treat. With both hands full, what one hand holds changes places
+with it, if it goes on the belt or in the pack: something that is not burning first, then not a gun,
+then the hand not in use. That counts in putting it away as well (a medkit on the belt then treats for
+20 TU); the order's tooltip says what goes where. If neither hand's load fits there, the orders wait
+until a hand is free.
 
 One hand is **in use**: its name is lit. An order for the other hand makes that one the hand in use, and
 so does clicking its name. A plain click on a hostile fires the gun in the hand in use, and the keys go

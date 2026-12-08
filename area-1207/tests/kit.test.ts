@@ -15,7 +15,7 @@ import { burnFuses, prime, throwItem } from '../src/engine/explosives.ts';
 import { emptyMap, idx } from '../src/engine/grid.ts';
 import { ignite, passRound } from '../src/engine/hazards.ts';
 import { ARMS, HEAL_TU, RELOAD_TU, REVIVE, isOut, isUp, makeItem, moveCost } from '../src/engine/items.ts';
-import { cannotHeal, heal, moveItem, reload, reviveTurnsLeft, scan, strikeAt } from '../src/engine/kit.ts';
+import { cannotHeal, heal, moveItem, reload, reviveTurnsLeft, scan, strikeAt, swapCost, swapHand, swapItem } from '../src/engine/kit.ts';
 import { bodiesOf, muzzleOf, shotOdds } from '../src/engine/ballistics.ts';
 import { friendlyFire, knownGround } from '../src/engine/known.ts';
 import { canSeeUnit } from '../src/engine/los.ts';
@@ -101,6 +101,37 @@ test('a shot uses up a round; an empty gun will not fire; a reload comes from th
   reload(battle, a);
   assert.equal(a.tu, 60 - RELOAD_TU - 4, 'off the belt is quicker');
   assert.deepEqual([loaded(), a.belt.map((i) => [i.kind, i.rounds])], [20, [['carbineClip', 7]]]);
+});
+
+test('both hands full: a medkit on a full belt changes places with what the free-most hand holds, and then treats', () => {
+  const map = field();
+  const medic = soldier(0, 4, 4);
+  const hurt = soldier(1, 5, 4);
+  const battle = battleOn(map, medic, hurt);
+  const grenade = makeItem(counter, 'grenade');
+  medic.hands[1] = grenade;
+  const kit = makeItem(counter, 'medkit');
+  medic.belt = [makeItem(counter, 'carbineClip'), kit, makeItem(counter, 'carbineClip'), makeItem(counter, 'smoke')];
+  hurt.health = 10;
+  // the grenade, not the carbine in the hand in use, is what goes on the belt
+  assert.equal(swapHand(medic, { at: 'belt', index: 1 }), 1);
+  assert.deepEqual(types(swapItem(battle, medic, { at: 'belt', index: 1 }, 1)), ['handled']);
+  assert.deepEqual([medic.hands[1], medic.belt[1], medic.belt.length], [kit, grenade, 4], 'in the medkit\'s place on the belt');
+  assert.equal(medic.tu, 60 - swapCost('belt'));
+  medic.hand = 1;
+  assert.deepEqual(types(heal(battle, medic, hurt)), ['healed']);
+  assert.equal(medic.tu, 60 - swapCost('belt') - HEAL_TU);
+  // a primed grenade is not put back on the belt while something else can go
+  const primed = makeItem(counter, 'grenade');
+  primed.fuse = 1;
+  medic.hands = [makeItem(counter, 'sidearm', 'sidearmClip'), primed];
+  medic.hand = 0;
+  assert.equal(swapHand(medic, { at: 'belt', index: 0 }), 0);
+  // nothing changes places when a hand is free, or when neither load goes there
+  medic.hands = [makeItem(counter, 'carbine', 'carbineClip'), null];
+  assert.equal(swapHand(medic, { at: 'belt', index: 0 }), null);
+  medic.hands[1] = makeItem(counter, 'heavyGun', 'heavyAP');
+  assert.equal(swapHand(medic, { at: 'belt', index: 0 }), null);
 });
 
 test('the pack: things move between hands, belt, pack and the ground, at a price, and only where they fit', () => {
