@@ -431,8 +431,9 @@ given to it and a number to make: beam carbines (350 engineer-hours, 80K and 4 a
 and 60 hours, 8K and 12K and an alloy each), flight suits (400 hours, 120K and 12 alloy), psi lenses
 (500 hours, 150K and 4 alloy), beam cannons for the fighters' bays (800 hours, 180K and 10 alloy), and
 the two aircraft, the Merlin (3,000 hours, 450K, 20 alloy and a power source) and the Condor (3,500
-hours, 400K, 30 alloy and a power source), which need an empty hangar. Each one is paid for when work on
-it begins. Everything else is bought in, and comes in a day or two. Salvage, spare gear and what the
+hours, 400K, 30 alloy and a power source), which need an empty hangar. A new job takes every engineer
+free at a bench, and those who come free later go, within the hour, to the jobs with nobody on them that
+were not emptied by hand. Each one is paid for when work on it begins. Everything else is bought in, and comes in a day or two. Salvage, spare gear and what the
 workshop has made can be sold, for about half what it is worth, unless it is spoken for. The tab lists
 everything the base keeps in one place, a line each: how many are here and coming, and its *Make*, *Buy*
 and *Sell*.

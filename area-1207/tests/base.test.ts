@@ -296,6 +296,33 @@ test('the workshop: the hours left over when one is finished go on to the next',
   assert.deepEqual([job.made, here(world).stores.beamer, here(world).stores.alloys], [2, 2, 40 - 3 * 4]);
 });
 
+test('the workshop: engineers who come free go to the jobs with nobody on them, but not to one emptied by hand', () => {
+  const { world, rng } = fresh();
+  here(world).stores = { alloys: 40 };
+  world.research.done.push('beam');
+  const all = freeEngineers(world);
+  // every engineer on the first job: the second one is started with nobody free to put on it
+  assert.equal(startJob(world, 'beamer', 1), null);
+  assert.equal(startJob(world, 'beamer', 1), null);
+  const [first, second] = here(world).jobs;
+  assert.deepEqual([first!.engineers, second!.engineers], [all, 0]);
+  // the first one taken down to nobody by hand: its engineers go to the second, and it is left alone
+  setEngineers(world, 0, 0);
+  pass(world, rng, 1);
+  assert.deepEqual([first!.engineers, second!.engineers], [0, all]);
+  pass(world, rng, 1);
+  assert.equal(first!.engineers, 0, 'emptied by hand, it stays empty');
+  // someone put back on it lifts the hold; and a job left with nobody, not by hand, takes up whoever is free
+  setEngineers(world, 1, all - 1);
+  setEngineers(world, 0, 1);
+  assert.equal(first!.held, undefined);
+  setEngineers(world, 1, 0);
+  delete second!.held;
+  pass(world, rng, 1);
+  assert.equal(first!.engineers + second!.engineers, all, 'nobody left standing at a bench');
+  assert.equal(freeEngineers(world), 0);
+});
+
 /** Sends the transport to a wreck in France and waits until it is overhead. */
 function overSite(world: World, rng: Rng): Site {
   const site: Site = {

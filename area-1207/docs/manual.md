@@ -695,8 +695,10 @@ worked on at one base at a time, but what is learned is known everywhere.
 ### The Workshop tab
 
 The workshop makes what research has made possible: several jobs at once, each with the engineers you
-give it and a number to make. Each one is paid for, money and materials, when work on it begins. A job
-waits if the money or the materials are not there.
+give it and a number to make. A new job takes every engineer free at a bench; engineers who come free
+later (newly hired, or done with another job) go to the jobs with nobody on them, within the hour,
+unless you took that job down to nobody yourself. Each one is paid for, money and materials, when work
+on it begins. A job waits if the money or the materials are not there.
 
 | Item | Engineer-hours | Cost | Materials | After |
 | --- | --- | --- | --- | --- |

@@ -337,6 +337,8 @@ export interface Job {
   made: number;
   progress: number;
   paid: boolean;
+  /** Emptied by hand: left with nobody, rather than given the engineers who come free. */
+  held?: boolean;
 }
 
 /** One of the unit's bases: where it is, what is dug there, who works there, what is on its shelves, what is on its way

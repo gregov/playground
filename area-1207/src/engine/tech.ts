@@ -316,7 +316,23 @@ export function startJob(world: World, id: string, quantity = 1, engineers = fre
 
 export function setEngineers(world: World, at: number, n: number): void {
   const job = here(world).jobs[at];
-  if (job) job.engineers = Math.max(0, Math.min(n, job.engineers + freeEngineers(world)));
+  if (!job) return;
+  job.engineers = Math.max(0, Math.min(n, job.engineers + freeEngineers(world)));
+  // taken down to nobody by hand, it stays so; anyone put back on it lets it have the engineers who come free again
+  if (job.engineers === 0) job.held = true;
+  else delete job.held;
+}
+
+/** The engineers free at a bench go to the jobs with nobody on them (those not emptied by hand), shared out among
+ *  them in their order: those hired after a job was started, or freed by one that is done, do not stand idle. */
+export function staffWaitingJobs(world: World): void {
+  const waiting = here(world).jobs.filter((j) => j.engineers === 0 && !j.held);
+  let free = freeEngineers(world);
+  for (let n = 0; n < waiting.length && free > 0; n++) {
+    const share = Math.ceil(free / (waiting.length - n));
+    waiting[n]!.engineers = share;
+    free -= share;
+  }
 }
 
 export function setQuantity(world: World, at: number, n: number): string | null {
@@ -354,6 +370,7 @@ export function workshopHour(world: World): ItemDef[] {
     job.engineers -= cut;
     over -= cut;
   }
+  staffWaitingJobs(world);
   for (const job of [...here(world).jobs]) {
     const item = itemById(job.id);
     if (!item || job.engineers === 0) continue;
