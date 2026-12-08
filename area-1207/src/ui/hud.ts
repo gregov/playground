@@ -201,7 +201,7 @@ const TEMPLATE = `
     <div data-ref="readout" class="bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal"></div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 short:hidden">
-        <div class="bevel-in h-[52px] w-[50px] shrink-0 overflow-hidden"><canvas data-ref="portrait" width="46" height="48" class="pixelated block"></canvas></div>
+        <div class="bevel-in h-[52px] w-[50px] shrink-0 overflow-hidden"><canvas data-ref="portrait" width="92" height="96" class="block h-[48px] w-[46px]"></canvas></div>
         <div class="flex w-36 flex-col gap-1">
           <b data-ref="name" class="truncate font-normal text-amber"></b>
           <span data-ref="rank" class="truncate text-[10px] text-phos-dim"></span>
@@ -445,15 +445,20 @@ export class Hud {
       this.portraitKey = portraitKey;
       const canvas = this.ref('portrait') as HTMLCanvasElement;
       const ctx = canvas.getContext('2d')!;
-      ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = '#0c1512';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // head and shoulders of the operative's own sprite, three times life size
-      const sprite = (selected.kind === 'platform'
-        ? this.atlas.platform(selected.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', 3, 0)
-        : selected.charmed ? this.atlas.hostile(selected.kind, 3, 0)
-        : this.atlas.unit(accentOf(selected), 3, selected.kneeling, 0)).lit;
-      ctx.drawImage(sprite, 8, selected.kneeling ? 21 : 15, 16, 16, -1, 0, 48, 48);
+      // drawn at twice the size it is shown at: an operative's portrait as the art draws it, the head and the top of the
+      // shoulders; or the head and shoulders of the unit's own sprite, six times life size
+      const art = selected.kind === 'operative' && !selected.charmed ? this.atlas.portrait(accentOf(selected), 'head') : null;
+      ctx.imageSmoothingEnabled = art !== null;
+      if (art) ctx.drawImage(art, -2, 0, 96, 96);
+      else {
+        const sprite = (selected.kind === 'platform'
+          ? this.atlas.platform(selected.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', 3, 0)
+          : selected.charmed ? this.atlas.hostile(selected.kind, 3, 0)
+          : this.atlas.unit(accentOf(selected), 3, selected.kneeling, 0)).lit;
+        ctx.drawImage(sprite, 8, selected.kneeling ? 21 : 15, 16, 16, -2, 0, 96, 96);
+      }
     }
   }
 

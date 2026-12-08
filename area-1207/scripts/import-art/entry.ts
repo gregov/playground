@@ -192,8 +192,9 @@ function despill(px: Pixels, w: number, h: number, everywhere = false): void {
 
 /** A pixel of a saturated pink or rose, which a sheet drawn without any (as it was asked) has only where the key mixed
  *  into a glow or a spark: it takes the colour of the pixels round it that are not, or the outline's if it is dark or
- *  has none. A lavender glow is bluer and paler, and stays. */
-function depink(px: Pixels, w: number, h: number): void {
+ *  has none. A lavender glow is bluer and paler, and stays; but in a sheet with no violet of its own either (`violet`),
+ *  any violet goes, as dark as the outline or a little lighter, where the key mixed into the outline. */
+function depink(px: Pixels, w: number, h: number, violet = false): void {
   const pink = (q: number): boolean => {
     const r = px[q]! / 255, g = px[q + 1]! / 255, b = px[q + 2]! / 255;
     const max = Math.max(r, g, b);
@@ -203,7 +204,8 @@ function depink(px: Pixels, w: number, h: number): void {
     // and, against the outline, a dark violet far stronger than any violet drawn; and a pale rose spark (the missiles'
     // red is deeper)
     return (hue >= 295 && hue <= 350 && d / max > 0.4) || (hue >= 280 && hue <= 350 && d / max > 0.7 && max < 0.45)
-      || (hue >= 340 && d / max >= 0.25 && d / max <= 0.5 && max > 0.8);
+      || (hue >= 340 && d / max >= 0.25 && d / max <= 0.5 && max > 0.8)
+      || (violet && hue >= 255 && hue <= 350 && d / max > 0.3);
   };
   const found: number[] = [];
   for (let q = 0; q < px.length; q += 4) if (pink(q)) found.push(q);
@@ -339,6 +341,38 @@ for (const kind of ['skitter', 'warder', 'drifter'] as const) await people(kind,
 await people('civilian', 3, (r, f) => atlas.civilian(0, f as Dir, r));
 await people('platform-cannon', 3, (r, f) => atlas.platform('cannon', f as Dir, r));
 await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir, r));
+
+/* ---------- the operatives' portraits ---------- */
+
+{
+  // A bust and the whole figure, facing the viewer, for the Squad tab and the battle's panel; their orange is painted
+  // over in each operative's colour, as on the ground (art.ts). The bust is drawn on a grid of pixels of its own, ten
+  // of the sheet's to one, and is brought down to that grid. What is kept of it is the head and the top of the
+  // shoulders, a square HEAD pixels across from the top of the helmet: the transport's seats show it at a third, as
+  // large as their 28 pixels, and the roster at half, one of its pixels to one of a sharp screen's. The whole figure
+  // is drawn on no regular grid: it is brought down to BODY pixels tall, and the operative's panel shows it at half
+  const BUST = 10;
+  const HEAD = 84;
+  const BODY = 256;
+  const s = await open('operative-portrait');
+  const [bust, body] = grid(s, 1, 2)[0]! as [Box, Box];
+  const [bw, bh] = sized(bust, 1 / BUST);
+  // the key that mixed into the edges and the gaps (between the rifle, its sling and the body) is taken out: the
+  // operative has no pink or violet anywhere
+  const px = shrink(s, bust, bw, bh);
+  depink(px, bw, bh, true);
+  // the bust faces the viewer, the helmet in the middle of it
+  const side = Math.min(HEAD, bw, bh);
+  const left = Math.round((bw - side) / 2);
+  const head = new Uint8ClampedArray(side * side * 4);
+  for (let j = 0; j < side; j++) head.set(px.subarray((j * bw + left) * 4, (j * bw + left + side) * 4), j * side * 4);
+  keep('portrait:head', head, side, side, 0, 0);
+  const [w, h] = sized(body, BODY / body.h);
+  const figure = shrink(s, body, w, h);
+  depink(figure, w, h, true);
+  keep('portrait:body', figure, w, h, 0, 0);
+  report.push(`operative-portrait: a bust ${bw} × ${bh}, ${side} square kept of it; the figure ${w} × ${h}`);
+}
 
 /* ---------- the fallen ---------- */
 

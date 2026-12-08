@@ -65,7 +65,8 @@ export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKin
  * or awake, 3 a scientist, 4 an engineer; shelf:0 to 4, empty to full; cell:0 empty, 1 to 3 a skitter, a warder, a
  * drifter; psi:0 empty, 1 training, 2 a strong mind, 3 away; station:kind:0 quiet and :1 at work, for the three
  * radars and the missile defence. The laboratories' projects have a card each, tech:project, and tech:unknown is the card
- * of one that cannot be started yet. */
+ * of one that cannot be started yet. An operative's portraits, facing the viewer, are portrait:head, the head and the top
+ * of the shoulders, and portrait:body, the whole figure. */
 
 let sheet: { data: Uint8ClampedArray; width: number } | null = null;
 
@@ -247,6 +248,11 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
       const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
       return once(`operative:${c}:${row}:${facing}`, () => artSprite(`operative:${row}:${facing}`, false, swaps))
         ?? coded.unit(colorIndex, facing, kneeling, frame);
+    },
+    portrait: (colorIndex: number, part: 'head' | 'body'): HTMLCanvasElement | null => {
+      const c = colorIndex % palette.accents.length;
+      const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
+      return once(`portrait:${part}:${c}`, () => artSprite(`portrait:${part}`, false, swaps))?.lit ?? null;
     },
     hostile: (kind: UnitKind, facing: Dir, frame: number): Sprite =>
       once(`${kind}:${frame}:${facing}`, () => artSprite(`${kind}:${frame}:${facing}`)) ?? coded.hostile(kind, facing, frame),

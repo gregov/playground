@@ -1304,6 +1304,10 @@ export interface Atlas {
   /** Indexed by object id, then by variant. */
   objects: Sprite[][];
   unit(colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite;
+  /** An operative's portrait in their colour, facing the viewer, as the art draws it: the head and the top of the
+   *  shoulders, or the whole figure. Null where there is no art: the Squad tab and the battle's panel then blow up the
+   *  unit's own sprite. */
+  portrait(colorIndex: number, part: 'head' | 'body'): HTMLCanvasElement | null;
   /** One of the wreck's crew, walking (frames 1 and 2) or standing still (frame 0). */
   hostile(kind: UnitKind, facing: Dir, frame: number): Sprite;
   /** Someone who lives in the town: the variant picks their colours. */
@@ -1482,6 +1486,7 @@ export function buildAtlas(): Atlas {
     walls,
     objects,
     unit,
+    portrait: () => null,
     hostile,
     civilian,
     corpses: { operative: [corpse('operative')], skitter: [corpse('skitter')], warder: [corpse('warder')], drifter: [corpse('drifter')], civilian: [corpse('civilian')], platform: [corpse('platform')] },

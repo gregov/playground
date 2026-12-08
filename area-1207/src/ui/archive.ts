@@ -17,7 +17,9 @@ import { F } from '../engine/tiles.ts';
 export const HOSTILES = ['skitter', 'warder', 'drifter'] as const;
 type Hostile = (typeof HOSTILES)[number];
 
-export interface Picture { src: string; width: number; height: number }
+/** A picture, and whether it is to be shown smooth: one drawn in fine detail is let down smoothly to the size it is
+ *  shown at, one blown up from the game's sprites is kept pixelated. */
+export interface Picture { src: string; width: number; height: number; smooth?: boolean }
 
 const S = 3 as Dir; // facing the viewer
 const SW = 4 as Dir;
@@ -69,18 +71,28 @@ export class ArchivePictures {
     return this.made.get(memo)!;
   }
 
-  /** An operative in their colour, facing the viewer, three times life size. */
+  /** An operative in their colour, facing the viewer, drawn at twice the size it is shown at: their portrait as the
+   *  art draws it, or without it, their sprite six times life size. */
   operative(color: number): Picture {
     const memo = `operative:${color}`;
-    if (!this.made.has(memo)) this.made.set(memo, picture(scaled(trimmed(this.atlas.unit(color, S, false, 0).lit, 1), 3)));
+    if (!this.made.has(memo)) {
+      const art = this.atlas.portrait(color, 'body');
+      this.made.set(memo, art ? { ...picture(art), smooth: true } : picture(scaled(trimmed(this.atlas.unit(color, S, false, 0).lit, 1), 6)));
+    }
     return this.made.get(memo)!;
   }
 
-  /** An operative's head in their colour, cut from their sprite facing the viewer: the rows from the top down to
-   *  where the shoulders begin (where the sprite suddenly widens), centred in a square, six times life size. */
+  /** An operative's head in their colour, facing the viewer, in a square: the art's portrait, the head and the top of
+   *  the shoulders; or without it, cut from their sprite, the rows from the top down to where the shoulders begin
+   *  (where the sprite suddenly widens), six times life size. Either is shown at a half or a third of its size. */
   head(color: number): Picture {
     const memo = `head:${color}`;
     if (!this.made.has(memo)) {
+      const art = this.atlas.portrait(color, 'head');
+      if (art) {
+        this.made.set(memo, { ...picture(art), smooth: true });
+        return this.made.get(memo)!;
+      }
       const body = trimmed(this.atlas.unit(color, S, false, 0).lit, 0);
       const data = body.getContext('2d')!.getImageData(0, 0, body.width, body.height).data;
       let x0 = body.width;

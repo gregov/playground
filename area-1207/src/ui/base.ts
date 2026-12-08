@@ -975,7 +975,7 @@ export class BaseScreen {
         const colour = ACCENTS[(g.color ?? g.id) % ACCENTS.length];
         return `<button class="kit-cell ${picked === 0 ? 'opacity-60' : ''}" data-act="soldier" data-arg="${g.id}" aria-pressed="${g.id === this.soldierId}"
           title="${g.rank} ${g.name}${picked === 0 ? ': goes, with nobody picked' : ''}" style="border-bottom:2px solid ${colour}">
-          <img src="${face.src}" alt="" class="pixelated" style="width:${face.width / 3}px;height:${face.height / 3}px"></button>`;
+          <img src="${face.src}" alt="" class="${face.smooth ? '' : 'pixelated'}" style="width:${face.width / 3}px;height:${face.height / 3}px"></button>`;
       }),
       ...Array.from({ length: Math.max(0, seatsAll - seatsTaken) }, () => '<span class="kit-cell empty" title="An empty seat: put someone on the squad with the ◆ on their row"></span>'),
     ].join('');
@@ -1014,7 +1014,7 @@ export class BaseScreen {
         <button class="btn !px-2" data-act="squad" data-arg="${s.id}" aria-pressed="${s.squad}" title="${s.squad ? 'On the squad for the next mission: press to stand them down' : 'Put them on the squad for the next mission'}">${s.squad ? '◆' : '◇'}</button>
         <button class="btn min-w-0 flex-1 !flex-wrap !justify-start !gap-x-3 !gap-y-1 !py-1 text-left" data-act="soldier" data-arg="${s.id}" aria-pressed="${s.id === this.soldierId}">
           <span class="flex w-44 shrink-0 items-center gap-2 sm:w-52">
-            <img src="${face.src}" alt="" width="${face.width / 2}" height="${face.height / 2}" class="pixelated shrink-0 border-b-2" style="border-color:${colour}">
+            <img src="${face.src}" alt="" width="${face.width / 2}" height="${face.height / 2}" class="${face.smooth ? '' : 'pixelated'} shrink-0 border-b-2" style="border-color:${colour}">
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="truncate">${badge(s.rank)} ${s.name}</span>
               <span class="truncate text-[10px] normal-case tracking-normal text-phos-dim">${s.rank}</span>
@@ -1140,7 +1140,7 @@ export class BaseScreen {
       </div>
       <div class="flex gap-3">
         <div class="flex w-28 shrink-0 flex-col items-center gap-1.5">
-          <div class="bevel-in flex w-full justify-center bg-void px-1 py-2"><img src="${preview.src}" width="${preview.width}" height="${preview.height}" alt="${s.name}, as they look on the ground" class="pixelated block h-auto max-w-full"></div>
+          <div class="bevel-in flex w-full justify-center bg-void px-1 py-2"><img src="${preview.src}" width="${preview.width / 2}" height="${preview.height / 2}" alt="${s.name}, facing you" class="${preview.smooth ? '' : 'pixelated'} block h-auto max-w-full"></div>
           <div class="grid grid-cols-5 gap-1" role="group" aria-label="Their colour, on the roster and on the ground">
             ${ACCENTS.slice(0, COLOURS).map((c, n) => `<button class="swatch" style="background:${c}" data-act="color" data-arg="${n}" aria-pressed="${n === colour % COLOURS}" title="Their colour, on the roster and on the ground"></button>`).join('')}
           </div>
