@@ -50,8 +50,16 @@ export class Sfx extends Synth {
     this.bed = makeBed(this, place);
   }
 
-  /** Time passing, every frame: what the place has to say now and then is said. */
+  /** The game paused or going on: the effects, the place and the music fall silent together, and the music stands
+   *  where it was until then. */
+  override pause(on: boolean): void {
+    super.pause(on);
+    this.music.pause(on);
+  }
+
+  /** Time passing, every frame: what the place has to say now and then is said. Not while the game is paused. */
   tick(dt: number): void {
+    if (this.paused) return;
     if (this.bed && this.enabled) runBed(this.bed, dt);
     this.music.tick();
   }

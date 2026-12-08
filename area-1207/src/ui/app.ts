@@ -402,6 +402,8 @@ export class App {
         : { kind: 'map' });
       this.sfx.music.want(this.musicCue());
     }
+    // the pause menu, and the saves opened from it: the game stands still, and is silent
+    this.sfx.pause(this.campaign !== null && this.shell.open !== null);
     this.sfx.tick(dt);
     this.sinceGuide += dt;
     if (this.sinceGuide > 0.25) {

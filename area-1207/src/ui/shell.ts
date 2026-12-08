@@ -200,6 +200,15 @@ const SETTINGS: readonly { label: string; key: 'sound' | 'music' | 'scrollSpeed'
   { label: 'Go to who is picked', key: 'centreOnPick', values: ['always', 'off-screen'] },
 ];
 
+/** Is a point on one of the screens' Menu buttons, the one on show, under the panels? */
+function onMenuButton(root: HTMLElement, x: number, y: number): boolean {
+  return [...document.querySelectorAll<HTMLElement>('[data-act="menu"]')].some((button) => {
+    if (root.contains(button)) return false;
+    const box = button.getBoundingClientRect();
+    return box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  });
+}
+
 export class Shell {
   /** Which panel is on screen, if any. While one is, the game underneath stands still. */
   open: 'title' | 'menu' | 'setup' | 'slots' | null = null;
@@ -219,7 +228,11 @@ export class Shell {
     drawLogo(this.refs.logo as HTMLCanvasElement, 'AREA 1207');
     root.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
-      if (!button) return;
+      if (!button) {
+        // the Menu button under the dimmed screen, clicked again: the game goes on
+        if (this.open === 'menu' && event.target === this.refs.menu && onMenuButton(root, event.clientX, event.clientY)) onAction('resume', '');
+        return;
+      }
       (button as HTMLButtonElement).blur();
       const action = button.dataset.act as ShellAction;
       if (action === 'withdraw' && this.withdrawNote && !this.withdrawArmed) {

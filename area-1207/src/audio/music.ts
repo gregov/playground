@@ -105,7 +105,7 @@ export class Music extends Synth {
     this.ctx = ctx;
     this.noiseBuffer = noise;
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? VOLUME : 0;
+    this.master.gain.value = this.level();
     this.master.connect(ctx.destination);
   }
 
@@ -118,14 +118,18 @@ export class Music extends Synth {
     if (this.master && this.ctx) {
       // a duck's way back up is not to bring the music back after it is turned off
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(on ? VOLUME : 0, this.ctx.currentTime, 0.3);
+      this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.3);
     }
     if (!on && this.playing) this.stopPlaying();
   }
 
+  protected override level(): number {
+    return this.enabled && !this.paused ? VOLUME : 0;
+  }
+
   /** The music goes quieter for a moment: under an explosion. */
   duck(depth = 0.35, seconds = 1.2): void {
-    if (!this.master || !this.ctx || !this.enabled) return;
+    if (!this.master || !this.ctx || !this.enabled || this.paused) return;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setTargetAtTime(VOLUME * depth, now, 0.03);

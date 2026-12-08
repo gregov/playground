@@ -66,6 +66,8 @@ const VOLUME = 0.5;
 
 export class Synth {
   enabled = true;
+  /** The game standing paused (its menu open): nothing is heard until it goes on. */
+  protected paused = false;
   protected ctx: AudioContext | null = null;
   protected master: GainNode | null = null;
   protected noiseBuffer: AudioBuffer | null = null;
@@ -79,7 +81,7 @@ export class Synth {
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
         // made silent if the sound is off: what loops (the wind, a fire) is made all the same, and must not be heard
-        this.master.gain.value = this.enabled ? VOLUME : 0;
+        this.master.gain.value = this.level();
         this.master.connect(this.ctx.destination);
         // four seconds of noise: long enough that what loops it, the wind and the rest, is not heard repeating
         const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 4, this.ctx.sampleRate);
@@ -98,7 +100,22 @@ export class Synth {
     if (on) this.unlock();
     if (this.master && this.ctx) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(on ? VOLUME : 0, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05);
+    }
+  }
+
+  /** How loud it all goes out: not at all with the sound off or the game paused. */
+  protected level(): number {
+    return this.enabled && !this.paused ? VOLUME : 0;
+  }
+
+  /** Silences everything while the game stands paused, and brings it back when it goes on. */
+  pause(on: boolean): void {
+    if (on === this.paused) return;
+    this.paused = on;
+    if (this.master && this.ctx) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, on ? 0.05 : 0.2);
     }
   }
 
