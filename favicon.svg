@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Playground</title>
+  <defs>
+    <radialGradient id="bg" cx=".5" cy="0" r="1.1">
+      <stop offset="0" stop-color="#34307a"/>
+      <stop offset="1" stop-color="#0d0c24"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- an arcade joystick, in the colours of the game cards -->
+  <rect x="13" y="37" width="12" height="9" rx="3.5" fill="#7dffc0"/>
+  <path d="M34 44 39 23" fill="none" stroke="#f4f2ff" stroke-width="5.5" stroke-linecap="round"/>
+  <rect x="9" y="42" width="46" height="13" rx="6.5" fill="#ffd166"/>
+  <circle cx="40" cy="19" r="11" fill="#ff5d8f"/>
+  <circle cx="36.4" cy="15.2" r="3.2" fill="#fff" opacity=".6"/>
+</svg>

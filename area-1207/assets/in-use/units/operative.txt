@@ -1,0 +1,11 @@
+The 8×4 isometric sprite sheet matches the exact facing order of your placeholder sheet on a flat #FF00FF background with no shadows, text, or grid lines:
+
+Columns (Left → Right): Up-Right, Right, Down-Right, Down, Down-Left, Left, Up-Left, Up
+
+Row 1: Standing, rifle at the hip
+
+Row 2: Walking, mid-stride (left foot forward)
+
+Row 3: Walking, mid-stride (right foot forward)
+
+Row 4: Kneeling on one knee, rifle ready

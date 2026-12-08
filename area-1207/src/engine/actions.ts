@@ -1,0 +1,333 @@
+/* The single things a unit can do: step, turn, kneel, work a door. Each one checks that it is
+ * allowed, pays its time units, changes the state, and returns a list of events for the screen and
+ * the speakers. Orders that take several of these, with gunfire in between, are in combat.ts. */
+
+import type { BodyPart, Cell, Dir, Faction, FireMode, GameState, ItemKind, Mission, ObjectiveId, Unit, WeaponId } from '../state/types.ts';
+import { type Rng, bindRng } from '../state/rng.ts';
+import { type Vec3, shotCost } from './ballistics.ts';
+import { dirTowards, edgeWall, idx, opposite, turnSteps } from './grid.ts';
+import { canFly, isUp } from './items.ts';
+import { type Sight, makeSight, updateSight } from './los.ts';
+import { type Step, affordableSteps, energyCost, findPath, findReach, tryLift, tryStep } from './movement.ts';
+import { knowTheWayOut, objectiveMet } from './mission.ts';
+import { COST, F, FLOORS, type Surface, WALLS } from './tiles.ts';
+
+export type GameEvent =
+  /** `surface` is what was stepped on: none for a step in the open air, flying. */
+  | { type: 'step'; unitId: number; surface: Surface | null }
+  /** A townsperson stepped aside for a squad member: they traded places. */
+  | { type: 'swapped'; unitId: number; otherId: number }
+  | { type: 'turn'; unitId: number }
+  | { type: 'kneel'; unitId: number; kneeling: boolean }
+  | { type: 'door'; open: boolean; hatch: boolean }
+  | { type: 'denied'; reason: string }
+  | { type: 'revealed'; cells: number }
+  | { type: 'objective'; id: ObjectiveId; text: string }
+  /** A hostile has come into the squad's view. */
+  | { type: 'spotted'; unitId: number }
+  | { type: 'fired'; unitId: number; mode: FireMode; weapon: WeaponId; reaction: boolean }
+  /** A hit: health lost, or stun taken if `stun` is set; and the wound it left, if it left one. */
+  | { type: 'hit'; unitId: number; by: number; damage: number; at: Vec3; stun?: boolean; wound?: BodyPart }
+  | { type: 'died'; unitId: number; by: number }
+  /** Knocked out, and come round again. */
+  | { type: 'out'; unitId: number; by: number }
+  | { type: 'woke'; unitId: number }
+  /** Wounds bleeding at the start of a turn. */
+  | { type: 'bleed'; unitId: number; damage: number }
+  /** Something moved from one place to another, a gun reloaded, an explosive primed or armed. */
+  | { type: 'handled'; unitId: number; kind: ItemKind; what: 'moved' | 'picked' | 'dropped' | 'reloaded' | 'primed' }
+  /** A blow, landed or not. */
+  | { type: 'struck'; unitId: number; targetId: number; hit: boolean }
+  | { type: 'healed'; unitId: number; patient: number; part: BodyPart | null }
+  /** The motion sensor's sweep: where something moved. */
+  | { type: 'scanned'; unitId: number; blips: Cell[] }
+  | { type: 'ignited'; at: Vec3 }
+  | { type: 'smoked'; at: Vec3 }
+  /** A primed charge or an armed mine went off on its own. */
+  | { type: 'tripped'; at: Vec3 }
+  /** A shot stopped by something that held, and by something that did not. */
+  | { type: 'thud'; at: Vec3; what: string }
+  | { type: 'smashed'; at: Vec3; what: string }
+  /** Something has left someone's hand, and fallen short if it hit something on the way; and an explosion. */
+  | { type: 'thrown'; unitId: number; short: boolean; kind: ItemKind }
+  | { type: 'blast'; at: Vec3 }
+  | { type: 'panic'; unitId: number; how: 'freezes' | 'runs' | 'fires wildly' }
+  /** A mind pushed at another, with a psi lens or by one of theirs: to break its nerve, or to take it over. */
+  | { type: 'psi'; unitId: number; target: number; how: 'panic' | 'control'; success: boolean }
+  /** Those the squad took over go back to the other side. */
+  | { type: 'released'; unitIds: number[] }
+  /** The turn passes to the other side, and comes back. */
+  | { type: 'side'; side: Faction }
+  | { type: 'newTurn'; turn: number }
+  | { type: 'ended'; outcome: 'won' | 'lost' | 'withdrawn' };
+
+/** A game being played: the saved state, plus what is worked out from it and never saved. */
+export interface Battle {
+  game: GameState;
+  sight: Sight;
+  /** The game's dice. Its state is the `rng` field of the saved game. */
+  rng: Rng;
+  /** The hostiles the squad can see right now, by id. */
+  spotted: Set<number>;
+  /** What the motion sensor picked up this turn: shown until the turn ends. */
+  blips: Cell[];
+}
+
+export interface MovePlan {
+  steps: Step[];
+  /** Time units to get up first, if the unit is kneeling. */
+  standCost: number;
+  /** Time units for the whole route, standing up included. */
+  total: number;
+  /** How many of the steps the unit can pay for right now, keeping back what it has been told to reserve. */
+  affordable: number;
+}
+
+export function openBattle(game: GameState): Battle {
+  const battle: Battle = { game, sight: makeSight(game.mission.map), rng: bindRng(game), spotted: new Set(), blips: [] };
+  knowTheWayOut(game.mission.map);
+  look(battle);
+  return battle;
+}
+
+export function selectedUnit(mission: Mission): Unit | undefined {
+  return mission.units.find((u) => u.id === mission.selectedId && isUp(u));
+}
+
+/** The operatives on their feet: not dead, not knocked out. */
+export function squadOf(mission: Mission): Unit[] {
+  return mission.units.filter((u) => u.faction === 'squad' && isUp(u));
+}
+
+export function hostilesOf(mission: Mission): Unit[] {
+  return mission.units.filter((u) => u.faction === 'hostile' && isUp(u));
+}
+
+export const denied = (reason: string): GameEvent[] => [{ type: 'denied', reason }];
+
+/** Ends the mission if one side has nobody left on its feet. */
+export function checkOutcome(battle: Battle): GameEvent[] {
+  const { mission } = battle.game;
+  if (mission.outcome) return [];
+  if (squadOf(mission).every((u) => u.charmed)) mission.outcome = 'lost';
+  else if (hostilesOf(mission).length === 0) mission.outcome = 'won';
+  // whatever the end, those the squad took over are theirs again
+  if (mission.outcome) for (const u of mission.units) if (u.charmed) Object.assign(u, { charmed: false, faction: 'hostile' });
+  return mission.outcome ? [{ type: 'ended', outcome: mission.outcome }] : [];
+}
+
+/** Refreshes what the squad sees: new ground, hostiles coming into view, objectives met. */
+export function look(battle: Battle): GameEvent[] {
+  const { mission } = battle.game;
+  const events: GameEvent[] = [];
+  const revealed = updateSight(mission, battle.sight);
+  if (revealed > 0) events.push({ type: 'revealed', cells: revealed });
+
+  // everyone the squad can see is drawn; only a hostile coming into view is news
+  const inView = new Set<number>();
+  for (const unit of mission.units) {
+    if (unit.faction === 'squad' || !isUp(unit)) continue;
+    if ((battle.sight.visible[idx(mission.map, unit.x, unit.y, unit.z)]! & 1) === 0) continue;
+    inView.add(unit.id);
+    if (unit.faction === 'hostile' && !battle.spotted.has(unit.id)) events.push({ type: 'spotted', unitId: unit.id });
+  }
+  battle.spotted = inView;
+
+  for (const objective of mission.objectives) {
+    if (objective.done || !objectiveMet(mission, objective.id)) continue;
+    objective.done = true;
+    events.push({ type: 'objective', id: objective.id, text: objective.text });
+  }
+  return events;
+}
+
+/** Does a unit standing here step aside for this mover? Townspeople do, for the squad: they trade places. */
+const givesWay = (mover: Unit, other: Unit): boolean => mover.faction === 'squad' && other.faction === 'civilian';
+
+/** The cells a route has to go round: the unit's own side, and the other side where it can be seen.
+ *  A hostile the squad cannot see does not count, or routes would give its position away. A townsperson
+ *  the squad can see is gone through instead, for the price of trading places (see `knownGivers`). */
+function knownBlockers(battle: Battle, mover: Unit): (x: number, y: number, z: number) => boolean {
+  const { mission } = battle.game;
+  return (x, y, z) =>
+    mission.units.some(
+      (u) =>
+        u !== mover && isUp(u) && u.x === x && u.y === y && u.z === z && !givesWay(mover, u) &&
+        (u.faction === mover.faction || mover.faction === 'hostile' || battle.spotted.has(u.id)),
+    );
+}
+
+/** The cells on a route whose occupant will step aside: the townspeople the squad can see. */
+function knownGivers(battle: Battle, mover: Unit): ((x: number, y: number, z: number) => boolean) | undefined {
+  if (mover.faction !== 'squad') return undefined;
+  const { mission } = battle.game;
+  return (x, y, z) =>
+    mission.units.some((u) => isUp(u) && u.x === x && u.y === y && u.z === z && givesWay(mover, u) && battle.spotted.has(u.id));
+}
+
+/** Time units a walking order must leave the unit with: enough for that kind of shot with the gun in the hand
+ *  in use, or else with the one in the other hand. With a medkit or a grenade in hand and no gun in the other
+ *  that takes that kind of shot, nothing is kept back, rather than everything. */
+export function reserveOf(unit: Unit): number {
+  const mode = unit.reserve;
+  if (mode === 'none') return 0;
+  return [unit.hand, unit.hand === 0 ? 1 : 0].map((n) => shotCost(unit, mode, unit.hands[n])).find(Number.isFinite) ?? 0;
+}
+
+/** A route to a cell. For the squad it keeps to ground the squad has seen. */
+export function planMove(battle: Battle, unit: Unit, to: Cell): MovePlan | null {
+  const steps = findPath(battle.game.mission.map, unit, to, {
+    blocked: knownBlockers(battle, unit),
+    givesWay: knownGivers(battle, unit),
+    knownOnly: unit.faction === 'squad',
+    flying: canFly(unit),
+  });
+  if (!steps || steps.length === 0) return null;
+  const standCost = unit.kneeling ? COST.stand : 0;
+  const total = standCost + steps.reduce((sum, s) => sum + s.cost, 0);
+  const budget = unit.tu - standCost - reserveOf(unit);
+  const affordable = budget > 0 ? affordableSteps(steps, budget, unit.energy) : 0;
+  return { steps, standCost, total, affordable };
+}
+
+/** Where the unit can get to with what it has left: time units per cell, or -1.
+ *  `keep` is an amount of time units to hold back; by default, what the unit has been told to reserve. */
+export function reachOf(battle: Battle, unit: Unit, keep = reserveOf(unit)): Int16Array {
+  const standCost = unit.kneeling ? COST.stand : 0;
+  return findReach(battle.game.mission.map, unit, unit.tu - standCost - keep, unit.energy, {
+    blocked: knownBlockers(battle, unit),
+    givesWay: knownGivers(battle, unit),
+    knownOnly: unit.faction === 'squad',
+    flying: canFly(unit),
+  });
+}
+
+/** Moves a unit one step in a direction. The route was planned earlier, so the step is checked again:
+ *  a door may have shut, or something unseen may be standing there. A townsperson in a squad member's way
+ *  steps back into the cell the squad member leaves, if they can. */
+export function stepUnit(battle: Battle, unit: Unit, dir: Dir, vertical?: 1 | -1): GameEvent[] {
+  const { mission } = battle.game;
+  const { map } = mission;
+  const standing = (x: number, y: number, z: number): Unit | undefined =>
+    mission.units.find((u) => u !== unit && isUp(u) && u.x === x && u.y === y && u.z === z);
+  const options = {
+    blocked: (x: number, y: number, z: number): boolean => { const u = standing(x, y, z); return !!u && !givesWay(unit, u); },
+    givesWay: (x: number, y: number, z: number): boolean => { const u = standing(x, y, z); return !!u && givesWay(unit, u); },
+    flying: canFly(unit),
+  };
+  const step = vertical ? tryLift(map, unit.x, unit.y, unit.z, vertical > 0, options) : tryStep(map, unit.x, unit.y, unit.z, dir, options);
+  if (!step) return denied('The way is blocked');
+  const standCost = unit.kneeling ? COST.stand : 0;
+  if (unit.tu < standCost + step.cost) return denied('Not enough time units');
+  if (unit.energy < energyCost(step.cost)) return denied('Too tired to go on');
+
+  const events: GameEvent[] = [];
+  if (unit.kneeling) {
+    unit.kneeling = false;
+    unit.tu -= standCost;
+  }
+  if (step.door >= 0) {
+    const walls = step.doorSide === 'N' ? map.wallN : map.wallW;
+    const closed = WALLS[walls[step.door]!]!;
+    walls[step.door] = closed.opensTo!;
+    events.push({ type: 'door', open: true, hatch: WALLS[closed.opensTo!]!.autoCloses === true });
+  }
+  const other = step.swap ? standing(step.x, step.y, step.z) : undefined;
+  if (other) {
+    other.x = unit.x;
+    other.y = unit.y;
+    other.z = unit.z;
+    if (!vertical) other.facing = opposite(dir);
+    events.push({ type: 'swapped', unitId: unit.id, otherId: other.id });
+  }
+  unit.x = step.x;
+  unit.y = step.y;
+  unit.z = step.z;
+  if (!vertical) unit.facing = dir;
+  unit.tu -= step.cost;
+  unit.energy -= energyCost(step.cost);
+  const floor = map.floor[idx(map, unit.x, unit.y, unit.z)]!;
+  events.push({ type: 'step', unitId: unit.id, surface: floor === F.None ? null : FLOORS[floor]!.surface });
+  events.push(...look(battle));
+  return events;
+}
+
+export function turnUnit(battle: Battle, unit: Unit, dir: Dir): GameEvent[] {
+  const cost = turnSteps(unit.facing, dir) * COST.turn;
+  if (cost === 0) return [];
+  if (unit.tu < cost) return denied('Not enough time units');
+  unit.facing = dir;
+  unit.tu -= cost;
+  return [{ type: 'turn', unitId: unit.id }, ...look(battle)];
+}
+
+/** Turns a unit to face a cell. */
+export function faceCell(battle: Battle, unit: Unit, x: number, y: number): GameEvent[] {
+  const dir = dirTowards(x - unit.x, y - unit.y);
+  return dir === null ? [] : turnUnit(battle, unit, dir);
+}
+
+export function toggleKneel(battle: Battle, unit: Unit): GameEvent[] {
+  if (unit.kind === 'platform') return denied('A platform does not kneel');
+  const cost = unit.kneeling ? COST.stand : COST.kneel;
+  if (unit.tu < cost) return denied('Not enough time units');
+  unit.kneeling = !unit.kneeling;
+  unit.tu -= cost;
+  return [{ type: 'kneel', unitId: unit.id, kneeling: unit.kneeling }, ...look(battle)];
+}
+
+export interface NearbyDoor {
+  index: number;
+  side: 'N' | 'W';
+  open: boolean;
+  /** Which way the unit has to face to work it. */
+  dir: Dir;
+}
+
+/** The door on one of the four edges of the unit's cell: the one it faces if there is one,
+ *  otherwise the one that takes the least turning. */
+export function doorNear(battle: Battle, unit: Unit): NearbyDoor | null {
+  let found: NearbyDoor | null = null;
+  for (const dir of [0, 2, 4, 6] as const) {
+    const edge = edgeWall(battle.game.mission.map, unit.x, unit.y, unit.z, dir);
+    const wall = WALLS[edge.id]!;
+    if (wall.opensTo === undefined && wall.closesTo === undefined) continue;
+    if (!found || turnSteps(unit.facing, dir) < turnSteps(unit.facing, found.dir)) {
+      found = { index: edge.index, side: edge.side, open: wall.closesTo !== undefined, dir };
+    }
+  }
+  return found;
+}
+
+/** Opens the door beside the unit, or shuts it, without walking through. The unit turns to it first. */
+export function useDoor(battle: Battle, unit: Unit): GameEvent[] {
+  const door = doorNear(battle, unit);
+  if (!door) return denied('No door within reach');
+  const turning = turnSteps(unit.facing, door.dir) * COST.turn;
+  if (unit.tu < turning + COST.door) return denied('Not enough time units');
+  const { map } = battle.game.mission;
+  const walls = door.side === 'N' ? map.wallN : map.wallW;
+  const wall = WALLS[walls[door.index]!]!;
+  const becomes = (door.open ? wall.closesTo : wall.opensTo)!;
+  const hatch = wall.autoCloses === true || WALLS[becomes]!.autoCloses === true;
+  walls[door.index] = becomes;
+  unit.facing = door.dir;
+  unit.tu -= turning + COST.door;
+  return [{ type: 'door', open: !door.open, hatch }, ...look(battle)];
+}
+
+/** Hatches slide shut by themselves. Returns true if any did. */
+export function shutHatches(battle: Battle): boolean {
+  const { map } = battle.game.mission;
+  let shut = false;
+  for (const walls of [map.wallN, map.wallW]) {
+    for (let i = 0; i < walls.length; i++) {
+      const wall = WALLS[walls[i]!]!;
+      if (wall.autoCloses && wall.closesTo !== undefined) {
+        walls[i] = wall.closesTo;
+        shut = true;
+      }
+    }
+  }
+  return shut;
+}

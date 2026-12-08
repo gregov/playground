@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#04070a">
+  <meta name="description" content="Area 1207: watch the radar, bring down what comes out of the sky, and send a squad to what is left. A strategy game with turn-based squad tactics.">
+  <title>Area 1207</title>
+  <script>
+    // This is the game's source page: it loads TypeScript, which only Vite can serve. Vite replaces the
+    // placeholder below when it serves or builds the page. If the placeholder is still there, the folder is
+    // being served as plain files (as the playground does), so send the visitor to the built game in dist/.
+    if ('production'.charAt(0) === '%') {
+      var folder = location.pathname.replace(/[^/]*\.html?$/, '');
+      location.replace(folder + (folder.slice(-1) === '/' ? '' : '/') + 'dist/' + location.search + location.hash);
+    }
+  </script>
+  <!-- the icon is drawn by the game itself when it starts: there are no image files -->
+  <link rel="icon" id="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/main-Ccc6OXv6.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/icon-BUi61nG7.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-DYG4eMEQ.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="view" aria-label="The game's view: the globe, or a site seen from above at an angle. Use the mouse or the keyboard to give orders."></canvas>
+    <div id="hud"></div>
+    <div id="world"></div>
+    <div id="base"></div>
+    <div id="guide"></div>
+    <div id="shell"></div>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+</body>
+</html>

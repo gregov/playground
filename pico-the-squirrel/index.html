@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#143a2c">
+<title>Pico the Squirrel</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="stage" data-screen="title">
+  <canvas id="game" aria-label="Pico the Squirrel. A little red squirrel runs and jumps through the treetops, the river and the clouds, collecting hazelnuts."></canvas>
+
+  <a id="home-btn" href="../index.html" aria-label="All games" title="All games" draggable="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>      <!-- back to the list of games -->
+  <button id="full-btn" type="button" data-fullscreen></button>      <!-- its icon comes from fullscreen.js -->
+  <div id="hud">
+    <div id="stats">
+      <span class="chip" id="lives" role="img" aria-label="Lives: 3">
+        <svg class="heart" viewBox="0 0 24 22"><path d="M12 20.5C5.2 15.3 1.5 11.5 1.5 7.3 1.5 4 4 1.5 7.1 1.5c1.9 0 3.7 1 4.9 2.6 1.2-1.6 3-2.6 4.9-2.6 3.1 0 5.6 2.5 5.6 5.8 0 4.2-3.7 8-10.5 13.2Z"/></svg>
+        <svg class="heart" viewBox="0 0 24 22"><path d="M12 20.5C5.2 15.3 1.5 11.5 1.5 7.3 1.5 4 4 1.5 7.1 1.5c1.9 0 3.7 1 4.9 2.6 1.2-1.6 3-2.6 4.9-2.6 3.1 0 5.6 2.5 5.6 5.8 0 4.2-3.7 8-10.5 13.2Z"/></svg>
+        <svg class="heart" viewBox="0 0 24 22"><path d="M12 20.5C5.2 15.3 1.5 11.5 1.5 7.3 1.5 4 4 1.5 7.1 1.5c1.9 0 3.7 1 4.9 2.6 1.2-1.6 3-2.6 4.9-2.6 3.1 0 5.6 2.5 5.6 5.8 0 4.2-3.7 8-10.5 13.2Z"/></svg>
+      </span>
+      <span class="chip" id="nuts"><img id="nut-icon" alt="Hazelnuts"><b id="nut-count">0</b></span>
+      <span id="powers" aria-hidden="true"></span>
+    </div>
+    <button id="pause-btn" type="button" aria-label="Pause"><i></i><i></i></button>
+  </div>
+  <p id="toast" role="status"></p>
+
+  <!-- Thumb controls, shown on touch screens only -->
+  <div id="touch" aria-hidden="true">
+    <div id="pad">
+      <svg class="left" viewBox="0 0 24 24"><path d="M15.5 4.5 7 12l8.5 7.5Z"/></svg>
+      <svg class="right" viewBox="0 0 24 24"><path d="M8.5 4.5 17 12l-8.5 7.5Z"/></svg>
+    </div>
+    <div id="thumbs">
+      <div id="duck-btn"><svg viewBox="0 0 24 24"><path d="M12 18.5 20 9H4Z"/></svg></div>
+      <div id="jump-btn"><svg viewBox="0 0 24 24"><path d="M12 5.5 20 15H4Z"/></svg></div>
+    </div>
+  </div>
+
+  <section class="overlay title">
+    <div class="top">
+      <p class="kicker">A hazelnut adventure</p>
+      <h1 class="logo"><span class="pico">Pico</span> <span class="rest">the Squirrel</span></h1>
+      <p class="story">High above the clouds shines the giant rainbow hazelnut. Help Pico get to it:
+        through the treetops, down the river and up into the sky.</p>
+      <button class="cta" id="start-btn" type="button"><span class="for-keys">Press Enter to play</span><span class="for-touch">Tap to play</span></button>
+      <div class="levels" id="levels" hidden>
+        <span>Start at</span>
+        <button type="button">1 · Treetops</button>
+        <button type="button">2 · River</button>
+        <button type="button">3 · Clouds</button>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="keys">
+        <div><kbd>←</kbd><kbd>→</kbd><span>Run</span></div>
+        <div><kbd>Space</kbd><span>Jump, hold to jump higher</span></div>
+        <div><kbd>↓</kbd><span>Duck, dive</span></div>
+        <div><kbd>P</kbd><span>Pause</span></div>
+        <div><kbd>F</kbd><span>Full screen</span></div>
+      </div>
+      <p class="thumbs">Hold the arrows to run. The big button jumps: hold it to jump higher. The small one ducks and dives.</p>
+      <a class="back" href="../index.html">← All games</a>
+    </div>
+  </section>
+
+  <section class="overlay paused">
+    <h2 class="logo small">Paused</h2>
+    <button class="cta" id="resume-btn" type="button"><span class="for-keys">Press P to carry on</span><span class="for-touch">Tap to carry on</span></button>
+    <a class="back" href="../index.html">← All games</a>
+  </section>
+
+  <section class="overlay clear">
+    <p class="kicker" id="clear-kicker"></p>
+    <h2 class="logo small" id="clear-title"></h2>
+    <p class="story" id="clear-story"></p>
+    <button class="cta" id="next-btn" type="button"><span class="for-keys">Press Enter for the next level</span><span class="for-touch">Tap for the next level</span></button>
+  </section>
+
+  <section class="overlay over">
+    <p class="kicker">Out of lives</p>
+    <h2 class="logo small">Oh no, Pico!</h2>
+    <p class="story">Never mind. Every squirrel falls out of a tree now and then.</p>
+    <button class="cta" id="retry-btn" type="button"><span class="for-keys">Press Enter to try again</span><span class="for-touch">Tap to try again</span></button>
+    <a class="back" href="../index.html">← All games</a>
+  </section>
+
+  <section class="overlay win">
+    <div class="top">
+      <p class="kicker">Pico did it</p>
+      <h2 class="logo small">The Giant Rainbow Hazelnut!</h2>
+      <p class="story" id="win-story"></p>
+    </div>
+    <div class="foot">
+      <button class="cta" id="again-btn" type="button"><span class="for-keys">Press Enter to play again</span><span class="for-touch">Tap to play again</span></button>
+      <a class="back" href="../index.html">← All games</a>
+    </div>
+  </section>
+</main>
+
+<script src="../fullscreen.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/river.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/pico.js"></script>
+<script src="js/nuts.js"></script>
+<script src="js/critters.js"></script>
+<script src="js/minis.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

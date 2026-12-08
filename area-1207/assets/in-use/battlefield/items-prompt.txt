@@ -1,0 +1,72 @@
+Draw a pixel-art sprite sheet for an isometric tactics game: twenty pieces of gear lying on the
+ground, where a soldier dropped them or a fallen enemy left them.
+
+The attached image is a sheet already made for the same game: match its style, its level of detail
+and its colours.
+
+LAYOUT
+- 5 columns by 4 rows, one item in the middle of each cell, the cells evenly spaced, with plenty of
+  empty background round every item. Nothing touches anything else.
+- Keep to the order listed below, row by row, left to right.
+
+THE VIEW
+- The game's isometric view: the ground is seen from above at an angle, and a floor tile is a
+  diamond twice as wide as it is tall. A round thing lying flat looks like an ellipse twice as wide
+  as it is tall.
+- Every item lies flat on the ground, as it fell, seen from that angle. Long items lie along the
+  ground's diagonal, from lower left to upper right, rising one pixel for every two across.
+- Nothing stands up. Nothing is on a stand, a mount, a tripod, wheels or a base, and nothing sits on
+  a disc, a plate or a patch of floor. The guns are hand-held guns, not artillery.
+
+SIZE
+All twenty items are drawn to one scale, the game's own: a floor tile is 64 pixels wide and 32 high,
+and a soldier is about 40 pixels tall. Each game pixel is drawn as a square block of 8 x 8 image
+pixels. The size given for each item is how far it reaches from left to right, in game pixels. The
+items are small: keep them simple, with a clear outline, readable at that size.
+
+STYLE
+- Hard-edged pixel art: no anti-aliasing, no blur, no gradients, no noise.
+- A one-pixel near-black outline (#0A0D11) round every item.
+- Light from the upper left: the tops are lightest, and faces turned to the lower right are in shade.
+- Background: one flat colour, pure magenta #FF00FF, everywhere outside the items, including through
+  the gap in a handle or a trigger guard. No magenta or pink in the items.
+- No shadows, no floor and no ground. No text, letters, numbers or logos.
+- Original designs: no copies of real firearm models, and nothing that resembles an existing game,
+  film or franchise.
+
+COLOURS
+- The unit's gear: gunmetal (#14181D, #2A3038, highlight #59636E), olive (#2F4A32, light #5E8A5F),
+  brass (#6B5A2E, #A08A4A, light #D8C27A) and steel (#A5ACB3).
+- The hostiles' gear: dark violet-slate (#3D3852, highlight #5F587A) with a glow of cyan (#6FF5DD)
+  or lavender (#A89BFF). Smooth, curved and organic, unlike anything the unit makes.
+
+THE ITEMS
+Row 1, the unit's guns:
+1. Sidearm: a compact pistol. 8 across.
+2. Carbine: a short rifle with a magazine and a stock. 14 across.
+3. Heavy gun: a long, heavy machine gun with a box magazine and a carrying handle. 18 across.
+4. Rocket launcher: a tube fired from the shoulder, with a grip and a sight. 18 across.
+5. Beam carbine: a carbine the unit has built from their technology: gunmetal with violet-slate
+   panels and a cyan glow along the barrel, and no magazine. 14 across.
+Row 2, their weapons, and ammunition:
+6. Needler: their pistol, a curved, ribbed grip ending in a cluster of fine spines. 9 across.
+7. Lance: their long weapon, a slender curved shaft with a glowing lavender tip. 16 across.
+8. Charge cell: the ammunition for both, a small capsule glowing cyan. 5 across.
+9. Clip: a magazine for the unit's guns, gunmetal, with brass rounds showing at the top. 5 across.
+10. Heavy rounds: a small olive ammunition box with a handle. 7 across.
+Row 3, what explodes:
+11. Rocket: a single rocket, olive, with a pointed warhead. 9 across.
+12. Grenade: a round olive grenade with a steel lever and pin. 5 across.
+13. Smoke grenade: a grey cylinder with a pale band round it. 5 across.
+14. Proximity mine: a flat round mine, olive, with a small amber light (#FFB23F). 6 across.
+15. Demolition charge: a block of explosive wrapped in brown (#7A3A22, light #A8573A), with a
+    detonator, a short wire and a small amber light. 10 across.
+Row 4, everything else:
+16. Medkit: an olive pouch with a white cross on a green square (#2E8B57) on its lid. Not a red
+    cross. 8 across.
+17. Motion sensor: a hand-held scanner, gunmetal, with a small screen glowing green (#8DFBA0).
+    7 across.
+18. Psi lens: their device, a ring of violet-slate round a glowing lavender lens. 6 across.
+19. Stun baton: a short black baton with a steel grip and a cyan tip. 10 across.
+20. A pile: several things dropped in one place: a carbine lying across an ammunition box and a
+    grenade, overlapping. 14 across.

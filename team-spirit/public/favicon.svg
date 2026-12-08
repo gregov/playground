@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Esprit d'Équipe</title>
+  <defs>
+    <linearGradient id="court" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6a862"/>
+      <stop offset="1" stop-color="#ee8038"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".38" cy=".32" r=".8">
+      <stop offset=".45" stop-color="#fff"/>
+      <stop offset="1" stop-color="#d9d3ff"/>
+    </radialGradient>
+    <clipPath id="round"><circle r="19.5"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#court)"/>
+  <!-- the court from above, in the game's colours: the centre line under the net, and a ball in the home team's violet -->
+  <path d="M0 32H64" stroke="#fff" stroke-width="4"/>
+  <circle cx="35" cy="36" r="19.5" fill="#8a3a0c" opacity=".28"/>
+  <g transform="translate(32 32)">
+    <circle r="19.5" fill="url(#ball)"/>
+    <g clip-path="url(#round)" fill="none" stroke="#7b4dff" stroke-linecap="round">
+      <path d="M-4 -4Q6 -16 -9.9 -37.6M-4 -4Q1.3 10.7 28.1 7.7M-4 -4Q-19.4 -6.7 -30.1 17.9" stroke-width="2.8"/>
+      <path d="M-4 -4Q11.1 -7.8 11 -34.7M-4 -4Q-8.3 11 15.1 24.3M-4 -4Q-14.8 -15.2 -38 -1.6" stroke-width="2.2"/>
+    </g>
+    <circle r="19.5" fill="none" stroke="#4a2bb0" stroke-width="2"/>
+  </g>
+</svg>

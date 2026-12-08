@@ -1,0 +1,19 @@
+{
+  "name": "esprit-d-equipe",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Esprit d'Équipe: Volleyball Tactics — a leadership game about coaching a youth volleyball team.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

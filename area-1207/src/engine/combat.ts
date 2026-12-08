@@ -1,0 +1,243 @@
+/* Orders that play out over time: walking a route, firing, and the other side's fire in reply.
+ *
+ * Each order is a generator that yields "beats". A beat is one thing for the screen to show
+ * (a step, a shot in flight, a pause) together with the events that go with it. The state changes
+ * between beats, in step with what is shown: a shot is yielded while it flies, and what it hits is
+ * applied when the generator is resumed. A test, or anything else with no screen, can simply run
+ * a generator to its end. */
+
+import type { Cell, FireMode, Unit, WeaponId } from '../state/types.ts';
+import { type Battle, type GameEvent, denied, hostilesOf, look, stepUnit } from './actions.ts';
+import {
+  type Flight, type Vec3, accuracyOf, bodiesOf, bodyOf, centreOf, fly, modesOf, muzzleOf, shotCost,
+} from './ballistics.ts';
+import { harm } from './body.ts';
+import { explode, tripMines } from './explosives.ts';
+import { dirTowards, idx } from './grid.ts';
+import { type AmmoDef, GEAR, damageOf, gunIn, isUp, roundsIn } from './items.ts';
+import { canSeeUnit } from './los.ts';
+import type { Step } from './movement.ts';
+import { OBJECTS, WALLS, areFoes } from './tiles.ts';
+
+export type Anim =
+  /** A step; and whoever stepped aside for it, the other way (`swapId`). */
+  | { kind: 'step'; unitId: number; from: Cell; to: Cell; swapId?: number }
+  | { kind: 'shot'; from: Vec3; to: Vec3; hostile: boolean; beam: boolean; rocket?: boolean }
+  /** Something in the air: from the hand to where it lands, rising this far above the straight line. */
+  | { kind: 'throw'; from: Vec3; to: Vec3; apex: number }
+  | { kind: 'hold'; seconds: number };
+
+export interface Beat {
+  events: GameEvent[];
+  anim: Anim | null;
+  /** Is this something the player gets to watch? A hostile moving out of sight is not. */
+  seen: boolean;
+}
+
+export type Script = Generator<Beat, void, void>;
+
+export const beat = (events: GameEvent[], anim: Anim | null = null, seen = true): Beat => ({ events, anim, seen });
+
+/** The point to aim at to shoot at a unit. */
+export function aimAt(battle: Battle, target: Unit): Vec3 {
+  return centreOf(bodyOf(battle.game.mission.map, target));
+}
+
+/** The squad pulls out. Who goes home is decided by where they are: those on the landing zone, and
+ *  whoever they carry (see `recovery` in mission.ts). Everyone else is left behind. */
+export function withdraw(battle: Battle): GameEvent[] {
+  const { mission } = battle.game;
+  if (mission.outcome) return [];
+  mission.outcome = 'withdrawn';
+  return [{ type: 'ended', outcome: 'withdrawn' }];
+}
+
+/** Applies what a shot ran into: a wound, a wall that holds or gives way, glass on the way;
+ *  and for an explosive or incendiary round, what goes off where it stops. */
+function strike(battle: Battle, shooter: Unit, flight: Flight, base: number, ammo: AmmoDef | null): GameEvent[] {
+  const { mission } = battle.game;
+  const { map } = mission;
+  const events: GameEvent[] = [];
+  // what the laboratories know about a kind of hostile shows in where the squad's shots land
+  const edge = (victim: Unit): number => (shooter.faction === 'squad' ? mission.edge[victim.kind] ?? 1 : 1);
+  const damage = Math.round(base * (0.5 + battle.rng.next()));
+  const bursts = ammo?.effect === 'blast' && ammo.blast?.kind === 'he';
+  let opened = false;
+
+  for (const pane of flight.broken) {
+    const walls = pane.side === 'N' ? map.wallN : map.wallW;
+    const def = WALLS[walls[pane.index]!]!;
+    if (!def.fragile) continue; // an earlier round of the same burst already broke it
+    walls[pane.index] = def.breaksTo ?? 0;
+    events.push({ type: 'smashed', at: pane.at, what: def.name });
+    opened = true;
+  }
+
+  const { impact } = flight;
+  if (impact.kind === 'unit' && !bursts) {
+    const victim = mission.units.find((u) => u.id === impact.unitId)!;
+    const kind = ammo?.effect === 'pierce' ? 'pierce' : 'shot';
+    if (victim.health > 0) events.push(...harm(battle, victim, shooter, Math.round(damage * edge(victim)), flight.to, { kind, from: flight.from }));
+  } else if ((impact.kind === 'wall' || impact.kind === 'object') && !bursts) {
+    const store = impact.kind === 'object' ? map.obj : impact.side === 'N' ? map.wallN : map.wallW;
+    const def = impact.kind === 'object' ? OBJECTS[store[impact.index]!]! : WALLS[store[impact.index]!]!;
+    if (def.toughness !== undefined && damage >= def.toughness) {
+      store[impact.index] = def.breaksTo ?? 0;
+      events.push({ type: 'smashed', at: flight.to, what: def.name });
+      opened = true;
+    } else {
+      events.push({ type: 'thud', at: flight.to, what: def.name });
+    }
+  } else if (impact.kind === 'ground' && !bursts) {
+    events.push({ type: 'thud', at: flight.to, what: 'Ground' });
+  }
+  if (opened) events.push(...look(battle));
+
+  // an explosive or incendiary round goes off where it stopped, a hair short of whatever stopped it
+  if (ammo?.effect === 'blast' && ammo.blast && impact.kind !== 'none') {
+    const back = Math.hypot(flight.to.x - flight.from.x, flight.to.y - flight.from.y, flight.to.z - flight.from.z) || 1;
+    const at = {
+      x: flight.to.x - ((flight.to.x - flight.from.x) / back) * 0.12,
+      y: flight.to.y - ((flight.to.y - flight.from.y) / back) * 0.12,
+      z: Math.max(0, flight.to.z - ((flight.to.z - flight.from.z) / back) * 0.12),
+    };
+    events.push(...explode(battle, shooter, at, ammo.blast));
+  }
+  return events;
+}
+
+/** Fires at a point: one round, or three for a burst, out of the gun in the hand the unit is using.
+ *  The unit turns to face its target for free. A gun that runs dry mid-burst stops. */
+export function* shoot(battle: Battle, shooter: Unit, aim: Vec3, mode: FireMode, reaction = false): Script {
+  const { mission } = battle.game;
+  const { map } = mission;
+  const held = gunIn(shooter);
+  const def = held?.gun.modes[mode];
+  if (!held || !def || !isUp(shooter)) return;
+  if (roundsIn(held.item) <= 0) {
+    yield beat(denied('Out of ammunition: reload'));
+    return;
+  }
+  const cost = shotCost(shooter, mode);
+  if (shooter.tu < cost) {
+    yield beat(denied('Not enough time units'));
+    return;
+  }
+  shooter.tu -= cost;
+  if (reaction && shooter.faction === 'squad') shooter.exp.reactions++;
+  const turned: GameEvent[] = [];
+  const dir = dirTowards(Math.floor(aim.x) - shooter.x, Math.floor(aim.y) - shooter.y);
+  if (dir !== null && dir !== shooter.facing) {
+    shooter.facing = dir;
+    turned.push(...look(battle));
+  }
+
+  const gun = held.item;
+  for (let round = 0; round < def.rounds; round++) {
+    if (!isUp(shooter) || mission.outcome || roundsIn(gun) <= 0) break;
+    const ammo = gun.clip ? GEAR[gun.clip.kind].ammo! : null;
+    const base = damageOf(gun);
+    if (gun.clip) {
+      gun.clip.rounds--;
+      if (gun.clip.rounds <= 0) gun.clip = null;
+    }
+    const flight = fly(map, bodiesOf(map, mission.units), shooter.id, muzzleOf(map, shooter), aim, accuracyOf(shooter, mode), battle.rng);
+    if (shooter.faction === 'squad') {
+      mission.stats.shots++;
+      shooter.exp.shots++;
+    }
+    yield beat(
+      [...(round === 0 ? turned : []), { type: 'fired', unitId: shooter.id, mode, weapon: gun.kind as WeaponId, reaction }],
+      { kind: 'shot', from: flight.from, to: flight.to, hostile: shooter.faction === 'hostile', beam: gun.kind === 'beamer', rocket: gun.kind === 'launcher' },
+    );
+    const events = strike(battle, shooter, flight, base, ammo);
+    const pause = events.some((e) => e.type === 'died' || e.type === 'blast') ? 0.55 : round < def.rounds - 1 ? 0.04 : 0.2;
+    yield beat(events, { kind: 'hold', seconds: pause });
+  }
+  // Gunfire is heard: the other side knows where it came from.
+  if (shooter.faction === 'squad' && isUp(shooter)) {
+    mission.lastKnown[shooter.id] = { x: shooter.x, y: shooter.y, z: shooter.z, turn: mission.turn };
+  }
+}
+
+/** A unit's readiness to react: its reactions, scaled by how much of its time units it still has. */
+export function alertness(unit: Unit): number {
+  return (unit.stats.reactions * unit.tu) / unit.stats.timeUnits;
+}
+
+/** Can this unit take a snap shot at that one right now: on its feet, a gun in hand with rounds in it,
+ *  the time units for it, and the other in sight? */
+function ready(battle: Battle, unit: Unit, at: Unit): boolean {
+  const held = gunIn(unit);
+  return isUp(unit) && isUp(at) && held !== null && roundsIn(held.item) > 0 && modesOf(unit).includes('snap') &&
+    unit.tu >= shotCost(unit, 'snap') && canSeeUnit(battle.game.mission.map, unit, at);
+}
+
+/** Reaction fire, as an exchange. When a unit moves in sight of one of the other side that is more
+ *  alert than it is, that one fires at it: so an operative who kept time units back shoots before a
+ *  hostile walking into view can do anything. Then the one fired at may answer, if it can see the
+ *  shooter and is now the more alert of the two (a shot costs time units, and so readiness), and the
+ *  exchange goes on for as long as either can. Four shots at most between two. */
+function* reactions(battle: Battle, mover: Unit): Script {
+  const { mission } = battle.game;
+  const watchers = mission.units
+    .filter((u) => isUp(u) && areFoes(u.faction, mover.faction))
+    .sort((a, b) => alertness(b) - alertness(a));
+  for (const watcher of watchers) {
+    if (!isUp(mover) || mission.outcome) return;
+    if (!ready(battle, watcher, mover)) continue;
+    let next: Unit | null = alertness(watcher) > alertness(mover) ? watcher : null;
+    for (let shots = 0; next && shots < 4; shots++) {
+      const target = next === watcher ? mover : watcher;
+      yield* shoot(battle, next, aimAt(battle, target), 'snap', true);
+      if (!isUp(mover) || !isUp(watcher) || mission.outcome) break;
+      if (ready(battle, target, next) && alertness(target) > alertness(next)) next = target;
+      else if (!(ready(battle, next, target) && alertness(next) > alertness(target))) next = null;
+    }
+  }
+}
+
+/** The hostiles take note of an operative that any of them can see. */
+export function notice(battle: Battle, operative: Unit): void {
+  const { mission } = battle.game;
+  if (hostilesOf(mission).some((h) => canSeeUnit(mission.map, h, operative))) {
+    mission.lastKnown[operative.id] = { x: operative.x, y: operative.y, z: operative.z, turn: mission.turn };
+  }
+}
+
+export interface WalkOptions {
+  /** Asked after every step: return true to stop there. */
+  stop?: () => boolean;
+}
+
+/** Walks a route, one step to a beat. Each step may set off a mine, burn whoever walks into a fire, and
+ *  draw reaction fire. An operative stops by itself when a hostile comes into view or an objective is met. */
+export function* walk(battle: Battle, unit: Unit, steps: readonly Step[], options: WalkOptions = {}): Script {
+  const { mission } = battle.game;
+  const { map } = mission;
+  const seen = (c: Cell): boolean => (battle.sight.visible[idx(map, c.x, c.y, c.z)]! & 1) !== 0;
+  for (const step of steps) {
+    if (!isUp(unit) || mission.outcome) return;
+    const from: Cell = { x: unit.x, y: unit.y, z: unit.z };
+    const wasSeen = unit.faction === 'squad' || seen(from);
+    const events = stepUnit(battle, unit, step.dir, step.vertical);
+    if (events.some((e) => e.type === 'denied')) {
+      yield beat(events, null, unit.faction === 'squad');
+      return;
+    }
+    const to: Cell = { x: unit.x, y: unit.y, z: unit.z };
+    const swapId = events.find((e) => e.type === 'swapped')?.otherId;
+    yield beat(events, { kind: 'step', unitId: unit.id, from, to, swapId }, wasSeen || seen(to));
+    if (unit.faction === 'hostile' && !mission.moved.includes(unit.id)) mission.moved.push(unit.id);
+    if ((map.fire[idx(map, to.x, to.y, to.z)] ?? 0) > 0) {
+      const burnt = harm(battle, unit, null, 6 + battle.rng.int(0, 6), { x: to.x + 0.5, y: to.y + 0.5, z: to.z + 0.3 }, { kind: 'fire' });
+      yield beat(burnt, { kind: 'hold', seconds: 0.25 }, wasSeen || seen(to));
+    }
+    yield* tripMines(battle, unit);
+    if (unit.faction === 'squad') notice(battle, unit);
+    yield* reactions(battle, unit);
+    if (!isUp(unit) || mission.outcome) return;
+    if (unit.faction === 'squad' && events.some((e) => e.type === 'spotted' || e.type === 'objective')) return;
+    if (options.stop?.()) return;
+  }
+}

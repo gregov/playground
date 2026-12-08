@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Mimi — character model</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #07070f;
+  --panel: #12122a;
+  --ink: #f4f2ff;
+  --dim: #a9a6c6;
+  --line: rgba(255, 255, 255, .1);
+  --blue: #7fa6f6;
+  --gold: #f7ba2c;
+  --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(110% 70% at 50% -10%, #1b1840 0%, var(--bg) 62%) fixed, var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--blue); text-underline-offset: .2em; }
+a:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+.wrap {
+  width: min(100% - 40px, 1160px);
+  margin-inline: auto;
+  padding: clamp(32px, 7vh, 80px) 0 56px;
+}
+
+/* ---------- Header ---------- */
+.back { display: inline-block; margin-bottom: 28px; color: var(--dim); font-size: .9rem; text-decoration: none; }
+
+.kicker {
+  font-size: .78rem; font-weight: 700; letter-spacing: .24em;
+  text-transform: uppercase; color: var(--dim);
+}
+
+h1 {
+  margin: .2em 0 .25em;
+  font-size: clamp(2.6rem, 7vw, 4.2rem); font-weight: 800;
+  line-height: 1; letter-spacing: -.02em;
+}
+h1 span { color: var(--gold); }
+
+.lede { max-width: 56ch; color: var(--dim); font-size: 1.08rem; }
+
+h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+
+section { margin-top: clamp(36px, 6vh, 60px); }
+section > h2 { margin-bottom: 16px; }
+
+/* ---------- Reference ---------- */
+.ref {
+  display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 24px;
+  margin-top: clamp(28px, 5vh, 44px);
+}
+.ref figure {
+  overflow: hidden;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--panel);
+}
+.ref img { display: block; width: 100%; height: auto; }
+.ref svg { display: block; width: 100%; height: 100%; min-height: 240px; }
+.ref figcaption { padding: 12px 18px 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: .88rem; }
+.ref figure { display: flex; flex-direction: column; }
+.ref figure > :first-child { flex: 1; }
+
+/* ---------- Views ---------- */
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.view {
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--panel);
+}
+
+.view canvas, .faces { width: 100%; aspect-ratio: 16 / 10; }
+.view canvas { display: block; }
+
+.faces {
+  display: flex; align-items: center; justify-content: center; gap: 6%;
+  background: linear-gradient(#1b2350, #141a3a);
+}
+.faces svg { flex: none; height: auto; filter: drop-shadow(0 4px 0 rgb(0 0 0 / .25)); }
+.faces svg:nth-child(1) { width: 38%; }
+.faces svg:nth-child(2) { width: 19%; }
+.faces svg:nth-child(3) { width: 9.5%; }
+
+.view .body { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; }
+.view p { color: var(--dim); font-size: .92rem; }
+
+code { font: .86em var(--mono); color: #d8d4f4; }
+
+.poses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+.poses button {
+  padding: .34em .95em;
+  border: 1px solid var(--line); border-radius: 99px;
+  background: none; color: #d5d2ea;
+  font: 600 .84rem var(--font);
+  cursor: pointer;
+}
+.poses button:hover { border-color: var(--blue); }
+.poses button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #17120a; }
+
+/* ---------- Palette ---------- */
+.swatches {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px;
+  padding: 0; list-style: none;
+}
+.swatches li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel);
+  font-size: .82rem; line-height: 1.25;
+}
+.swatches i { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgb(255 255 255 / .18); }
+.swatches code { display: block; color: var(--dim); }
+
+/* ---------- Usage ---------- */
+pre {
+  overflow-x: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: #0c0c1e;
+  font: .84rem/1.6 var(--mono); color: #d8d4f4;
+  tab-size: 2;
+}
+pre .c { color: #7f7ba6; }
+.use p { max-width: 68ch; margin-bottom: 14px; color: var(--dim); }
+
+@media (max-width: 720px) {
+  .ref, .views { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="../index.html">← All games</a>
+    <p class="kicker">Playground · character model</p>
+    <h1>Mi<span>mi</span></h1>
+    <p class="lede">One cat, modelled once. The same drawing plays the lead in
+      <a href="../neon-whiskers/index.html">Neon Whiskers</a> and
+      <a href="../run-kitty-run/index.html">Run, Kitty, Run!</a>, and sits on their covers and menus.</p>
+  </header>
+
+  <div class="ref">
+    <figure>
+      <img src="photo.jpeg" width="1408" height="768"
+        alt="The reference: a fluffy cream cat with a dark mask, ears and tail, big blue eyes and a blue collar with a gold fish tag, seen from the front and from behind.">
+      <figcaption>The reference</figcaption>
+    </figure>
+    <figure>
+      <svg id="hero" viewBox="0 0 240 240" role="img" aria-label="Mimi as modelled: sitting, facing the viewer."></svg>
+      <figcaption>The model</figcaption>
+    </figure>
+  </div>
+
+  <section aria-labelledby="views-title">
+    <h2 id="views-title">Views and poses</h2>
+    <div class="views">
+
+      <article class="view" data-view="side">
+        <canvas role="img" aria-label="Mimi in profile, animated in the chosen pose."></canvas>
+        <div class="body">
+          <h2>In profile</h2>
+          <p><code>Mimi.side(pose)</code> · as she appears in Neon Whiskers</p>
+          <div class="poses" role="group" aria-label="Pose in profile">
+            <button type="button" data-pose="idle" aria-pressed="true">Idle</button>
+            <button type="button" data-pose="run" aria-pressed="false">Run</button>
+            <button type="button" data-pose="jump" aria-pressed="false">Jump</button>
+            <button type="button" data-pose="eat" aria-pressed="false">Eat</button>
+            <button type="button" data-pose="dizzy" aria-pressed="false">Dizzy</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="view" data-view="back">
+        <canvas role="img" aria-label="Mimi from behind, animated in the chosen pose."></canvas>
+        <div class="body">
+          <h2>From behind</h2>
+          <p><code>Mimi.back(pose)</code> · as she appears in Run, Kitty, Run!</p>
+          <div class="poses" role="group" aria-label="Pose from behind">
+            <button type="button" data-pose="run" aria-pressed="true">Run</button>
+            <button type="button" data-pose="jump" aria-pressed="false">Jump</button>
+            <button type="button" data-pose="roll" aria-pressed="false">Roll</button>
+            <button type="button" data-pose="sit" aria-pressed="false">Sit</button>
+            <button type="button" data-pose="fly" aria-pressed="false">Fly</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="view" data-view="front">
+        <canvas role="img" aria-label="Mimi facing the viewer, animated in the chosen pose."></canvas>
+        <div class="body">
+          <h2>Facing you</h2>
+          <p><code>Mimi.front(pose)</code> · for covers and menus</p>
+          <div class="poses" role="group" aria-label="Pose facing the viewer">
+            <button type="button" data-pose="sit" aria-pressed="true">Sit</button>
+            <button type="button" data-pose="run" aria-pressed="false">Run</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="view" data-view="face">
+        <div class="faces" role="img" aria-label="Mimi's face as an icon, at three sizes.">
+          <svg viewBox="0 0 120 112"></svg><svg viewBox="0 0 120 112"></svg><svg viewBox="0 0 120 112"></svg>
+        </div>
+        <div class="body">
+          <h2>Just her face</h2>
+          <p><code>Mimi.svg(Mimi.face(pose))</code> · icons, written as SVG</p>
+          <div class="poses" role="group" aria-label="Expression">
+            <button type="button" data-pose="smile" aria-pressed="true">Smile</button>
+            <button type="button" data-pose="blink" aria-pressed="false">Blink</button>
+            <button type="button" data-pose="gasp" aria-pressed="false">Gasp</button>
+            <button type="button" data-pose="dizzy" aria-pressed="false">Dizzy</button>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section aria-labelledby="palette-title">
+    <h2 id="palette-title">Palette</h2>
+    <ul class="swatches" id="swatches"></ul>
+  </section>
+
+  <section class="use" aria-labelledby="use-title">
+    <h2 id="use-title">Using her in a game</h2>
+    <p>Load <code>mimi-cat/mimi.js</code> with a script tag. Each view turns a pose into a figure, a plain list of
+      flat shapes, which can be painted on a canvas or written out as SVG. Figures sit on a grid where 0 is the
+      ground and 100 is the top of her head, so <code>size</code> is simply how tall she should be in pixels.</p>
+<pre><code>&lt;script src="../mimi-cat/mimi.js"&gt;&lt;/script&gt;
+
+<span class="c">// a platformer: in profile, 43 px tall, mirrored when she faces left</span>
+Mimi.paint(ctx, Mimi.side({ t, moving, phase, air, rise }), { x, y, size: 43, flip: facing &lt; 0 });
+
+<span class="c">// a runner: from behind, with a cartoon outline, every colour passed through the game's lighting</span>
+Mimi.paint(ctx, Mimi.back({ pose: 'run', phase, lean }), { x, y, size, outline: Mimi.colors.line, tint: shade });
+
+<span class="c">// an icon or a cover: the same figure as SVG markup</span>
+symbol.innerHTML = Mimi.svg(Mimi.face(), { x: 60, y: 67, size: 128, outline: Mimi.colors.line });</code></pre>
+  </section>
+</div>
+
+<script src="mimi.js"></script>
+<script>
+(() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const LINE = Mimi.colors.line;
+
+  /* A hop that repeats: up and down for `air` seconds, then `rest` seconds on the ground. */
+  function hop(t, air, rest) {
+    const u = (t % (air + rest)) / air;
+    if (u >= 1) return { up: 0, rise: 0, air: false, since: (u - 1) * air };
+    return { up: 4 * u * (1 - u), rise: 1 - 2 * u, air: true, since: 0 };
+  }
+
+  /* ---------------------------------------------------------------- the three stages */
+  const stages = {
+    side(ctx, w, h, t, pose) {
+      const ground = h * 0.8, size = Math.min(w / 3.3, h / 2.5), x = w / 2 + size * 0.14;
+      const sky = ctx.createLinearGradient(0, 0, 0, ground);
+      sky.addColorStop(0, '#120e3a'); sky.addColorStop(0.55, '#4a1f6c'); sky.addColorStop(1, '#b04a7c');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#2a1856';
+      for (let i = 0; i < 9; i++) {
+        const bw = w / 8, bh = ground * (0.2 + 0.25 * Math.abs(Math.sin(i * 2.3 + 1)));
+        ctx.fillRect(i * bw - bw * 0.3, ground - bh, bw * 0.8, bh);
+      }
+      ctx.fillStyle = '#12102c'; ctx.fillRect(0, ground, w, h - ground);
+      ctx.fillStyle = '#4a4174'; ctx.fillRect(0, ground - 3, w, 6);
+      ctx.fillStyle = '#ff5d8f'; ctx.fillRect(0, ground + 9, w, 2);
+
+      const blink = t % 3.4 < 0.13;
+      let y = ground, p = { t, blink, shadow: true };
+      if (pose === 'run') Object.assign(p, { moving: true, phase: t * 13 });
+      else if (pose === 'eat') p.munch = 1;
+      else if (pose === 'dizzy') Object.assign(p, { dizzy: true, stars: true });
+      else if (pose === 'jump') {
+        const j = hop(t, 0.72, 0.6);
+        y -= j.up * size * 0.8;
+        Object.assign(p, { air: j.air, rise: j.rise, squash: j.air ? 0 : 0.36 * Math.exp(-j.since * 11) });
+      }
+      Mimi.paint(ctx, Mimi.side(p), { x, y, size });
+    },
+
+    back(ctx, w, h, t, pose) {
+      const top = h * 0.16, cx = w / 2, moving = pose !== 'sit';
+      ctx.fillStyle = '#bcc2c9'; ctx.fillRect(0, 0, w, h);
+      const edge = (v) => cx + (w * 0.2 + v * w * 0.42);        // the kerb, from far (v = 0) to near (v = 1)
+      ctx.fillStyle = '#4c5260';
+      ctx.beginPath(); ctx.moveTo(2 * cx - edge(0), top); ctx.lineTo(edge(0), top); ctx.lineTo(edge(1), h); ctx.lineTo(2 * cx - edge(1), h); ctx.fill();
+      ctx.fillStyle = '#9fd0f2'; ctx.fillRect(0, 0, w, top);
+      ctx.fillStyle = '#d9d6c8';
+      for (let i = 0; i < 5; i++) {
+        const v0 = ((i + (moving ? t * 1.6 : 0)) % 5) / 5, v1 = Math.min(1, v0 + 0.09);
+        const y0 = top + (h - top) * v0 * v0, y1 = top + (h - top) * v1 * v1;
+        for (const s of [-1, 1]) {
+          const x0 = cx + s * (edge(v0 * v0) - cx) * 0.34, x1 = cx + s * (edge(v1 * v1) - cx) * 0.34, lw = 1 + v0 * 4;
+          ctx.beginPath(); ctx.moveTo(x0 - lw, y0); ctx.lineTo(x0 + lw, y0); ctx.lineTo(x1 + lw * 1.2, y1); ctx.lineTo(x1 - lw * 1.2, y1); ctx.fill();
+        }
+      }
+
+      const size = Math.min(w / 3, h / 2.3), ground = h * 0.84;
+      let x = cx, y = ground, p = { pose: 'run', t, phase: t * 11 };
+      if (pose === 'run') { p.lean = Math.cos(t * 1.1) * 0.13; x += Math.sin(t * 1.1) * size * 0.5; }
+      else if (pose === 'roll') Object.assign(p, { pose: 'roll', roll: t * 14 });
+      else if (pose === 'sit') p.pose = 'sit';
+      else if (pose === 'fly') {
+        const up = Math.sin(t * 1.3);
+        y -= size * (0.62 + up * 0.14);
+        x += Math.sin(t * 0.9) * size * 0.4;
+        Object.assign(p, { pose: 'fly', phase: t * 10, rise: Math.cos(t * 1.3) * 0.6, lean: Math.cos(t * 0.9) * 0.2 });
+      }
+      else if (pose === 'jump') {
+        const j = hop(t, 0.7, 0.6);
+        y -= j.up * size * 1.1;
+        Object.assign(p, { pose: j.air ? 'air' : 'run', rise: j.rise, squash: j.air ? 0 : Math.exp(-j.since * 11) });
+      }
+      const high = (ground - y) / size;
+      ctx.fillStyle = `rgba(8,10,30,${0.28 - high * 0.12})`;
+      ctx.beginPath(); ctx.ellipse(x, ground + size * 0.02, size * (0.42 - high * 0.1), size * 0.09, 0, 0, TAU); ctx.fill();
+      Mimi.paint(ctx, Mimi.back(p), { x, y, size, outline: LINE, ow: 3.3 });
+    },
+
+    front(ctx, w, h, t, pose) {
+      const ground = h * 0.8, size = Math.min(w / 2.7, h / 1.75);
+      const wall = ctx.createLinearGradient(0, 0, 0, ground);
+      wall.addColorStop(0, '#f3d9b0'); wall.addColorStop(1, '#e9bf94');
+      ctx.fillStyle = wall; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#8a5a3c'; ctx.fillRect(0, ground - size * 0.1, w, h);
+      ctx.fillStyle = '#2f4f9a'; ctx.beginPath(); ctx.ellipse(w / 2, ground + size * 0.04, size * 1.25, size * 0.2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b3423f'; ctx.beginPath(); ctx.ellipse(w / 2, ground + size * 0.04, size * 1.1, size * 0.155, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(30,10,20,.28)'; ctx.beginPath(); ctx.ellipse(w / 2, ground + size * 0.02, size * 0.5, size * 0.07, 0, 0, TAU); ctx.fill();
+      const p = pose === 'run' ? { pose: 'run', phase: t * 9 } : { t, blink: t % 3.4 < 0.13 };
+      Mimi.paint(ctx, Mimi.front(p), { x: w / 2 - (pose === 'run' ? 0 : size * 0.1), y: ground, size: pose === 'run' ? size * 0.82 : size, outline: LINE, ow: 2.2 });
+    },
+  };
+
+  const FACES = { smile: {}, blink: { blink: true }, gasp: { mouth: 'open', wide: true }, dizzy: { dizzy: true } };
+  function drawFaces(el, pose) {
+    el.querySelectorAll('svg').forEach((svg, i) => {
+      svg.innerHTML = Mimi.svg(Mimi.face(FACES[pose]), { x: 60, y: 67, size: 128, outline: LINE, ow: 2.4, id: 'face' + i });
+    });
+  }
+
+  /* ---------------------------------------------------------------- wiring */
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const painters = [];
+  let clock = 0.3;
+
+  document.querySelectorAll('.view').forEach((el) => {
+    const view = el.dataset.view, canvas = el.querySelector('canvas');
+    let pose = el.querySelector('[aria-pressed="true"]').dataset.pose;
+    const paint = () => {
+      if (!canvas) { drawFaces(el, pose); return; }
+      const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (!w || !h) return;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stages[view](ctx, w, h, clock, pose);
+    };
+    if (canvas) painters.push(paint);
+    el.querySelectorAll('button[data-pose]').forEach((b) => b.addEventListener('click', () => {
+      pose = b.dataset.pose;
+      el.querySelectorAll('button[data-pose]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      paint();
+    }));
+    paint();
+  });
+
+  function frame(now) {
+    clock = now / 1000;
+    for (const paint of painters) paint();
+    requestAnimationFrame(frame);
+  }
+  if (still) addEventListener('resize', () => painters.forEach((p) => p()));
+  else requestAnimationFrame(frame);
+
+  // the model next to its reference, and the palette it is painted with
+  document.getElementById('hero').innerHTML =
+    '<rect width="240" height="240" fill="#e9bf94"/><rect y="186" width="240" height="54" fill="#8a5a3c"/>'
+    + '<ellipse cx="120" cy="206" rx="104" ry="22" fill="#2f4f9a"/><ellipse cx="120" cy="206" rx="92" ry="17" fill="#b3423f"/>'
+    + '<ellipse cx="124" cy="204" rx="62" ry="9" fill="rgb(30 10 20 / .28)"/>'
+    + Mimi.svg(Mimi.front({ t: 0.2 }), { x: 108, y: 202, size: 150, id: 'hero' });
+
+  const NAMES = { cream: 'Coat', shade: 'Coat in shadow', white: 'Paws', seal: 'Mask, ears, tail', sealHi: 'Fluff highlight', smoke: 'Socks, mask edge',
+    pink: 'Ears, toe beans', iris: 'Eyes', irisHi: 'Eye shine', collar: 'Collar', tag: 'Fish tag', line: 'Outline' };
+  document.getElementById('swatches').innerHTML = Object.keys(NAMES).map((k) =>
+    `<li><i style="background:${Mimi.colors[k]}"></i><span>${NAMES[k]}<code>${Mimi.colors[k]}</code></span></li>`).join('');
+})();
+</script>
+</body>
+</html>

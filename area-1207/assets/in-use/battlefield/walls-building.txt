@@ -1,0 +1,9 @@
+All 16 wall panels are repainted in place to match the exact positions, dimensions, and 2:1 slopes of walls-building-template.png on flat #FF00FF:
+
+Row 1: Concrete (with panel seams and amber line), Plaster
+
+Row 2: Window, Broken window
+
+Row 3: Closed door, Open door (magenta through the doorway)
+
+Row 4: Plank wall, Low dry-stone wall

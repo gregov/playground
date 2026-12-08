@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#101536">
+  <meta name="description" content="Coach a youth volleyball team through a season: pick your six, read the opponent, and find the right words when the pressure rises.">
+  <title>Esprit d'Équipe: Volleyball Tactics</title>
+  <script>
+    // This is the game's source page: it loads TypeScript, which only Vite can serve. Vite replaces the
+    // placeholder below when it serves or builds the page. If the placeholder is still there, the folder is
+    // being served as plain files (as the playground does), so send the visitor to the built game in dist/.
+    if ('%MODE%'.charAt(0) === '%') {
+      var folder = location.pathname.replace(/[^/]*\.html?$/, '');
+      location.replace(folder + (folder.slice(-1) === '/' ? '' : '/') + 'dist/' + location.search + location.hash);
+    }
+  </script>
+  <link rel="icon" href="/favicon.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <style>
+    html, body { height: 100%; margin: 0; background: #101536; overflow: hidden; }
+    body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: none; }
+    #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #game canvas { display: block; outline: none; }
+    noscript { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font: 600 18px system-ui, sans-serif; }
+    /* The game is laid out wide. Held upright, a phone would show it too small to read: ask for a turn instead. */
+    #turn { display: none; position: fixed; inset: 0; z-index: 10; background: #101536; color: #fff; text-align: center;
+      flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px;
+      font: 700 20px/1.35 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+    #turn svg { width: 84px; height: 84px; animation: turn 2.4s ease-in-out infinite; }
+    #turn small { font-weight: 500; font-size: 16px; color: #b9c0ea; }
+    @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) and (max-width: 640px) { #turn { display: flex; } }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="turn" role="status">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffd23f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
+    <span>Turn your phone sideways to play<br><small>Tourne ton téléphone pour jouer</small></span>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

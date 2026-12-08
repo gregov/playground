@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04070a">
+  <meta name="description" content="The player's manual for Area 1207: the world map and interceptions, the base, research and the workshop, and squad tactics on the ground.">
+  <title>Area 1207: the player's manual</title>
+  <script>
+    // As in index.html: served as plain files, with no Vite to put the manual in, go to the built page in dist/.
+    if ('%MODE%'.charAt(0) === '%') {
+      var folder = location.pathname.replace(/[^/]*\.html?$/, '');
+      location.replace(folder + (folder.slice(-1) === '/' ? '' : '/') + 'dist/manual.html' + location.search + location.hash);
+    }
+  </script>
+  <link rel="icon" id="icon" href="data:,">
+</head>
+<body>
+  <header class="bar"><b>Area 1207</b><span>The player's manual</span><a href="#contents">Contents</a></header>
+  <div class="layout">
+    <!-- the chapters and the text come from docs/manual.md, put in when the page is served or built -->
+    <nav class="toc" aria-label="Chapters"><!--contents--></nav>
+    <article><!--manual--></article>
+  </div>
+  <script type="module" src="/src/manual.ts"></script>
+</body>
+</html>

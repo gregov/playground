@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aurora Volley</title>
+  <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage" data-screen="menu">
+    <canvas id="game" width="960" height="540" aria-label="Aurora Volley playfield"></canvas>
+
+    <div class="toast-wrap"><div class="toast" id="toast" role="status"></div></div>
+
+    <a id="home" href="../index.html" aria-label="All games" title="All games" draggable="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>      <!-- back to the list of games -->
+    <button id="full" type="button" data-fullscreen></button>      <!-- its icon comes from fullscreen.js -->
+
+    <div class="hud">
+      <div class="card p1">
+        <span class="who">Red</span>
+        <span class="pts" id="score0">0</span>
+        <span class="pips" id="pips0" title="Touches left"><i></i><i></i><i></i></span>
+      </div>
+      <div class="mid">
+        <span id="rule">First to 11 · win by 2</span>
+        <small><b>P</b> pause · <b>M</b> sound <span id="sound">on</span> · <b>F</b> full screen</small>
+      </div>
+      <div class="card p2">
+        <span class="who">Blue</span>
+        <span class="pts" id="score1">0</span>
+        <span class="pips" id="pips1" title="Touches left"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+
+    <div class="overlay">
+      <section class="panel menu">
+        <h1>Aurora Volley</h1>
+        <p class="tag">Keep the ball off your ice. Three touches per side, first to <span class="target">11</span> wins.</p>
+        <div class="controls">
+          <div class="side p1">
+            <h2>Red</h2>
+            <div class="keys">
+              <kbd class="up">W</kbd>
+              <kbd class="left">A</kbd>
+              <kbd class="right">D</kbd>
+            </div>
+            <p>A / D move · W jump</p>
+          </div>
+          <div class="side p2">
+            <h2>Blue</h2>
+            <div class="keys">
+              <kbd class="up">↑</kbd>
+              <kbd class="left">←</kbd>
+              <kbd class="right">→</kbd>
+            </div>
+            <p>← / → move · ↑ jump</p>
+          </div>
+        </div>
+        <button class="cta" id="play" type="button">Press Space to play</button>
+        <p class="hint">Hold jump for a higher leap · <kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F</kbd> full screen</p>
+      </section>
+
+      <section class="panel pause">
+        <h2 class="big">Paused</h2>
+        <button class="cta" id="resume" type="button">Press Space to resume</button>
+      </section>
+
+      <section class="panel over">
+        <h2 class="big" id="overTitle">Red wins!</h2>
+        <p class="final" id="overScore">11 – 0</p>
+        <button class="cta" id="again" type="button">Press Space for a rematch</button>
+      </section>
+    </div>
+  </main>
+
+  <script src="../fullscreen.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

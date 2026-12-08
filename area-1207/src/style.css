@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+/* A screen with little height, such as a phone on its side: the panels shrink to leave room for the map. */
+@custom-variant short (@media (max-height: 520px));
+
+/* The palette of an old tactical terminal: dark panels, phosphor green text, amber and red for what matters. */
+@theme {
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --color-void: #04070a;
+  --color-panel: #111916;
+  --color-panel-hi: #1b2722;
+  --color-well: #080d0b;
+  --color-edge-hi: #4a6453;
+  --color-edge-lo: #050807;
+  --color-phos: #8dfba0;
+  --color-phos-dim: #5a9469;
+  --color-amber: #ffb23f;
+  --color-alert: #ff6b5a;
+  --color-ice: #7fe9ff;
+}
+
+/* A raised panel: light on the top and left edges, dark on the other two. */
+@utility bevel {
+  background-color: var(--color-panel);
+  border: 2px solid;
+  border-color: var(--color-edge-hi) var(--color-edge-lo) var(--color-edge-lo) var(--color-edge-hi);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #0006;
+}
+
+/* A sunken well, for bars and read-outs. */
+@utility bevel-in {
+  background-color: var(--color-well);
+  border: 2px solid;
+  border-color: var(--color-edge-lo) var(--color-edge-hi) var(--color-edge-hi) var(--color-edge-lo);
+}
+
+/* Faint horizontal lines, like a cathode-ray screen. */
+@utility scanlines {
+  background-image: repeating-linear-gradient(to bottom, #0000 0 2px, #0004 2px 3px);
+}
+
+@utility pixelated {
+  image-rendering: pixelated;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-void);
+    overscroll-behavior: none;
+  }
+
+  body {
+    font-family: var(--font-mono);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+  }
+
+  input {
+    user-select: text;
+  }
+
+  #view {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  #hud,
+  #world,
+  #base,
+  #guide,
+  #shell {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  noscript {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--color-phos);
+  }
+}
+
+@layer components {
+  .btn {
+    background-color: var(--color-panel);
+    border: 2px solid;
+    border-color: var(--color-edge-hi) var(--color-edge-lo) var(--color-edge-lo) var(--color-edge-hi);
+    box-shadow: 0 0 0 1px #000;
+    color: var(--color-phos);
+    font: inherit;
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 7px 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn:hover:not(:disabled) {
+    background-color: var(--color-panel-hi);
+    color: #d6ffdd;
+  }
+
+  .btn:active:not(:disabled),
+  .btn[aria-pressed="true"] {
+    border-color: var(--color-edge-lo) var(--color-edge-hi) var(--color-edge-hi) var(--color-edge-lo);
+    background-color: var(--color-well);
+    padding: 8px 8px 6px 10px;
+  }
+
+  .btn[aria-pressed="true"] {
+    color: var(--color-amber);
+  }
+
+  .btn:disabled {
+    color: #3b5744;
+    cursor: default;
+  }
+
+  .btn:focus-visible {
+    outline: 1px dashed var(--color-amber);
+    outline-offset: 1px;
+  }
+
+  .btn-go {
+    color: var(--color-amber);
+  }
+
+  /* One place in a kit, on a roster row: a small sunken box with what is in it, faint when it is empty, red when the
+     shelves cannot fill it. */
+  .kit-cell {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-well);
+    border: 1px solid #22342a;
+    font-size: 8px;
+    letter-spacing: 0;
+    color: var(--color-phos-dim);
+  }
+
+  /* drawn at twice the size it is shown, and let down smoothly: sharp on any screen */
+  .kit-cell img {
+    width: 28px;
+    height: 28px;
+  }
+
+  button.kit-cell {
+    padding: 0;
+    cursor: pointer;
+  }
+
+  button.kit-cell:hover {
+    border-color: var(--color-edge-hi);
+  }
+
+  .kit-cell[aria-pressed="true"] {
+    outline: 1px solid var(--color-amber);
+    outline-offset: 1px;
+  }
+
+  .kit-cell.empty {
+    border-style: dashed;
+    border-color: #1a2620;
+    background-color: transparent;
+  }
+
+  .kit-cell.short {
+    border-color: var(--color-alert);
+    box-shadow: inset 0 0 0 1px #ff6b5a55;
+  }
+
+  /* A colour to pick for an operative. */
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--color-edge-lo);
+    box-shadow: 0 0 0 1px #000;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .swatch[aria-pressed="true"] {
+    border-color: #fff;
+  }
+
+  /* The player's manual, in the archive: its own page's look (manual.css), kept to this pane, a size smaller. */
+  .manual-pane {
+    color: #cfe6d4;
+    font: 14px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .manual-pane h1,
+  .manual-pane h2,
+  .manual-pane h3,
+  .manual-pane h4 {
+    font-family: var(--font-mono);
+    font-weight: normal;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .manual-pane h1 { margin: 0.25rem 0 1rem; font-size: 18px; letter-spacing: 0.12em; color: var(--color-amber); }
+  .manual-pane h2 { margin: 2.5rem 0 0.9rem; padding-bottom: 0.4rem; border-bottom: 1px solid #22332a; font-size: 15px; letter-spacing: 0.12em; color: var(--color-amber); }
+  .manual-pane h3 { margin: 1.8rem 0 0.5rem; font-size: 12px; letter-spacing: 0.1em; color: var(--color-ice); }
+  .manual-pane h4 { margin: 1.3rem 0 0.4rem; font-size: 12px; letter-spacing: 0.08em; color: var(--color-phos); }
+  .manual-pane p,
+  .manual-pane ul,
+  .manual-pane ol { margin: 0 0 0.9rem; }
+  .manual-pane ul,
+  .manual-pane ol { padding-left: 1.4rem; list-style: revert; }
+  .manual-pane li { margin: 0.25rem 0; }
+  .manual-pane li::marker { color: var(--color-phos-dim); }
+  .manual-pane strong { font-weight: 600; color: var(--color-phos); }
+  .manual-pane em { color: #eaf7ec; }
+  .manual-pane a { color: var(--color-ice); text-decoration: underline; text-decoration-color: #7fe9ff66; text-underline-offset: 2px; }
+  .manual-pane code { padding: 0.05em 0.35em; border: 1px solid #22332a; background: var(--color-well); font: 0.9em var(--font-mono); color: var(--color-amber); }
+  .manual-pane figure { margin: 1.2rem 0 1.4rem; }
+  .manual-pane figure img { display: block; max-width: 100%; height: auto; border: 1px solid #22332a; background: var(--color-well); image-rendering: pixelated; }
+  .manual-pane figcaption { margin-top: 0.4rem; font-size: 0.9em; color: var(--color-phos-dim); }
+  .manual-pane hr { display: none; }
+  .manual-pane .table {
+    margin: 0 0 1.1rem;
+    overflow-x: auto;
+    border: 2px solid;
+    border-color: var(--color-edge-lo) var(--color-edge-hi) var(--color-edge-hi) var(--color-edge-lo);
+    background: var(--color-well);
+  }
+  .manual-pane table { width: 100%; border-collapse: collapse; font: 12px/1.45 var(--font-mono); }
+  .manual-pane th,
+  .manual-pane td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #22332a; text-align: left; vertical-align: top; }
+  .manual-pane th { background: var(--color-panel); font-size: 10px; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-phos); }
+  .manual-pane td:first-child { color: #eaf7ec; }
+  .manual-pane tbody tr:last-child td { border-bottom: 0; }
+
+  /* A line of text that slides in over the map, stays a moment and fades. */
+  .banner {
+    animation: banner 2.6s ease-out forwards;
+  }
+
+  .log-line {
+    animation: log-line 7s linear forwards;
+  }
+}
+
+@keyframes banner {
+  0% { opacity: 0; transform: translateY(8px); letter-spacing: 0.6em; }
+  12% { opacity: 1; transform: none; letter-spacing: 0.3em; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes log-line {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner { animation-duration: 2.6s; animation-timing-function: step-end; }
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#141a3a">
+<title>Run, Kitty, Run!</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Faces and icons, reused by the HUD and the menus -->
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <symbol id="face-cat" viewBox="0 0 120 112"></symbol>      <!-- Mimi: filled in from the shared model when the game boots -->
+
+  <symbol id="face-dog" viewBox="0 0 130 128">
+    <g stroke="#5a5c78" stroke-width="3" stroke-linejoin="round" fill="#1d1d26">
+      <path d="M20 50 27 6 54 36Z"/>
+      <path d="M110 50 103 6 76 36Z"/>
+      <path d="M65 22C98 22 114 40 112 64C111 80 104 88 96 92H34C26 88 19 80 18 64C16 40 32 22 65 22Z"/>
+    </g>
+    <path d="M29 40 31 19 43 34ZM101 40 99 19 87 34Z" fill="#3b2f3c"/>
+    <ellipse cx="43" cy="66" rx="12" ry="9" fill="#ffb52e" opacity=".3"/>
+    <ellipse cx="43" cy="66" rx="7.5" ry="5.5" fill="#ffc94a"/>
+    <circle cx="44.5" cy="66.5" r="2.7" fill="#14060a"/>
+    <ellipse cx="87" cy="66" rx="12" ry="9" fill="#ffb52e" opacity=".3"/>
+    <ellipse cx="87" cy="66" rx="7.5" ry="5.5" fill="#ffc94a"/>
+    <circle cx="85.5" cy="66.5" r="2.7" fill="#14060a"/>
+    <path d="M24 50 58 61 56 67 26 60ZM106 50 72 61 74 67 104 60Z" fill="#2b2b37"/>
+    <path d="M42 96Q65 106 88 96L84 116Q65 127 46 116Z" fill="#6e1626" stroke="#08080c" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M55 113Q65 105 75 113Q72 125 65 125Q58 125 55 113Z" fill="#f0708a"/>
+    <path d="M38 70Q65 60 92 70L99 96Q65 106 31 96Z" fill="#2b2b37" stroke="#5a5c78" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M46 98 53 100 50 111ZM84 98 77 100 80 111ZM57 102 62 102 59.5 108ZM68 102 73 102 70.5 108Z" fill="#fff"/>
+    <path d="M52 68H78Q82 78 65 86Q48 78 52 68Z" fill="#08080c"/>
+    <ellipse cx="59" cy="72" rx="4" ry="2" fill="#3d3e52"/>
+    <path d="M65 86V100" stroke="#08080c" stroke-width="2.5"/>
+  </symbol>
+
+  <symbol id="icon-fish" viewBox="0 0 34 22">
+    <path d="M10 11 1 3V19Z" fill="#ff9a1f" stroke="#8a4a0c" stroke-width="1.5" stroke-linejoin="round"/>
+    <ellipse cx="20" cy="11" rx="12" ry="8" fill="#ffb52e" stroke="#8a4a0c" stroke-width="1.5"/>
+    <ellipse cx="21" cy="14" rx="8" ry="3" fill="#ffe08a"/>
+    <circle cx="26" cy="9" r="2.6" fill="#fff"/>
+    <circle cx="26.6" cy="9" r="1.3" fill="#3a2a26"/>
+  </symbol>
+</svg>
+
+<main id="stage" data-screen="title">
+  <canvas id="game" aria-label="Run, Kitty, Run! A cat runs down a street, chased by a huge dog."></canvas>
+
+  <a id="home-btn" href="../index.html" aria-label="All games" title="All games" draggable="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>      <!-- back to the list of games -->
+  <button id="full-btn" type="button" data-fullscreen></button>      <!-- its icon comes from fullscreen.js -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="score"><span class="label">Score</span><span id="score">0</span></div>
+      <div class="fish"><svg aria-hidden="true"><use href="#icon-fish"/></svg><span id="fish" aria-label="Fish">0</span></div>
+      <div class="chip" id="magnet" hidden><span>Magnet</span><i id="magnet-bar"></i></div>
+      <div class="chip" id="shield" hidden><span>Bubble</span><i id="shield-bar"></i></div>
+      <div class="chip" id="wings" hidden><span>Wings</span><i id="wings-bar"></i></div>
+    </div>
+    <div class="chase" id="chase" role="img" aria-label="How close Nero is">
+      <svg class="dog" aria-hidden="true"><use href="#face-dog"/></svg>
+      <svg class="cat" aria-hidden="true"><use href="#face-cat"/></svg>
+    </div>
+    <div class="hud-right">
+      <button id="mute-btn" type="button" aria-label="Sound" aria-pressed="false">♪</button>
+      <button id="pause-btn" type="button" aria-label="Pause"><i></i><i></i></button>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+
+  <section class="overlay title">
+    <div class="top">
+      <p class="kicker">A street chase</p>
+      <div class="marquee">
+        <svg class="portrait" aria-hidden="true"><use href="#face-cat"/></svg>
+        <h1 class="logo"><span>Run,</span> <span class="kitty">Kitty,</span> <span>Run!</span></h1>
+        <svg class="portrait" aria-hidden="true"><use href="#face-dog"/></svg>
+      </div>
+      <p class="story">Mimi the Persian has woken Nero, the biggest dog in town. Dodge buses and trams,
+        jump the bushes, climb over the roofs, dash through houses and fly up into the clouds.
+        Just don't let him catch you!</p>
+      <button class="cta" id="start-btn" type="button"><span class="for-keys">Press Enter to run</span><span class="for-touch">Tap to run</span></button>
+    </div>
+    <div class="foot">
+      <div class="keys">
+        <div><kbd>←</kbd><kbd>→</kbd><span>Change lane</span></div>
+        <div><kbd>↑</kbd><span>Jump</span></div>
+        <div><kbd>↓</kbd><span>Roll</span></div>
+        <div><kbd>P</kbd><span>Pause</span><kbd>M</kbd><span>Sound</span></div>
+        <div><kbd>F</kbd><span>Full screen</span></div>
+      </div>
+      <p class="swipes">Swipe left or right to change lane, up to jump, down to roll.</p>
+      <p class="best" id="best"></p>
+      <a class="back" href="../index.html">← All games</a>
+    </div>
+  </section>
+
+  <section class="overlay paused">
+    <h2 class="logo small">Paused</h2>
+    <button class="cta" id="resume-btn" type="button"><span class="for-keys">Press P to carry on</span><span class="for-touch">Tap to carry on</span></button>
+    <a class="back" href="../index.html">← All games</a>
+  </section>
+
+  <section class="overlay over">
+    <svg class="portrait" aria-hidden="true"><use href="#face-dog"/></svg>
+    <p class="kicker">Nero caught up</p>
+    <h2 class="logo small">Gotcha!</h2>
+    <p class="new-best" id="new-best" hidden>New best!</p>
+    <dl class="results">
+      <div><dt>Score</dt><dd id="final-score">0</dd></div>
+      <div><dt>Fish</dt><dd id="final-fish">0</dd></div>
+      <div><dt>Distance</dt><dd id="final-dist">0 m</dd></div>
+      <div><dt>Best</dt><dd id="final-best">0</dd></div>
+    </dl>
+    <button class="cta" id="again-btn" type="button"><span class="for-keys">Press Enter to run again</span><span class="for-touch">Tap to run again</span></button>
+    <a class="back" href="../index.html">← All games</a>
+  </section>
+</main>
+
+<script src="../mimi-cat/mimi.js"></script>
+<script src="../fullscreen.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/world.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

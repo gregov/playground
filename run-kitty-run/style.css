@@ -1,0 +1,249 @@
+/* Run, Kitty, Run! — the canvas fills the window; the HUD and menus sit on top of it. */
+
+:root {
+  color-scheme: dark;
+  --ink: #fffdf6;
+  --navy: #141a3a;
+  --sun: #ffd23f;
+  --sun-deep: #c98f12;
+  --coral: #ff6b5e;
+  --round: "Arial Rounded MT Bold", ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --plain: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; overflow: hidden; background: #0b1030; }
+
+body {
+  color: var(--ink);
+  font-family: var(--round);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.defs { position: absolute; }
+
+#stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+
+#game { display: block; width: 100%; height: 100%; }
+
+/* ---------- HUD ---------- */
+#hud {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+  opacity: 0; transition: opacity .3s;
+}
+
+#stage[data-screen="run"] #hud,
+#stage[data-screen="paused"] #hud { opacity: 1; }
+
+.hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1 1 0; min-width: 0; }
+
+.score { display: flex; flex-direction: column; line-height: 1; text-shadow: 0 2px 0 rgb(20 26 58 / .6), 0 0 14px rgb(20 26 58 / .35); }
+.score .label { font-size: .68rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; opacity: .9; }
+#score { font-size: clamp(1.7rem, 4.6vw, 2.7rem); font-weight: 900; font-variant-numeric: tabular-nums; }
+
+.fish {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 13px 4px 9px;
+  border-radius: 99px;
+  background: rgb(20 26 58 / .6);
+  font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.fish svg { width: 28px; height: 18px; }
+
+.chip {
+  position: relative; overflow: hidden;
+  padding: 4px 13px;
+  border-radius: 99px;
+  background: rgb(20 26 58 / .6);
+  font-size: .85rem; font-weight: 800; letter-spacing: .04em;
+}
+.chip[hidden] { display: none; }
+.chip span { position: relative; z-index: 1; }
+.chip i { position: absolute; inset: 0; background: #2f9fe0; transform-origin: left center; }
+#shield i { background: #23a877; }
+#wings i { background: #d98a1c; }
+
+/* Nero's face slides towards Kitty's as he closes in */
+.chase { position: relative; flex: 0 1 300px; height: 44px; --gap: 1; }
+.chase::before {
+  content: ""; position: absolute; left: 22px; right: 22px; top: 50%;
+  height: 6px; margin-top: -3px; border-radius: 3px;
+  background: rgb(20 26 58 / .5);
+}
+.chase svg { position: absolute; top: 2px; width: 40px; height: 40px; filter: drop-shadow(0 2px 0 rgb(20 26 58 / .5)); }
+.chase .cat { right: 0; }
+.chase .dog { left: calc((100% - 86px) * (1 - var(--gap))); transition: left .15s linear; }
+.chase.close .dog { animation: snap .3s ease-in-out infinite alternate; }
+.chase.close::before { background: rgb(226 59 59 / .75); }
+@keyframes snap { to { transform: scale(1.18) rotate(-7deg); } }
+
+.hud-right { display: flex; justify-content: flex-end; gap: 8px; flex: 1 1 0; }
+.hud-right button, #full-btn, #home-btn {
+  pointer-events: auto;
+  display: grid; place-items: center; grid-auto-flow: column; gap: 4px;
+  width: 42px; height: 42px;
+  border: 0; border-radius: 50%;
+  background: rgb(20 26 58 / .6); color: var(--ink);
+  font: 900 1.15rem var(--round);
+  cursor: pointer;
+}
+.hud-right button:focus-visible, #full-btn:focus-visible, #home-btn:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+#pause-btn i { width: 5px; height: 15px; border-radius: 2px; background: currentColor; }
+#mute-btn[aria-pressed="true"] { color: rgb(255 253 246 / .4); text-decoration: line-through; }
+
+/* full screen keeps the corner on every screen, menus included; sound and pause make room for it */
+#full-btn {
+  position: absolute; z-index: 1;
+  top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
+}
+#full-btn[hidden] { display: none; }
+#full-btn svg { width: 22px; height: 22px; }
+#full-btn:not([hidden]) ~ #hud .hud-right { padding-right: 50px; }
+
+/* back to the list of games: in the opposite corner, on every screen too; the score makes room for it */
+#home-btn {
+  position: absolute; z-index: 1;
+  top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
+}
+#home-btn svg { width: 22px; height: 22px; }
+.hud-left { padding-left: 50px; }
+
+#toast {
+  position: absolute; left: 50%; top: 21%;
+  padding: .45em 1.1em;
+  border: 2px solid var(--sun); border-radius: 99px;
+  background: rgb(20 26 58 / .88);
+  font-size: clamp(1.05rem, 3.4vw, 1.5rem); font-weight: 800; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, 10px) scale(.92);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+kbd {
+  display: inline-block; min-width: 1.9em; margin: 0 .12em; padding: .12em .5em;
+  border: 2px solid rgb(255 253 246 / .8); border-bottom-width: 4px; border-radius: 7px;
+  background: rgb(20 26 58 / .65);
+  font: 800 .85em/1.4 var(--round); text-align: center;
+}
+
+/* ---------- menus ---------- */
+.overlay {
+  position: absolute; inset: 0;
+  display: none; flex-direction: column; align-items: center; gap: clamp(8px, 1.7vh, 16px);
+  padding: clamp(14px, 4.5vh, 52px) 20px 20px;
+  text-align: center;
+  overflow-y: auto;
+}
+
+#stage[data-screen="title"] .title,
+#stage[data-screen="paused"] .paused,
+#stage[data-screen="over"] .over { display: flex; }
+
+/* the title keeps the middle of the street clear, so Kitty and Nero can be seen waiting there */
+.title {
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgb(20 26 58 / .86) 0%, rgb(20 26 58 / .62) 34%, rgb(20 26 58 / 0) 58%, rgb(20 26 58 / 0) 78%, rgb(20 26 58 / .78) 100%);
+}
+.top, .foot { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.7vh, 16px); }
+.foot { gap: 6px; }
+.marquee { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2.4vw, 30px); }
+.marquee .portrait { width: clamp(52px, 9vw, 104px); height: clamp(50px, 8.6vw, 98px); }
+.paused, .over { justify-content: center; background: rgb(20 26 58 / .74); }
+
+.portrait { flex: none; width: clamp(64px, 13vh, 118px); height: clamp(60px, 12vh, 110px); filter: drop-shadow(0 4px 0 rgb(0 0 0 / .25)); }
+
+.kicker { color: var(--sun); font-size: .8rem; font-weight: 800; letter-spacing: .26em; text-transform: uppercase; }
+
+.logo {
+  font-size: clamp(2.5rem, 9vw, 5.4rem); font-weight: 900; line-height: .95; letter-spacing: -.01em;
+  text-shadow: 0 .06em 0 var(--navy), 0 .13em .25em rgb(0 0 0 / .4);
+  transform: rotate(-2deg);
+}
+.logo span { display: inline-block; }
+.logo .kitty { color: var(--sun); }
+.logo.small { font-size: clamp(2.2rem, 7vw, 4rem); }
+
+.story {
+  max-width: 46ch;
+  font-family: var(--plain); font-size: clamp(.92rem, 2.1vw, 1.08rem); line-height: 1.45;
+  text-shadow: 0 1px 3px rgb(0 0 0 / .55);
+}
+
+.cta {
+  flex: none;
+  margin: 4px 0;
+  padding: .7em 1.6em;
+  border: 0; border-radius: 99px;
+  background: var(--sun); color: var(--navy);
+  font: 900 clamp(1.05rem, 2.8vw, 1.35rem) var(--round);
+  box-shadow: 0 5px 0 var(--sun-deep), 0 12px 24px rgb(0 0 0 / .3);
+  cursor: pointer;
+  animation: hop 1.2s ease-in-out infinite;
+}
+.cta:active { animation: none; transform: translateY(3px); box-shadow: 0 2px 0 var(--sun-deep); }
+.cta:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@keyframes hop { 50% { transform: translateY(-4px); } }
+
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: .92rem; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+.keys div { display: inline-flex; align-items: center; gap: 5px; }
+.keys span + kbd { margin-left: .7em; }
+
+.swipes, .for-touch { display: none; }
+.swipes { font-family: var(--plain); font-size: .95rem; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+
+.best:empty { display: none; }
+.best { color: var(--sun); font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 var(--navy); }
+
+.back { color: var(--ink); font-family: var(--plain); font-size: .9rem; opacity: .85; text-decoration: none; }
+.back:hover, .back:focus-visible { opacity: 1; text-decoration: underline; }
+
+.new-best {
+  padding: .2em .9em;
+  border-radius: 99px;
+  background: var(--coral); color: #fff;
+  font-weight: 900; letter-spacing: .04em;
+  transform: rotate(-3deg);
+}
+.new-best[hidden] { display: none; }
+
+.results { display: grid; grid-template-columns: repeat(4, auto); gap: 8px clamp(14px, 4vw, 30px); }
+.results div { display: flex; flex-direction: column; align-items: center; }
+.results dt { font-size: .68rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .8; }
+.results dd { font-size: clamp(1.25rem, 4vw, 2rem); font-weight: 900; font-variant-numeric: tabular-nums; }
+
+@media (hover: none) {
+  .keys, .for-keys { display: none; }
+  .swipes { display: block; }
+  .for-touch { display: inline; }
+}
+
+@media (max-width: 640px) {
+  .marquee .portrait { display: none; }
+}
+
+@media (max-width: 520px) {
+  .results { grid-template-columns: repeat(2, auto); }
+  .chase { flex-basis: 150px; }
+  .chase svg { width: 34px; height: 34px; top: 5px; }
+  .chase .dog { left: calc((100% - 74px) * (1 - var(--gap))); }
+  /* no room for a third button beside the chase: during a run, full screen drops under sound and pause */
+  #stage[data-screen="run"] #full-btn, #stage[data-screen="paused"] #full-btn { top: calc(max(14px, env(safe-area-inset-top)) + 50px); }
+  #full-btn:not([hidden]) ~ #hud .hud-right { padding-right: 0; }
+  /* nor for the back button beside the score: the score goes under it */
+  .hud-left { padding-left: 0; padding-top: 50px; }
+}
+
+@media (max-height: 480px) {
+  .story, .portrait { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta, .chase.close .dog { animation: none; }
+}

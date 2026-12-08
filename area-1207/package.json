@@ -1,0 +1,23 @@
+{
+  "name": "area-1207",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Area 1207: a turn-based squad tactics game about a containment unit sent to survey a crash site.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.ts\"",
+    "assets": "node scripts/render-assets/render.mjs",
+    "art": "node scripts/import-art/import.mjs",
+    "figures": "node scripts/manual-figures/make.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

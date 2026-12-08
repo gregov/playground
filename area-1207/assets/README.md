@@ -1,0 +1,40 @@
+# Assets
+
+The game's sprites are cut from sheets drawn with an image model. `npm run art` reads the sheets in `in-use/`,
+brings each picture to the game's own size and packs them all into `src/art/atlas.png`. What has no picture
+(the markers over the map, the glow of a lamp) is drawn in code, as every sprite once was.
+
+| Folder | What is in it |
+| --- | --- |
+| `in-use/` | the sheets the game's art is cut from |
+| `reference/` | the designs the code-drawn aircraft follow |
+| `generated/` | written by `npm run assets`: every sprite and sound as the game shows it, to look at |
+
+## In use
+
+Listed in `scripts/import-art/sheets.ts`. After changing one, run `npm run art`, then `npm run build`.
+A `.txt` beside a sheet is the image model's note on it; `description.txt` is its note on the second batch. A
+`-template.png` beside a sheet is what it was painted over, made from the game's own sprites so that every
+piece has the exact shape the game needs; a `-prompt.txt` is what the image model was asked.
+
+| Sheet | Laid out | Gives the game |
+| --- | --- | --- |
+| `units/operative.webp` | 8 facings × 4 rows: standing, two walking, kneeling | the operatives; their orange is painted over in each one's colour |
+| `units/skitter.webp`, `warder.webp`, `drifter.webp` | 8 facings × 3 rows: standing, two walking | the hostiles |
+| `units/civilian.webp` | 8 facings × 3 rows | the townspeople; shirt and trousers painted over in eight colours |
+| `units/platform-cannon.webp`, `platform-rockets.webp` | 8 facings × 3 rows | the heavy weapon platforms |
+| `units/fallen.webp` | 6 kinds × 2 poses | the bodies |
+| `battlefield/floors.webp` | 5 × 4 | all the floors |
+| `battlefield/walls-building.webp` | 4 × 4: each wall north, then west | concrete, plaster, window, broken window, door, open door, plank, low stone; painted over its template |
+| `battlefield/hull-fence-hedge.webp` | 5 × 2: north along the top row, west along the bottom | their craft's hull, hatch and open hatch, the fence, the hedge; painted over its template |
+| `battlefield/ramps-stairs-earth.webp` | 5 in a row | the two ramps and the two stairs (climbing north, then west) and raised ground; painted over its template |
+| `battlefield/props.webp` | 4 × 4 | fourteen props. **Not used: the two stairs**, which do not climb a whole level |
+| `battlefield/nature.webp` | 4 × 3 | trees, bushes, cacti, palms, pine, rock. **Not used: the two ramps**, for the same reason |
+| `battlefield/cars-and-effects.webp` | 6 × 2 | six cars, fire, smoke. **Not used: the two glows**: the game's glow is light, drawn in code |
+| `battlefield/items.webp` | 5 × 4 | what lies on the ground: every piece of gear, and a pile of several. Each is brought to the width its prompt gives it, and kept four times as large too, for the archive |
+| `base/rooms.webp` | 12 rooms, the hangar 2 × 2 | the base's rooms |
+| `base/aircraft.webp` | 4, nose up | the aircraft in the hangars. They are not drawn after `reference/aircraft/` |
+
+A new sheet goes in `in-use/`, and the import is then taught its layout (`scripts/import-art/entry.ts`) before
+`npm run art` uses it. Pieces that have to join up on the grid (walls, ramps) are best painted over a template:
+the import fits each to the box of the sprite it was painted over, and says if one came out of shape.

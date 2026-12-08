@@ -1,0 +1,251 @@
+/* Pico the Squirrel — the canvas fills the window; the menus and thumb controls sit on top of it. */
+
+:root {
+  color-scheme: dark;
+  --ink: #fffdf3;
+  --pine: #123527;
+  --nut: #f7a83e;
+  --nut-deep: #b3661a;
+  --leaf: #b6e36d;
+  --round: "Arial Rounded MT Bold", ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --plain: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; overflow: hidden; background: #123527; }
+
+body {
+  color: var(--ink);
+  font-family: var(--round);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+#stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+
+#game { display: block; width: 100%; height: 100%; }
+
+/* ---------- the score line (lives, hazelnuts, powers), and the back, pause and full screen buttons ---------- */
+#hud {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  /* on the left, room for the back button */
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 calc(max(14px, env(safe-area-inset-left)) + 50px);
+  pointer-events: none;
+  opacity: 0; transition: opacity .3s;
+}
+#stage[data-screen="play"] #hud { opacity: 1; }
+
+#stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 38px; padding: 0 12px;
+  border-radius: 99px;
+  background: rgb(18 53 39 / .62);
+  font: 900 1.1rem/1 var(--round);
+}
+.heart { width: 21px; height: 19px; fill: #ff5d6c; stroke: #5a1220; stroke-width: 1.6; transition: transform .3s, fill .3s; }
+.heart.gone { fill: rgb(255 255 255 / .14); stroke: rgb(255 255 255 / .45); transform: scale(.8); }
+#nut-icon { width: 23px; height: 23px; }
+#nut-count { min-width: 1.2ch; font-variant-numeric: tabular-nums; }
+
+/* a power: its hazelnut, in a ring that empties as the power wears off */
+#powers { display: flex; gap: 6px; }
+.power {
+  --left: 1;
+  display: grid; place-items: center;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, rgb(18 53 39 / .9) 79%, transparent 81%),
+    conic-gradient(var(--glow) calc(var(--left) * 360deg), rgb(255 255 255 / .25) 0);
+}
+.power[hidden] { display: none; }
+.power img { width: 24px; height: 24px; }
+.power.ending { animation: blink .36s steps(2, jump-none) infinite; }
+@keyframes blink { to { opacity: .35; } }
+
+/* one line of news or advice, under the score line */
+#toast {
+  position: absolute; left: 50%; top: calc(max(14px, env(safe-area-inset-top)) + 50px);
+  width: max-content; max-width: min(92vw, 36rem);
+  padding: .5em 1.1em;
+  border-radius: 14px;
+  background: rgb(18 53 39 / .84);
+  font: 800 clamp(.9rem, 2.3vw, 1.08rem)/1.3 var(--round); text-align: center;
+  opacity: 0; transform: translate(-50%, -8px);
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+}
+#stage[data-screen="play"] #toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 560px) {           /* on a narrow screen the powers wrap on to a second line */
+  #toast { top: calc(max(14px, env(safe-area-inset-top)) + 98px); }
+}
+
+#pause-btn, #full-btn, #home-btn {
+  display: grid; place-items: center; grid-auto-flow: column; gap: 4px;
+  width: 42px; height: 42px;
+  border: 0; border-radius: 50%;
+  background: rgb(18 53 39 / .6); color: var(--ink);
+  cursor: pointer;
+}
+#stage[data-screen="play"] #pause-btn { pointer-events: auto; }
+#pause-btn:focus-visible, #full-btn:focus-visible, #home-btn:focus-visible { outline: 3px solid var(--nut); outline-offset: 2px; }
+#pause-btn i { width: 5px; height: 15px; border-radius: 2px; background: currentColor; }
+
+/* full screen keeps the corner on every screen, menus included; the pause button makes room for it */
+#full-btn {
+  position: absolute; z-index: 1;
+  top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
+}
+#full-btn[hidden] { display: none; }
+#full-btn svg { width: 22px; height: 22px; }
+#full-btn:not([hidden]) ~ #hud { padding-right: calc(max(16px, env(safe-area-inset-right)) + 50px); }
+
+/* back to the list of games: in the opposite corner, on every screen too */
+#home-btn {
+  position: absolute; z-index: 1;
+  top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+}
+#home-btn svg { width: 22px; height: 22px; }
+
+/* ---------- thumb controls ---------- */
+#touch {
+  position: absolute; inset: auto 0 0 0;
+  display: none; align-items: flex-end; justify-content: space-between;
+  padding: 0 max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+#pad, #jump-btn, #duck-btn {
+  pointer-events: auto;
+  touch-action: none;
+  border: 2px solid rgb(255 253 243 / .55);
+  background: rgb(18 53 39 / .42);
+  fill: var(--ink);
+}
+
+#pad {
+  display: flex;
+  width: clamp(150px, 38vw, 190px); height: clamp(72px, 18vw, 88px);
+  border-radius: 99px;
+}
+#pad svg { flex: 1; min-width: 0; height: 48%; align-self: center; opacity: .85; transition: transform .08s; }
+#pad[data-dir="-1"] .left, #pad[data-dir="1"] .right { opacity: 1; fill: var(--nut); transform: scale(1.15); }
+
+#thumbs { display: flex; align-items: flex-end; gap: clamp(8px, 2.5vw, 14px); }
+#jump-btn, #duck-btn { display: grid; place-items: center; border-radius: 50%; }
+#jump-btn { width: clamp(84px, 22vw, 104px); height: clamp(84px, 22vw, 104px); }
+#duck-btn { width: clamp(58px, 15vw, 70px); height: clamp(58px, 15vw, 70px); }
+#jump-btn svg, #duck-btn svg { width: 54%; opacity: .9; }
+#jump-btn.down, #duck-btn.down { background: rgb(247 168 62 / .7); transform: scale(.94); }
+
+kbd {
+  display: inline-block; min-width: 1.9em; margin: 0 .12em; padding: .12em .5em;
+  border: 2px solid rgb(255 253 243 / .8); border-bottom-width: 4px; border-radius: 7px;
+  background: rgb(18 53 39 / .65);
+  font: 800 .85em/1.4 var(--round); text-align: center;
+}
+
+/* ---------- menus ---------- */
+.overlay {
+  position: absolute; inset: 0;
+  display: none; flex-direction: column; align-items: center; gap: clamp(8px, 1.7vh, 16px);
+  padding: clamp(14px, 4.5vh, 52px) 20px 20px;
+  text-align: center;
+  overflow-y: auto;
+}
+
+#stage[data-screen="title"] .title,
+#stage[data-screen="paused"] .paused,
+#stage[data-screen="clear"] .clear,
+#stage[data-screen="over"] .over,
+#stage[data-screen="win"] .win { display: flex; }
+
+/* the title keeps the middle of the picture clear, so Pico can be seen waiting on his branch */
+.title {
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgb(18 53 39 / .9) 0%, rgb(18 53 39 / .66) 32%, rgb(18 53 39 / 0) 54%, rgb(18 53 39 / 0) 80%, rgb(18 53 39 / .8) 100%);
+}
+.top, .foot { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.7vh, 16px); }
+.foot { gap: 8px; }
+.paused, .clear, .over { justify-content: center; background: rgb(18 53 39 / .74); }
+/* the last screen keeps its middle clear, like the first: that is where Pico and his prize are */
+.win {
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgb(18 53 39 / .88) 0%, rgb(18 53 39 / .55) 22%, rgb(18 53 39 / 0) 36%, rgb(18 53 39 / 0) 76%, rgb(18 53 39 / .8) 100%);
+}
+
+.kicker { color: var(--leaf); font-size: .8rem; font-weight: 800; letter-spacing: .26em; text-transform: uppercase; }
+
+.logo {
+  font-size: clamp(2.6rem, 9vw, 5.4rem); font-weight: 900; line-height: .95; letter-spacing: -.01em;
+  text-shadow: 0 .06em 0 var(--pine), 0 .13em .25em rgb(0 0 0 / .4);
+  transform: rotate(-2deg);
+}
+.logo span { display: inline-block; }
+.logo .pico { color: var(--nut); }
+.logo .rest { font-size: .62em; }
+.logo.small { font-size: clamp(2.2rem, 7vw, 4rem); }
+
+.story {
+  max-width: 44ch;
+  font-family: var(--plain); font-size: clamp(.92rem, 2.1vw, 1.08rem); line-height: 1.45;
+  text-shadow: 0 1px 3px rgb(0 0 0 / .55);
+}
+
+.cta {
+  flex: none;
+  margin: 4px 0;
+  padding: .7em 1.6em;
+  border: 0; border-radius: 99px;
+  background: var(--nut); color: #3a1f0c;
+  font: 900 clamp(1.05rem, 2.8vw, 1.35rem) var(--round);
+  box-shadow: 0 5px 0 var(--nut-deep), 0 12px 24px rgb(0 0 0 / .3);
+  cursor: pointer;
+  animation: hop 1.2s ease-in-out infinite;
+}
+.cta:active { animation: none; transform: translateY(3px); box-shadow: 0 2px 0 var(--nut-deep); }
+.cta:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@keyframes hop { 50% { transform: translateY(-4px); } }
+
+.levels { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: .9rem; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+.levels[hidden] { display: none; }
+.levels button {
+  padding: .4em .9em;
+  border: 2px solid rgb(255 253 243 / .6); border-radius: 99px;
+  background: rgb(18 53 39 / .62); color: var(--ink);
+  font: 800 .9rem var(--round);
+  cursor: pointer;
+}
+.levels button[hidden] { display: none; }
+.levels button:hover, .levels button:focus-visible { border-color: var(--nut); outline: none; }
+
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: .92rem; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+.keys div { display: inline-flex; align-items: center; gap: 5px; }
+
+.thumbs, .for-touch { display: none; }
+.thumbs { max-width: 34ch; font-family: var(--plain); font-size: .95rem; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+
+.back { color: var(--ink); font-family: var(--plain); font-size: .9rem; opacity: .85; text-decoration: none; }
+.back:hover, .back:focus-visible { opacity: 1; text-decoration: underline; }
+
+/* touch screens swap the key hints for thumb controls */
+@media (hover: none) {
+  .keys, .for-keys { display: none; }
+  .thumbs { display: block; }
+  .for-touch { display: inline; }
+  #stage[data-screen="play"] #touch { display: flex; }
+}
+
+@media (max-height: 480px) {
+  .story { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta { animation: none; }
+}

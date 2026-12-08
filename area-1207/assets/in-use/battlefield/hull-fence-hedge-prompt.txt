@@ -1,0 +1,42 @@
+Repaint the attached template as a finished pixel-art sprite sheet for an isometric tactics game.
+
+The first attached image is the template: the game's own pieces, drawn plainly, on magenta. The
+second is a sheet already made for the same game: match its style, its level of detail and its
+colours.
+
+THE TEMPLATE IS EXACT
+These pieces have to fit together in the game, side by side on a grid, so their shapes must not
+change.
+- Keep every piece exactly where it is in the template, at exactly the same size and with exactly
+  the same outline: the same length, height, thickness and slope. Do not make a wall longer, lower,
+  taller or thicker, and do not make a slope steeper or gentler.
+- The edges that run across the template slope one pixel down for every two pixels across. Keep that
+  slope exactly.
+- Keep every detail where the template has it: doors, windows, openings and steps stay in the same
+  place and at the same size.
+- Change only what is inside the outlines: the materials, texture, shading and small details.
+- Keep the template's layout and the image's proportions. Add nothing between or round the pieces.
+
+STYLE
+- Pixel art at the template's pixel size: each square block of 6 x 6 image pixels in the template
+  is one pixel. Hard edges, no anti-aliasing, no blur, no gradients, no noise.
+- A one-pixel near-black outline (#0A0D11), drawn on the shape's own edge pixels, inside the
+  outline and never outside it.
+- Light comes from the upper left. Keep the template's light and dark: faces turned to the lower
+  left are lit, faces turned to the lower right are in shade, and tops are lightest.
+- Background: one flat colour, pure magenta #FF00FF, everywhere outside the pieces, including
+  through open doorways and between fence rails. No magenta or pink in the pieces.
+- No shadows, no floor and no ground under the pieces. No text, letters or numbers.
+- An original design that does not resemble any existing game, film or franchise.
+
+THIS SHEET
+Ten wall panels, 5 columns by 2 rows. Row 1 runs down to the right; row 2 has the same five running
+down to the left, and each must match the one above it.
+Columns: hull, hull door, open hull door, fence, hedge.
+- Hull: the plated alloy hull of a crashed alien craft. Dark slate plates (#2B3744, mid #465768,
+  highlight #6B7E91) with a seam of teal light (#6FF5DD) where the template has its line.
+- Hull door: the same hull with a closed double door and two small amber lights (#FFB23F).
+- Open hull door: the same doorway open, teal light along its frame, magenta through the opening.
+- Fence: a wooden rail fence, posts and two rails, weathered. Magenta between the rails.
+- Hedge: a dense clipped hedge (#4C8C3E, light #6FB553, dark #2D5929), with a flat clipped top and
+  sides.

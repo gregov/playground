@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Neon Whiskers</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="1920" height="1080" aria-label="Neon Whiskers game"></canvas>
+
+  <a id="home-btn" href="../index.html" aria-label="All games" title="All games" draggable="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>      <!-- back to the list of games -->
+  <button id="full-btn" type="button" data-fullscreen></button>      <!-- its icon comes from fullscreen.js -->
+  <div id="hud" class="hidden">
+    <div class="hud-side hud-left">
+      <div class="hud-score"><span class="label">Score</span><span id="score">0</span></div>
+      <div id="lives" aria-label="Lives"></div>
+    </div>
+    <div class="hud-center">
+      <div id="objective"></div>
+      <div id="timer" class="hidden"><div id="timer-bar"></div><span id="timer-text"></span></div>
+    </div>
+    <div class="hud-side hud-right">
+      <div id="night">Night 1</div>
+      <div id="badges" aria-label="Badges"></div>
+    </div>
+  </div>
+
+  <div id="banner" class="hidden"><h2 id="banner-title"></h2><p id="banner-sub"></p></div>
+  <div id="toast" class="hidden"></div>
+  <div id="flash"></div>
+
+  <section id="title" class="overlay">
+    <p class="kicker">A rooftop cat caper</p>
+    <h1 class="neon"><span>Neon</span> <span class="alt">Whiskers</span></h1>
+    <p class="story">Mimi has nine lives and one long night. Slip through six skylights,
+      earn every badge, then climb the Moon Tower before sunrise.</p>
+    <div class="keys">
+      <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
+      <div><kbd>↑</kbd><kbd>Space</kbd><span>Jump (hold for height)</span></div>
+      <div><kbd>↓</kbd><span>Enter · use · drop down</span></div>
+      <div><kbd>P</kbd><span>Pause</span><kbd>M</kbd><span>Mute</span><kbd>F</kbd><span>Full screen</span></div>
+    </div>
+    <button class="cta" id="start-btn">Press Enter to start</button>
+    <p class="best" id="best"></p>
+  </section>
+
+  <section id="pause" class="overlay hidden">
+    <h2 class="neon small"><span>Paused</span></h2>
+    <button class="cta" id="resume-btn">Press P to resume</button>
+  </section>
+
+  <section id="gameover" class="overlay hidden">
+    <p class="kicker">Out of lives</p>
+    <h2 class="neon small"><span class="alt">Game Over</span></h2>
+    <p class="story" id="final"></p>
+    <button class="cta" id="again-btn">Press Enter to play again</button>
+  </section>
+
+  <div id="touch" aria-hidden="true">
+    <div class="pad">
+      <button data-act="left">◀</button>
+      <button data-act="right">▶</button>
+    </div>
+    <div class="pad">
+      <button data-act="down">▼</button>
+      <button data-act="jump" class="big">▲</button>
+    </div>
+  </div>
+</main>
+
+<script src="../mimi-cat/mimi.js"></script>
+<script src="../fullscreen.js" data-turn="landscape"></script>
+<script src="js/engine.js"></script>
+<script src="js/cat.js"></script>
+<script src="js/rooftops.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/kennel.js"></script>
+<script src="js/fishing.js"></script>
+<script src="js/tower.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

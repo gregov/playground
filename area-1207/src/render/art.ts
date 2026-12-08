@@ -1,0 +1,258 @@
+/* The art drawn by hand. Sheets made with an image model (in assets/in-use/) are cut up, cleaned and brought to the
+ * game's own size by scripts/import-art (npm run art), which puts them all into one picture, src/art/atlas.png,
+ * and writes where each one lies into src/art/index.ts. Where the picture has a sprite, it takes the place of the
+ * one drawn in code (sprites.ts, baseView.ts); where it has none, or the picture cannot be loaded, the code's stays.
+ *
+ * The names below say which sprite serves which part of the game: they are shared with the import. */
+
+import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
+import { F, O, W } from '../engine/tiles.ts';
+import { ART } from '../art/index.ts';
+import { type Sprite, spriteOf } from './pix.ts';
+import type { Atlas } from './sprites.ts';
+
+const PICTURE = new URL('../art/atlas.png', import.meta.url).href;
+
+/** Floors: the picture, the floor it serves, and which of the floor's variants (all of them if none is given). */
+export const FLOOR_ART: readonly (readonly [name: string, floor: number, variant?: number])[] = [
+  ['concrete', F.Concrete], ['crop', F.Crop], ['dirt', F.Dirt], ['grass', F.Grass], ['meadow', F.Meadow],
+  ['leaves', F.Leaves], ['sand', F.Sand], ['scree', F.Scree], ['snow', F.Snow], ['scorch', F.Scorch],
+  ['road', F.Road], ['paving', F.Paving], ['stone', F.Stone], ['wood', F.Wood], ['roof', F.Roof],
+  ['hull', F.Hull, 0], ['hull-lit', F.Hull, 1], ['hull-roof', F.HullRoof], ['lift', F.Lift], ['pad', F.Pad],
+];
+/** Floors with no grain, so that every other tile can be the first one mirrored, and a field repeats less. */
+const ANY_WAY_ROUND = new Set(['grass', 'meadow', 'dirt', 'sand', 'snow', 'scree', 'leaves', 'scorch']);
+
+/** Walls: the picture (wall:name:N and wall:name:W) and the wall it serves. */
+export const WALL_ART: readonly (readonly [name: string, wall: number])[] = [
+  ['concrete', W.Concrete], ['plaster', W.Plaster], ['window', W.Window], ['window-broken', W.WindowBroken],
+  ['door', W.Door], ['door-open', W.DoorOpen], ['plank', W.Plank], ['stone-low', W.StoneLow],
+  ['hull', W.Hull], ['hull-door', W.HullDoor], ['hull-door-open', W.HullDoorOpen], ['fence', W.Fence], ['hedge', W.Hedge],
+];
+
+/** Objects: the picture, the object it serves, and how many pictures there are (object:name:0, :1...). An object
+ *  with more variants than pictures takes them in turn, mirrored the second time round. */
+export const OBJECT_ART: readonly (readonly [name: string, object: number, count: number])[] = [
+  ['barrel', O.Barrel, 1], ['crate', O.Crate, 1], ['hay', O.Hay, 1], ['bed', O.Bed, 1], ['table', O.Table, 1],
+  ['shelf', O.Shelf, 1], ['lamp', O.Lamp, 1], ['beacon', O.Beacon, 1], ['console', O.Console, 1], ['core', O.Core, 1],
+  ['lift-pad', O.LiftPad, 1], ['machine', O.Machine, 1], ['debris', O.Debris, 1], ['rubble', O.Rubble, 1],
+  ['bush', O.Bush, 2], ['cactus', O.Cactus, 2], ['palm', O.Palm, 2], ['pine', O.Pine, 1], ['rock', O.Rock, 1],
+  ['tree', O.Tree, 2], ['car', O.Car, 6],
+  ['ramp-n', O.RampN, 1], ['ramp-w', O.RampW, 1], ['stairs-n', O.StairsN, 1], ['stairs-w', O.StairsW, 1], ['earth', O.Earth, 1],
+];
+/** Objects lit on one side and shaded on the other, which a mirror would light from the wrong side: their pictures
+ *  are taken in turn, never mirrored. */
+const ONE_WAY_ROUND = new Set(['earth']);
+
+/** Things lying on the ground: the picture (item:name), and the kinds of thing it serves. The pile is for several
+ *  things in one place; a kind with no picture keeps the shape the code draws it as. */
+export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKind[]])[] = [
+  ['sidearm', ['sidearm']], ['carbine', ['carbine']], ['heavy-gun', ['heavyGun', 'platformCannon']],
+  ['launcher', ['launcher', 'platformLauncher']], ['beamer', ['beamer']],
+  ['needler', ['needler']], ['lance', ['lance']], ['charge-cell', ['needlerCharge', 'lanceCharge']],
+  ['clip', ['sidearmClip', 'carbineClip']], ['heavy-rounds', ['heavyAP', 'heavyHE', 'heavyIN', 'platformShell']],
+  ['rocket', ['rocket', 'platformRocket']], ['grenade', ['grenade']], ['smoke', ['smoke']], ['mine', ['mine']],
+  ['charge', ['charge']], ['medkit', ['medkit']], ['sensor', ['sensor']], ['psi-lens', ['psiLens']],
+  ['baton', ['baton']], ['pile', []],
+];
+
+/* Things on the ground are item:name, and item-large:name four times as large, for the archive.
+ * Units are named sheet:row:facing. The rows are the frames: 0 standing, 1 and 2 walking, and for operatives
+ * 3 kneeling. Bodies are fallen:kind:row (two poses); fire flames:0 and :1, smoke smoke:0 and :1; the base's
+ * rooms room:kind and its aircraft craft:kind, at twice the plan's scale. */
+
+let sheet: { data: Uint8ClampedArray; width: number } | null = null;
+
+/** Loads the picture. Until it has loaded (and if it cannot be), every sprite is the one drawn in code. */
+export async function loadArt(): Promise<boolean> {
+  if (!Object.keys(ART).length) return false;
+  try {
+    const image = new Image();
+    image.src = PICTURE;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(image, 0, 0);
+    sheet = { data: ctx.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width };
+    return true;
+  } catch {
+    sheet = null;
+    return false;
+  }
+}
+
+export const hasArt = (): boolean => sheet !== null;
+
+interface Pixels { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number; ox: number; oy: number }
+
+/** A sprite's pixels, copied out of the picture; mirrored left to right about the cell's middle if asked. */
+function pixels(name: string, mirror = false): Pixels | null {
+  const entry = ART[name];
+  if (!entry || !sheet) return null;
+  const [x, y, w, h, ox, oy] = entry;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const from = ((y + j) * sheet.width + x + (mirror ? w - 1 - i : i)) * 4;
+      data.set(sheet.data.subarray(from, from + 4), (j * w + i) * 4);
+    }
+  }
+  return { data, w, h, ox: mirror ? -(ox + w) : ox, oy };
+}
+
+/** A colour of the picture to paint over: the hues it covers (degrees), the least saturation and value it needs,
+ *  and at most how bright it may be. */
+interface Swap { hues: readonly [number, number]; s: number; v: number; vMax?: number; to: string }
+
+const ORANGE = { hues: [18, 52], s: 0.45, v: 0.25 } as const;
+const SHIRT = { hues: [75, 170], s: 0.3, v: 0.12 } as const;
+const TROUSERS = { hues: [195, 250], s: 0.15, v: 0.08, vMax: 0.65 } as const;
+
+function hsv(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  return [(h * 60 + 360) % 360, max === 0 ? 0 : d / max, max / 255];
+}
+
+/** Paints each swap's colour over the pixels of its hue, keeping their shading: the brightest of them takes the
+ *  new colour as it is, and the others the same colour as much darker as they were. */
+function recolour(data: Uint8ClampedArray, swaps: readonly Swap[]): void {
+  const which = new Int8Array(data.length / 4).fill(-1);
+  const top = swaps.map(() => 0);
+  for (let p = 0; p < which.length; p++) {
+    if (data[p * 4 + 3] === 0) continue;
+    const [h, s, v] = hsv(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!);
+    const n = swaps.findIndex((w) => h >= w.hues[0] && h <= w.hues[1] && s >= w.s && v >= w.v && v <= (w.vMax ?? 1));
+    if (n < 0) continue;
+    which[p] = n;
+    top[n] = Math.max(top[n]!, v);
+  }
+  const rgb = swaps.map((w) => [1, 3, 5].map((i) => parseInt(w.to.slice(i, i + 2), 16)));
+  for (let p = 0; p < which.length; p++) {
+    const n = which[p]!;
+    if (n < 0) continue;
+    const k = Math.max(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!) / 255 / (top[n] || 1);
+    for (let c = 0; c < 3; c++) data[p * 4 + c] = rgb[n]![c]! * k;
+  }
+}
+
+function artSprite(name: string, mirror = false, swaps: readonly Swap[] = []): Sprite | null {
+  const p = pixels(name, mirror);
+  if (!p) return null;
+  if (swaps.length) recolour(p.data, swaps);
+  return spriteOf(p.data, p.w, p.h, p.ox, p.oy);
+}
+
+/** A picture as it was imported, at its own size: for one shown away from the site, as the archive shows the
+ *  large copy of each thing lying on the ground (item-large:name). */
+export function artPicture(name: string): HTMLCanvasElement | null {
+  return artSprite(name)?.lit ?? null;
+}
+
+/** A room or an aircraft for the base's plan, on a square `size` pixels across (twice the plan's own scale). */
+export function artPlate(name: string, size: number): { lit: HTMLCanvasElement; dim: HTMLCanvasElement } | null {
+  const p = pixels(name);
+  if (!p) return null;
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let j = 0; j < p.h; j++) {
+    const y = p.oy + j;
+    if (y < 0 || y >= size) continue;
+    for (let i = 0; i < p.w; i++) {
+      const x = p.ox + i;
+      if (x >= 0 && x < size) data.set(p.data.subarray((j * p.w + i) * 4, (j * p.w + i) * 4 + 4), (y * size + x) * 4);
+    }
+  }
+  const { lit, dim } = spriteOf(data, size, size, 0, 0);
+  return { lit, dim };
+}
+
+/** The colours drawn in code that the art takes on: an operative's accent, a townsperson's shirt and trousers. */
+export interface Palette { accents: readonly string[]; shirts: readonly string[]; legs: readonly string[] }
+
+/** The atlas drawn in code, with every sprite the picture has put in its place. */
+export function withArt(atlas: Atlas, palette: Palette): Atlas {
+  if (!sheet) return atlas;
+
+  for (const [name, id, only] of FLOOR_ART) {
+    const variants = atlas.floors[id];
+    if (!variants) continue;
+    variants.forEach((_, n) => {
+      if (only !== undefined && n !== only) return;
+      const sprite = artSprite(`floor:${name}`, n % 2 === 1 && ANY_WAY_ROUND.has(name));
+      if (sprite) variants[n] = sprite;
+    });
+  }
+  for (const [name, id] of WALL_ART) {
+    const north = artSprite(`wall:${name}:N`);
+    const west = artSprite(`wall:${name}:W`);
+    if (north && west) atlas.walls[id] = { N: north, W: west };
+  }
+  for (const [name, id, count] of OBJECT_ART) {
+    const variants = atlas.objects[id];
+    if (!variants) continue;
+    variants.forEach((_, n) => {
+      const sprite = artSprite(`object:${name}:${n % count}`, Math.floor(n / count) % 2 === 1 && !ONE_WAY_ROUND.has(name));
+      if (sprite) variants[n] = sprite;
+    });
+  }
+
+  // units are made the first time each one is needed, then kept
+  const made = new Map<string, Sprite | null>();
+  const once = (key: string, make: () => Sprite | null): Sprite | null => {
+    if (!made.has(key)) made.set(key, make());
+    return made.get(key)!;
+  };
+  const coded = { unit: atlas.unit, hostile: atlas.hostile, civilian: atlas.civilian, platform: atlas.platform };
+
+  const corpses = { ...atlas.corpses };
+  for (const kind of Object.keys(corpses) as UnitKind[]) {
+    const poses = [0, 1].flatMap((row) => [false, true].map((mirror) => artSprite(`fallen:${kind}:${row}`, mirror)));
+    const found = poses.filter((s): s is Sprite => s !== null);
+    if (found.length) corpses[kind] = found;
+  }
+  const lying = new Map<ItemKind, Sprite>();
+  for (const [name, kinds] of ITEM_ART) {
+    const sprite = artSprite(`item:${name}`);
+    if (sprite) for (const kind of kinds) lying.set(kind, sprite);
+  }
+  const pile = artSprite('item:pile');
+  const flames = [artSprite('flames:0'), artSprite('flames:1')];
+  const smoke = [artSprite('smoke:0'), artSprite('smoke:1'), artSprite('smoke:0', true)];
+
+  return {
+    ...atlas,
+    corpses,
+    items: pile ? { ...atlas.items, pile } : atlas.items,
+    lying: (kind: ItemKind): Sprite => lying.get(kind) ?? atlas.lying(kind),
+    flames: flames[0] && flames[1] ? [flames[0], flames[1]] : atlas.flames,
+    smoke: smoke.every((s) => s) ? (smoke as Sprite[]) : atlas.smoke,
+    unit: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite => {
+      const c = colorIndex % palette.accents.length;
+      const row = kneeling ? 3 : frame;
+      // the art's accent is the first colour, so the first needs no painting over
+      const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
+      return once(`operative:${c}:${row}:${facing}`, () => artSprite(`operative:${row}:${facing}`, false, swaps))
+        ?? coded.unit(colorIndex, facing, kneeling, frame);
+    },
+    hostile: (kind: UnitKind, facing: Dir, frame: number): Sprite =>
+      once(`${kind}:${frame}:${facing}`, () => artSprite(`${kind}:${frame}:${facing}`)) ?? coded.hostile(kind, facing, frame),
+    civilian: (variant: number, facing: Dir, frame: number): Sprite => {
+      const shirt = palette.shirts[variant % palette.shirts.length]!;
+      const legs = palette.legs[variant % palette.legs.length]!;
+      return once(`civilian:${shirt}:${legs}:${frame}:${facing}`, () =>
+        artSprite(`civilian:${frame}:${facing}`, false, [{ ...SHIRT, to: shirt }, { ...TROUSERS, to: legs }]))
+        ?? coded.civilian(variant, facing, frame);
+    },
+    platform: (kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite =>
+      once(`platform-${kind}:${frame}:${facing}`, () => artSprite(`platform-${kind}:${frame}:${facing}`))
+        ?? coded.platform(kind, facing, frame),
+  };
+}

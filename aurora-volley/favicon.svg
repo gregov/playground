@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Aurora Volley</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1030"/>
+      <stop offset="1" stop-color="#1d4a7c"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5cffb0"/>
+      <stop offset=".6" stop-color="#3ce0d0"/>
+      <stop offset="1" stop-color="#a870ff"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sky)"/>
+  <g clip-path="url(#tile)">
+    <!-- the aurora, and the ice below it -->
+    <path d="M-4 30C10 4 26 30 68 4V17C30 42 14 18-4 44Z" fill="url(#glow)" opacity=".8"/>
+    <path d="M-4 22C12 2 30 20 68-4V2C30 28 12 8-4 30Z" fill="url(#glow)" opacity=".35"/>
+    <path d="M0 53Q32 47 64 53V64H0Z" fill="#e3f3ff"/>
+    <ellipse cx="33" cy="56.5" rx="11" ry="2.2" fill="#1d4a7c" opacity=".3"/>
+    <!-- the ball -->
+    <g transform="translate(33 31) rotate(20)">
+    <path fill="#ff6b5e" d="M0 0 18 0A18 18 0 0 1 9 15.59Z"/>
+    <path fill="#fff7e6" d="M0 0 9 15.59A18 18 0 0 1-9 15.59Z"/>
+    <path fill="#ffc93c" d="M0 0-9 15.59A18 18 0 0 1-18 0Z"/>
+    <path fill="#fff7e6" d="M0 0-18 0A18 18 0 0 1-9-15.59Z"/>
+    <path fill="#38c6c0" d="M0 0-9-15.59A18 18 0 0 1 9-15.59Z"/>
+    <path fill="#fff7e6" d="M0 0 9-15.59A18 18 0 0 1 18 0Z"/>
+    <circle r="4.14" fill="#fff7e6"/>
+  </g>
+  </g>
+</svg>

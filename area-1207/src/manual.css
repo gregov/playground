@@ -1,0 +1,339 @@
+/* The player's manual: the game's own palette (see style.css), set out for reading at length. The game's
+ * stylesheet is not used here: it fixes the page in place for the canvas, and the manual has to scroll. */
+
+:root {
+  --void: #04070a;
+  --panel: #111916;
+  --well: #080d0b;
+  --edge-hi: #4a6453;
+  --edge-lo: #050807;
+  --rule: #22332a;
+  --phos: #8dfba0;
+  --phos-dim: #5a9469;
+  --amber: #ffb23f;
+  --ice: #7fe9ff;
+  --text: #cfe6d4;
+  --bright: #eaf7ec;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--void);
+  /* a heading jumped to is not hidden under the bar */
+  scroll-padding-top: 4.5rem;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font: 16px/1.65 var(--sans);
+  background-image: repeating-linear-gradient(to bottom, #0000 0 2px, #0003 2px 3px);
+}
+
+::selection {
+  background: #8dfba040;
+}
+
+:focus-visible {
+  outline: 1px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+/* The bar along the top, raised like the game's panels. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--panel);
+  border-bottom: 2px solid var(--edge-lo);
+  box-shadow: inset 0 -1px 0 var(--edge-hi), 0 1px 0 #000;
+  font: 12px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--phos);
+}
+
+.bar b {
+  font-weight: normal;
+  color: var(--amber);
+}
+
+.bar a {
+  margin-left: auto;
+  color: var(--phos-dim);
+  text-decoration: none;
+}
+
+.bar a:hover {
+  color: var(--phos);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 5rem;
+}
+
+/* The chapters, down the side on a wide screen. A narrow one has the contents at the top of the text. */
+.toc {
+  display: none;
+  position: sticky;
+  top: 4.5rem;
+  align-self: start;
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+  font: 12px/1.45 var(--mono);
+}
+
+.toc a {
+  display: block;
+  padding: 0.35rem 0.7rem;
+  border-left: 2px solid var(--rule);
+  color: var(--phos-dim);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  border-left-color: var(--phos);
+  color: var(--phos);
+}
+
+@media (min-width: 72rem) {
+  .layout {
+    grid-template-columns: 14rem minmax(0, 50rem);
+    max-width: 70rem;
+  }
+
+  .toc {
+    display: block;
+  }
+}
+
+article {
+  min-width: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--mono);
+  font-weight: normal;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0.5rem 0 1.25rem;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+
+h2 {
+  margin: 3.25rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+
+h3 {
+  margin: 2.25rem 0 0.6rem;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  color: var(--ice);
+}
+
+h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--phos);
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 1rem;
+}
+
+ul,
+ol {
+  padding-left: 1.5rem;
+}
+
+li {
+  margin: 0.3rem 0;
+}
+
+li::marker {
+  color: var(--phos-dim);
+}
+
+strong {
+  font-weight: 600;
+  color: var(--phos);
+}
+
+em {
+  color: var(--bright);
+}
+
+a {
+  color: var(--ice);
+  text-decoration-color: #7fe9ff66;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  text-decoration-color: var(--ice);
+}
+
+code {
+  padding: 0.05em 0.35em;
+  border: 1px solid var(--rule);
+  background: var(--well);
+  font: 0.9em var(--mono);
+  color: var(--amber);
+}
+
+/* The pictures: the game's own sprites, drawn at the size they are shown, and kept sharp if a narrow screen
+   has to shrink them. */
+figure {
+  margin: 1.4rem 0 1.6rem;
+}
+
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  background: var(--well);
+  image-rendering: pixelated;
+}
+
+figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.9em;
+  color: var(--phos-dim);
+}
+
+/* The chapters are already ruled off by their headings. */
+hr {
+  display: none;
+}
+
+/* A table sits in a sunken well, and scrolls sideways on a narrow screen rather than squeeze. */
+.table {
+  margin: 0 0 1.25rem;
+  overflow-x: auto;
+  border: 2px solid;
+  border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+  background: var(--well);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 13px/1.45 var(--mono);
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--panel);
+  font-size: 11px;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--phos);
+}
+
+td:first-child {
+  color: var(--bright);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* On a phone: the bar keeps to one line, and a wide table keeps columns wide enough to read, and scrolls. */
+@media (max-width: 40rem) {
+  .bar span {
+    display: none;
+  }
+
+  table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  th,
+  td {
+    max-width: 15rem;
+  }
+}
+
+
+/* On paper: black on white, without the bar or the side list. */
+@media print {
+  :root {
+    --text: #000;
+    --bright: #000;
+    --phos: #000;
+    --phos-dim: #444;
+    --amber: #000;
+    --ice: #000;
+    --rule: #bbb;
+    --well: #fff;
+    --panel: #eee;
+    --edge-hi: #bbb;
+    --edge-lo: #bbb;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  .bar,
+  .toc {
+    display: none;
+  }
+
+  .layout {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+
+  h2 {
+    break-before: page;
+  }
+
+  tr,
+  h3 {
+    break-inside: avoid;
+  }
+}
