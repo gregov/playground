@@ -116,7 +116,7 @@ const HUM_GONE = 14;
 
 /** What the log says when an order to find something is met: what it means, beyond a line struck through. */
 const FOUND: Partial<Record<ObjectiveId, string>> = {
-  locate: 'Their craft is in sight. Show, beside the order, brings the view back to it; the site map marks it on every level.',
+  locate: 'Their craft is in sight. The site map marks it on every level.',
   enter: 'The squad is aboard their craft.',
   core: 'Their power source is in sight. It goes home with the squad when the site is secured.',
 }

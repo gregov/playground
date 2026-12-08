@@ -429,10 +429,11 @@ export class Hud {
     const objectivesKey = mission.objectives.map((o) => `${o.done}:${o.at !== undefined}`).join();
     if (objectivesKey !== this.objectivesKey) {
       this.objectivesKey = objectivesKey;
-      // an order met to find something has a button that brings the view back to it
+      // an order met to find something has a button that brings the view back to it: the power source's, not the
+      // wreck's (the site map marks that on every level)
       this.ref('objectives').innerHTML = mission.objectives
         .map((o) => `<li class="flex items-center gap-1.5 ${o.done ? 'text-phos-dim' : 'text-phos'}"><span class="${o.done ? 'text-ice' : 'text-amber'}">${o.done ? '■' : '□'}</span><span class="${o.done ? 'line-through' : ''}">${o.text}</span>${
-          o.done && o.at ? `<button class="btn ml-auto !px-1.5 !py-0" data-act="objective" data-arg="${o.id}" title="Bring the view to it">Show</button>` : ''}</li>`)
+          o.done && o.at && o.id !== 'locate' ? `<button class="btn ml-auto !px-1.5 !py-0" data-act="objective" data-arg="${o.id}" title="Bring the view to it">Show</button>` : ''}</li>`)
         .join('');
     }
 

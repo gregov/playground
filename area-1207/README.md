@@ -474,7 +474,7 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | K, O | kneel or stand, open or shut the door beside you |
 | Q, E | turn left, right |
 | C, R, M, F | centre, reach overlay, sound, full screen |
-| Show, beside an order met | bring the view to what it found, their craft or its power source; the site map marks both on every level |
+| Show, beside an order met | bring the view to their power source once it has been found; the site map marks it, and their craft, on every level |
 | Enter | end the turn |
 | Backspace, or Reset turn | back to the start of the turn, everything in it undone, the dice too: once a turn, pressed twice |
 | Esc | cancel, stop walking, pause and settings |

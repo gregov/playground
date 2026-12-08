@@ -854,7 +854,7 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | C | centre on the selected operative |
 | R | show how far the operative can walk this turn |
 | M, F | sound on or off, full screen |
-| Show, beside an order met | brings the view to what it found: their craft, the power source |
+| Show, beside an order met | brings the view to the power source, once found (the site map marks their craft) |
 | Enter | end the turn |
 | Backspace, or Reset turn | back to the start of the turn, everything done in it undone: once a turn, and pressed twice to be sure |
 | Esc | cancel, stop walking, or the menu |
