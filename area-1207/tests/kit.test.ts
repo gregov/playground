@@ -366,7 +366,12 @@ test('an operative who dies can be brought back with a medkit for the rest of th
   assert.ok(!types(events).includes('woke'), 'said once, as brought back');
   assert.equal((events[0] as { revived?: boolean }).revived, true);
   assert.ok(isUp(b), 'on their feet');
-  assert.deepEqual([b.health, b.wounds, b.tu, b.fellOn], [REVIVE.health, {}, 0, undefined]);
+  assert.deepEqual([b.x, b.y], [5, 4], 'where they fell');
+  assert.deepEqual([b.health, b.wounds, b.tu, b.fellOn], [REVIVE.health, {}, 30, undefined], 'with half their time units');
+  assert.ok(b.energy >= 30, 'and the energy to use them');
+  // and able to walk at once
+  const steps = run(walk(battle, b, [tryStep(map, b.x, b.y, 0, 0)!]));
+  assert.ok(types(steps).includes('step'), 'walks off');
   assert.ok(!mission.items.some((g) => g.item.kind === 'body'), 'no body left lying');
 
   // one whose time has run out stays dead

@@ -227,8 +227,8 @@ export function cannotHeal(battle: Battle, medic: Unit, patient: Unit): string |
 }
 
 /** Treats the worst wounds, gives health back, and brings round someone who was knocked out (MEDKIT says how much);
- *  or brings back an operative who died not long ago, on their feet, with REVIVE's health, no wound and no time
- *  units left this turn. */
+ *  or brings back an operative who died not long ago, on their feet, with REVIVE's health, no wound, and half their
+ *  time units to act with at once, as one who comes round at the start of a turn. */
 export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   const refused = cannotHeal(battle, medic, patient);
   if (refused) return denied(refused);
@@ -241,7 +241,9 @@ export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
     patient.health = REVIVE.health;
     patient.wounds = {};
     patient.stun = 0;
-    patient.tu = 0;
+    patient.tu = Math.floor(patient.stats.timeUnits * REVIVE.tu);
+    patient.energy = Math.max(patient.energy, Math.floor(patient.stats.stamina * REVIVE.tu));
+    patient.done = false;
     patient.morale = Math.max(patient.morale, 30);
     delete patient.fellOn;
     // up again where the body lay: the healed event says so, a "woke" one would say it twice

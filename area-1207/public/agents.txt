@@ -131,7 +131,7 @@ low, `w` a window, `D` a closed door, `d` an open door. Only letters and plain s
 - Wounds bleed a point of health a turn each until treated with a medkit.
 - An operative who dies can be brought back with a medkit for two of the squad's turns: the rest of the
   turn they fell in and the next two, or, if they fell in the other side's turn, the squad's next two. They
-  get up with 5 health, no wound, and no time units until the next turn. `reviveTurns` in their state counts
+  get up with 5 health, no wound, and half their time units: they can move and act at once. `reviveTurns` in their state counts
   what is left; on the screen, a green ring blinks round their body. Someone has to be right next to the body.
 - A hostile knocked out (the stun baton, `act(id, 'strike')`) can be taken alive if the site is secured.
 - The mission is won when the hostiles are down and, if their craft still has its power source, it has been

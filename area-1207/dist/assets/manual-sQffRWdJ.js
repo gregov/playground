@@ -1092,7 +1092,7 @@ An operative who **dies** is not lost at once. For two turns a medkit can still 
 rest of the turn they fell in and the squad's next two, or the squad's next two if they fell in the
 others' turn. A green ring blinks round their body while it can be done, and the squad list shows a
 green cross with the turns left. Someone with a medkit right next to the body treats them as usual: they
-get up with 5 health and no wound, and can act from the next turn. Once the time is up, or once the
+get up with 5 health, no wound and half their time units, and can move and act at once. Once the time is up, or once the
 mission ends, they stay dead.
 
 ### Stun, and taking them alive

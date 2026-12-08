@@ -167,12 +167,13 @@ export function fall(battle: Battle, victim: Unit, by: Unit | null, dead: boolea
   return events;
 }
 
-/** A cell near this one where a unit can stand: this one if it is free, or the nearest that is. */
-export function freeCellNear(mission: Mission, at: Cell): Cell {
+/** A cell near this one where a unit can stand: this one if it is free, or the nearest that is. The unit getting up
+ *  (`self`), already counted as on its feet where its body lay, is not in its own way. */
+export function freeCellNear(mission: Mission, at: Cell, self?: Unit): Cell {
   const { map } = mission;
   const free = (x: number, y: number, z: number): boolean =>
     inBounds(map, x, y, z) && hasFloor(map, x, y, z) && !OBJECTS[map.obj[idx(map, x, y, z)]!]!.blocksMove &&
-    !mission.units.some((u) => isUp(u) && u.x === x && u.y === y && u.z === z);
+    !mission.units.some((u) => u !== self && isUp(u) && u.x === x && u.y === y && u.z === z);
   for (let r = 0; r <= 3; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
@@ -195,7 +196,7 @@ export function wake(battle: Battle, unit: Unit): GameEvent[] {
   } else {
     mission.items = mission.items.filter((g) => !(g.item.kind === 'body' && g.item.unitId === unit.id));
   }
-  const spot = freeCellNear(mission, place.cell);
+  const spot = freeCellNear(mission, place.cell, unit);
   unit.x = spot.x;
   unit.y = spot.y;
   unit.z = spot.z;

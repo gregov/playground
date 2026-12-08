@@ -753,7 +753,7 @@ export class Game {
       const left = patient ? reviveTurnsLeft(mission, patient) : 0;
       this.hud.readout(
         refused ? `${refused}.`
-          : patient!.health <= 0 ? `Bring ${name} back: ${HEAL_TU} TU. On their feet with ${REVIVE.health} health and no wound, to act next turn. ${left > 1 ? `${left} turns left to do it, this one included.` : 'This turn is the last chance.'}`
+          : patient!.health <= 0 ? `Bring ${name} back: ${HEAL_TU} TU. On their feet with ${REVIVE.health} health, no wound and half their time units, to act at once. ${left > 1 ? `${left} turns left to do it, this one included.` : 'This turn is the last chance.'}`
           : `Treat ${name}: ${HEAL_TU} TU. ${wounds ? `${wounds} wound${wounds > 1 ? 's' : ''} bleeding.` : ''}${isUp(patient!) ? '' : ' It may bring them round.'}`,
         refused ? 'bad' : 'good',
       );
@@ -2064,7 +2064,9 @@ export class Game {
       return;
     }
     if (this.pending === 'use') {
-      const patient = under?.faction === 'squad' ? under : cell ? this.patientAt(cell) : undefined;
+      // by the cell, as the pointer and the readout say: a standing operative's figure reaches over the cell behind
+      // them, and a click on a body lying there would otherwise go to whoever stands in front
+      const patient = (cell ? this.patientAt(cell) : undefined) ?? (under?.faction === 'squad' ? under : undefined);
       if (!patient) {
         this.sfx.deny();
         return;
