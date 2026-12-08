@@ -146,6 +146,8 @@ export function fall(battle: Battle, victim: Unit, by: Unit | null, dead: boolea
   }
   victim.kneeling = false;
   victim.done = false;
+  // an operative who dies can still be brought back with a medkit for a while (kit.ts, REVIVE)
+  if (dead && victim.kind === 'operative' && victim.faction === 'squad') victim.fellOn = mission.turn;
 
   // the fall shakes the unit's own side, and heartens the other
   const officer = victim.faction === 'squad' ? Math.max(0, rankIndex(victim.rank) - 1) : 0;

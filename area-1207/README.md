@@ -52,6 +52,7 @@ index.html               the game's page
 manual.html              the manual's page: docs/manual.md is put into it when it is served or built
 docs/manual.md           the player's manual
 docs/images/             its pictures (npm run figures)
+public/agents.txt        for AI agents and scripts: playing in text mode with area1207.agent; the game's page links to it out of sight
 src/
   main.ts                entry point
   manual.ts, manual.css  the manual's page: its look and its icon
@@ -688,14 +689,18 @@ comes back `ok: false` with its words as the reason), what the log said, what ha
 the order and the whole squad as they stand afterwards, with their place and time units. `help()` lists
 every call.
 
+The game's page links, out of sight, to [public/agents.txt](public/agents.txt) (served as `agents.txt` beside
+it): the whole of this for a program that finds the page, with the state's fields, the journal's events and
+the rules worth knowing. `tests/agent.test.ts` checks that it names every call `help()` lists.
+
 | Call | What it does |
 | --- | --- |
 | `screen()`, `buttons()`, `press(act, arg?)` | the screen on show (title, menu, setup, slots, map, base, ground); the buttons on it; a click on one |
 | `state()` | on the ground: the turn, the squad, who is in view, what lies where, the orders and where they were met. On the map: the date, funds, bases, aircraft, contacts, sites, fights, the last of the log and any dialog |
 | `map(z, window?, compact?)` | a level of the site as text: two characters to a cell so that walls have a place, or one with `compact`; the squad drawn by id. Letters and plain signs only (no `=`, `&` or `;`), with its legend |
-| `reach(id)`, `route(id, cell)`, `odds(id, targetId, { mode, from })` | where an operative can get and for what; the way to a cell or why there is none; a shot's chance, its cost, whether the shooter sees, what stops it, from where it stands or another cell |
+| `reach(id)`, `route(id, cell)`, `odds(id, targetId, { mode, from })` | where an operative can get and for what; the way to a cell or why there is none; a shot's chance, its cost, whether the shooter sees, what stops it, and who of ours it could hurt (`friendlyFire`), from where it stands or another cell |
 | `lookFrom(id, cell, mode?)` | before going there: the walk, and each hostile in view as it would be from that cell, in sight or not, the chance, and whether what is left pays for the shot |
-| `select`, `move`, `moveSquad(id, cell, { leave, minHealth })`, `fire`, `throwAt`, `face`, `treat(medicId, patientId)`, `act(id, button, arg, cell?)`, `endTurn`, `resetTurn` | orders by unit and cell. `moveSquad` leaves behind those named in `leave` and anyone under `minHealth` of their full health (0.5 for half); `treat` takes the medkit into a hand from wherever it is carried |
+| `select`, `move`, `moveSquad(id, cell, { leave, minHealth })`, `fire`, `throwAt`, `face`, `treat(medicId, patientId)`, `act(id, button, arg, cell?)`, `endTurn`, `resetTurn` | orders by unit and cell. `moveSquad` leaves behind those named in `leave` and anyone under `minHealth` of their full health (0.5 for half); `treat` takes the medkit into a hand from wherever it is carried, and brings back one who died while their `reviveTurns` is above 0 |
 | `events(since)` | the journal: what the squad saw happen, numbered, since a given entry |
 | `idle()`, `instant(on)` | wait for whatever is playing out; play orders with no animation |
 | `dialog()`, `waitFor({ hours, speed })` | on the map: the dialog open and its buttons; run the clock until something happens |

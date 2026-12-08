@@ -9,7 +9,7 @@ import { bodyOf, centreOf } from './ballistics.ts';
 import { bodyPlace, harm, putDown, wake } from './body.ts';
 import { dirTowards } from './grid.ts';
 import {
-  BELT_SIZE, GEAR, HEAL_TU, MEDKIT, MELEE_TU, PACK_SIZE, type Place, RELOAD_TU, SCAN_RANGE, SCAN_TU, type Slot, TAKE_OUT, aimFactor,
+  BELT_SIZE, GEAR, HEAL_TU, MEDKIT, MELEE_TU, PACK_SIZE, type Place, RELOAD_TU, REVIVE, SCAN_RANGE, SCAN_TU, type Slot, TAKE_OUT, aimFactor,
   fitsBelt, fitsPack, gunIn, heldBy, isOut, isUp, makeItem, moveCost, totalWounds,
 } from './items.ts';
 import { tryStep } from './movement.ts';
@@ -188,6 +188,23 @@ function patientCell(mission: Mission, patient: Unit): Cell | null {
   return bodyPlace(mission, patient.id)?.cell ?? null;
 }
 
+/** For an operative who died: how many of the squad's turns are left to bring them back with a medkit, this one
+ *  included (REVIVE). 0 for anyone else, for one whose time has run out or whose body is gone, and once the mission
+ *  is over. */
+export function reviveTurnsLeft(mission: Mission, unit: Unit): number {
+  if (unit.health > 0 || unit.fellOn === undefined || unit.kind !== 'operative' || unit.faction !== 'squad' || mission.outcome) return 0;
+  if (!bodyPlace(mission, unit.id)) return 0;
+  // the squad's turn n comes before the other side's turn n: a fall in theirs leaves the squad's next two whole
+  const last = unit.fellOn + REVIVE.turns;
+  const left = last - mission.turn + (mission.side === 'squad' ? 1 : 0);
+  return Math.max(0, Math.min(REVIVE.turns + 1, left));
+}
+
+/** Can a medkit still bring this one back? */
+export function revivable(mission: Mission, unit: Unit): boolean {
+  return reviveTurnsLeft(mission, unit) > 0;
+}
+
 /** Why this unit cannot treat that one with the medkit in hand, or null if it can. */
 export function cannotHeal(battle: Battle, medic: Unit, patient: Unit): string | null {
   const { mission } = battle.game;
@@ -195,17 +212,23 @@ export function cannotHeal(battle: Battle, medic: Unit, patient: Unit): string |
   if (!kit || kit.kind !== 'medkit') return 'No medkit in hand';
   if (patient.kind === 'platform') return 'A platform is not mended with a medkit';
   if ((kit.uses ?? 0) <= 0) return 'The medkit is used up';
-  if (patient.faction !== medic.faction || patient.health <= 0) return 'Nobody to treat there';
+  if (patient.faction !== medic.faction) return 'Nobody to treat there';
+  const dead = patient.health <= 0;
+  if (dead && !revivable(mission, patient)) {
+    return patient.fellOn !== undefined && patient.kind === 'operative' ? 'Too late: they cannot be brought back now' : 'Nobody to treat there';
+  }
   const cell = patientCell(mission, patient);
   if (!cell) return 'Out of reach';
   const near = cell.x === medic.x && cell.y === medic.y && cell.z === medic.z ? true : besides(mission, medic, cell);
   if (!near) return 'Too far: they have to be right next to each other';
-  if (totalWounds(patient) === 0 && patient.health >= patient.stats.health && patient.stun <= 0) return 'Nothing to treat';
+  if (!dead && totalWounds(patient) === 0 && patient.health >= patient.stats.health && patient.stun <= 0) return 'Nothing to treat';
   if (medic.tu < HEAL_TU) return 'Not enough time units';
   return null;
 }
 
-/** Treats the worst wounds, gives health back, and brings round someone who was knocked out (MEDKIT says how much). */
+/** Treats the worst wounds, gives health back, and brings round someone who was knocked out (MEDKIT says how much);
+ *  or brings back an operative who died not long ago, on their feet, with REVIVE's health, no wound and no time
+ *  units left this turn. */
 export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   const refused = cannotHeal(battle, medic, patient);
   if (refused) return denied(refused);
@@ -213,6 +236,17 @@ export function heal(battle: Battle, medic: Unit, patient: Unit): GameEvent[] {
   const wasOut = isOut(patient);
   medic.tu -= HEAL_TU;
   kit.uses = (kit.uses ?? 1) - 1;
+  if (patient.health <= 0) {
+    const parts = (Object.keys(patient.wounds) as BodyPart[]).filter((part) => (patient.wounds[part] ?? 0) > 0);
+    patient.health = REVIVE.health;
+    patient.wounds = {};
+    patient.stun = 0;
+    patient.tu = 0;
+    patient.morale = Math.max(patient.morale, 30);
+    delete patient.fellOn;
+    // up again where the body lay: the healed event says so, a "woke" one would say it twice
+    return [{ type: 'healed', unitId: medic.id, patient: patient.id, parts, revived: true }, ...wake(battle, patient).filter((e) => e.type !== 'woke')];
+  }
   const worst = (Object.entries(patient.wounds) as [BodyPart, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
     .slice(0, MEDKIT.wounds);
   const stopped = worst.reduce((sum, [, n]) => sum + n, 0);

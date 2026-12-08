@@ -249,6 +249,9 @@ export const MEDKIT_USES = 4;
 /** What one use of the medkit does: the worst wounds it stops, the health it gives back (and so much more for each
  *  point a turn of bleeding stopped), the stun it takes off and the morale it gives. */
 export const MEDKIT = { wounds: 2, health: 6, perBleed: 2, stun: 30, morale: 20 } as const;
+/** An operative who dies can be brought back with a medkit until the end of the squad's second turn after the one
+ *  they fell in (all of it, if they fell in the other side's turn), on their feet with so much health and no wound. */
+export const REVIVE = { turns: 2, health: 5 } as const;
 /** How far the motion sensor reaches, in cells. */
 export const SCAN_RANGE = 10;
 

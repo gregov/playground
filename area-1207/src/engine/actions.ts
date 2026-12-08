@@ -40,7 +40,7 @@ export type GameEvent =
   | { type: 'handled'; unitId: number; kind: ItemKind; what: 'moved' | 'picked' | 'dropped' | 'reloaded' | 'primed' }
   /** A blow, landed or not. */
   | { type: 'struck'; unitId: number; targetId: number; hit: boolean }
-  | { type: 'healed'; unitId: number; patient: number; parts: BodyPart[] }
+  | { type: 'healed'; unitId: number; patient: number; parts: BodyPart[]; revived?: boolean }
   /** The motion sensor's sweep: where something moved. */
   | { type: 'scanned'; unitId: number; blips: Cell[] }
   | { type: 'ignited'; at: Vec3 }

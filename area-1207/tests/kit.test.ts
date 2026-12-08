@@ -14,8 +14,10 @@ import { type Script, shoot, walk } from '../src/engine/combat.ts';
 import { burnFuses, prime, throwItem } from '../src/engine/explosives.ts';
 import { emptyMap, idx } from '../src/engine/grid.ts';
 import { ignite, passRound } from '../src/engine/hazards.ts';
-import { ARMS, HEAL_TU, RELOAD_TU, isOut, isUp, makeItem, moveCost } from '../src/engine/items.ts';
-import { heal, moveItem, reload, scan, strikeAt } from '../src/engine/kit.ts';
+import { ARMS, HEAL_TU, RELOAD_TU, REVIVE, isOut, isUp, makeItem, moveCost } from '../src/engine/items.ts';
+import { cannotHeal, heal, moveItem, reload, reviveTurnsLeft, scan, strikeAt } from '../src/engine/kit.ts';
+import { bodiesOf, muzzleOf, shotOdds } from '../src/engine/ballistics.ts';
+import { friendlyFire, knownGround } from '../src/engine/known.ts';
 import { canSeeUnit } from '../src/engine/los.ts';
 import { recovery, summarize } from '../src/engine/mission.ts';
 import { tryStep } from '../src/engine/movement.ts';
@@ -332,6 +334,85 @@ test('a medkit brings round someone knocked out, and their body is gone from whe
   assert.ok(types(events).includes('woke'), 'brought round');
   assert.ok(isUp(b));
   assert.ok(!battle.game.mission.items.some((g) => g.item.kind === 'body'), 'no body left lying');
+});
+
+test('an operative who dies can be brought back with a medkit for the rest of that turn and the squad\'s next two', () => {
+  const map = field();
+  const medic = soldier(0, 4, 4);
+  const b = soldier(1, 5, 4);
+  const c = soldier(2, 8, 8);
+  // one of theirs still about, far off, or the first to fall would end the mission
+  const battle = battleOn(map, medic, b, c, hostile(8, 13, 0));
+  const { mission } = battle.game;
+  b.wounds = { torso: 2 };
+  harm(battle, b, null, 200, { x: 5.5, y: 4.5, z: 0.5 }, { kind: 'blast' });
+  assert.equal(b.health, 0);
+  assert.equal(b.fellOn, 1);
+  assert.equal(reviveTurnsLeft(mission, b), 3, 'this turn, and the next two');
+  assert.equal(knownGround(battle).squad.find((u) => u.id === 1)!.reviveTurns, 3);
+  medic.hands = [makeItem(counter, 'medkit'), null];
+  medic.hand = 0;
+  assert.equal(cannotHeal(battle, medic, b), null);
+  // two turns go by
+  mission.side = 'hostile';
+  assert.equal(reviveTurnsLeft(mission, b), 2);
+  mission.turn = 2;
+  mission.side = 'squad';
+  assert.equal(reviveTurnsLeft(mission, b), 2);
+  mission.turn = 3;
+  assert.equal(reviveTurnsLeft(mission, b), 1);
+  const events = heal(battle, medic, b);
+  assert.equal(types(events)[0], 'healed');
+  assert.ok(!types(events).includes('woke'), 'said once, as brought back');
+  assert.equal((events[0] as { revived?: boolean }).revived, true);
+  assert.ok(isUp(b), 'on their feet');
+  assert.deepEqual([b.health, b.wounds, b.tu, b.fellOn], [REVIVE.health, {}, 0, undefined]);
+  assert.ok(!mission.items.some((g) => g.item.kind === 'body'), 'no body left lying');
+
+  // one whose time has run out stays dead
+  harm(battle, c, null, 200, { x: 8.5, y: 8.5, z: 0.5 }, { kind: 'blast' });
+  medic.x = 7;
+  medic.y = 8;
+  medic.tu = 60;
+  mission.turn = 6;
+  assert.equal(reviveTurnsLeft(mission, c), 0);
+  assert.deepEqual(heal(battle, medic, c), [{ type: 'denied', reason: 'Too late: they cannot be brought back now' }]);
+  // a fall in the other side's turn leaves the squad's next two whole
+  const d = soldier(3, 7, 7);
+  mission.units.push(d);
+  mission.side = 'hostile';
+  harm(battle, d, null, 200, { x: 7.5, y: 7.5, z: 0.5 }, { kind: 'blast' });
+  mission.turn = 7;
+  mission.side = 'squad';
+  assert.equal(reviveTurnsLeft(mission, d), 2);
+  mission.turn = 8;
+  assert.equal(reviveTurnsLeft(mission, d), 1);
+  mission.side = 'hostile';
+  assert.equal(reviveTurnsLeft(mission, d), 0);
+  // nor does a hostile come back
+  const e = hostile(9, 2, 2);
+  mission.units.push(e);
+  harm(battle, e, null, 200, { x: 2.5, y: 2.5, z: 0.5 }, { kind: 'blast' });
+  assert.equal(e.fellOn, undefined);
+});
+
+test('friendly fire: one of the squad close to the line of fire is warned of, with the chance; a blast catches who is near', () => {
+  const map = field(16, 12);
+  const shooter = soldier(0, 4, 10);
+  const friend = soldier(1, 5, 6);
+  const far = soldier(2, 14, 10);
+  const target = hostile(9, 4, 2);
+  const battle = battleOn(map, shooter, friend, far, target);
+  battle.spotted.add(target.id);
+  const bodies = bodiesOf(map, battle.game.mission.units);
+  const body = bodies.find((b) => b.id === target.id)!;
+  const odds = shotOdds(map, bodies, shooter.id, muzzleOf(map, shooter), body, 0.3);
+  assert.ok(odds.struck.some((s) => s.unitId === friend.id), 'a stray round could hit the one beside the line');
+  const risk = friendlyFire(battle, odds, 3);
+  assert.deepEqual(risk.map((r) => r.id), [friend.id]);
+  assert.ok(risk[0]!.chance! > odds.struck.find((s) => s.unitId === friend.id)!.share, 'a burst is likelier to');
+  const blast = friendlyFire(battle, null, 1, { at: { x: 5, y: 6.5, z: 0 }, radius: 2 });
+  assert.deepEqual(blast.map((r) => [r.id, r.inBlast, r.chance]), [[friend.id, true, null]]);
 });
 
 test('reaction fire comes from the gun in the other hand when the one in use has none, as the time kept back reckons', () => {

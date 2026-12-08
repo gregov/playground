@@ -953,6 +953,12 @@ for exactly what it covers. When it comes to nothing, the readout says why: what
 shots ran into (*the wall is in the way*), crossed out in red where it is, or that the target is further
 than a shot carries. It also says when the one aiming cannot see the target itself, only the others can.
 
+**Friendly fire.** The same trial shots say who else a shot could hit. Whenever one of the squad, or a
+townsperson in view, is in the line of fire, close enough to it that a round going wide could find them
+(one chance in fifty or more, over the whole burst), or within the blast of an explosive round or a
+primed grenade where it would go off, an amber warning triangle stands over their head while you aim,
+and the readout names them: *Friendly fire: a stray round could hit Novak (12%)*.
+
 | Gun | Hands | Weight | Rounds | Damage | Snap shot | Aimed shot | Burst of 3 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sidearm | one | 2 | 12 a clip | 20 | 18% TU, ×0.6 | 30% TU, ×0.95 | |
@@ -1079,7 +1085,15 @@ The **medkit** (Y, then click someone next to you, or yourself) stops the two wo
 gives 6 health back and 2 more for each point a turn of bleeding it stopped, and takes 30 off someone's
 stun, bringing them round sooner. It has four uses a mission. TREAT, in its box at the
 bottom of the screen, takes it off the belt into a free hand if it is not in one already. The motion
-sensor and the psi lens work the same way.
+sensor and the psi lens work the same way. While the medkit waits for its click, the pointer is a green
+square with a green cross in it over anyone it can be used on, and the usual red brackets elsewhere.
+
+An operative who **dies** is not lost at once. For two turns a medkit can still bring them back: for the
+rest of the turn they fell in and the squad's next two, or the squad's next two if they fell in the
+others' turn. A green ring blinks round their body while it can be done, and the squad list shows a
+green cross with the turns left. Someone with a medkit right next to the body treats them as usual: they
+get up with 5 health and no wound, and can act from the next turn. Once the time is up, or once the
+mission ends, they stay dead.
 
 ### Stun, and taking them alive
 

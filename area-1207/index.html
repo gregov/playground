@@ -17,8 +17,12 @@
   </script>
   <!-- the icon is drawn by the game itself when it starts: there are no image files -->
   <link rel="icon" id="icon" href="data:,">
+  <!-- for AI agents and scripts: how to play without the pixels (public/agents.txt) -->
+  <link rel="help" type="text/plain" href="agents.txt" title="Playing in text mode: for AI agents and scripts">
 </head>
 <body>
+  <!-- Hidden from sight and from the Tab key (which the game uses), but there for a program reading the page. -->
+  <a id="for-agents" href="agents.txt" tabindex="-1" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0">For AI agents and scripts: this game can be played in text mode, without the pixels, through the object window.area1207.agent. Read here what it holds and how to use it.</a>
   <div id="app">
     <canvas id="view" aria-label="The game's view: the globe, or a site seen from above at an angle. Use the mouse or the keyboard to give orders."></canvas>
     <div id="hud"></div>

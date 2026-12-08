@@ -10,9 +10,10 @@ import { accuracyOf, bodiesOf, modeOf, modesOf, muzzleOf, shotCost, shotOdds } f
 import { INTRUDERS } from '../engine/fleet.ts';
 import { dirTowards } from '../engine/grid.ts';
 import { hostileInView } from '../engine/combat.ts';
-import { gunIn, isUp, roundsIn } from '../engine/items.ts';
+import { GEAR, gunIn, isUp, roundsIn } from '../engine/items.ts';
 import { bodyPlace } from '../engine/body.ts';
-import { MAP_LEGEND, knownGround, mapText, shotsFrom } from '../engine/known.ts';
+import { MAP_LEGEND, friendlyFire, knownGround, mapText, shotsFrom } from '../engine/known.ts';
+import { revivable } from '../engine/kit.ts';
 import { canSeeUnit } from '../engine/los.ts';
 import { SPEED_NAMES } from '../engine/world.ts';
 import type { Game, JournalEntry } from './game.ts';
@@ -62,6 +63,7 @@ const HELP = [
   'Ground, orders: select(id) · move(id, cell) · moveSquad(id, cell, { leave, minHealth }) · fire(id, targetId or cell, mode) · throwAt(id, cell) · face(id, cell) · treat(medicId, patientId) · act(id, button, arg, cell?) · endTurn() · resetTurn()',
   'Map: state() · dialog() · press(act, arg) · waitFor({ hours, speed })',
   'A cell is { x, y, z }. A mode is snap, aimed or auto. Orders resolve once they have played out, with ok, reason, said, events, unit and squad.',
+  'All of it, with what the state holds and the rules worth knowing: agents.txt, beside the game\'s page.',
 ] as const;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -182,8 +184,9 @@ export class Agent {
   }
 
   /** A shot at someone in view: the chance of a hit with that kind of shot, what it costs, whether the shooter itself
-   *  sees the target, and what stops the shots that miss. From where the shooter stands, or `from` another cell, as if
-   *  it stood there (standing up, facing the target). */
+   *  sees the target, what stops the shots that miss, and friendly fire: who of the squad, or townspeople in view, a
+   *  stray round could hit or an explosive round's blast would catch. From where the shooter stands, or `from` another
+   *  cell, as if it stood there (standing up, facing the target). */
   odds(unitId: number, targetId: number, options: { mode?: FireMode; from?: Cell } = {}): Record<string, unknown> {
     const battle = this.need();
     const { mission } = battle.game;
@@ -205,6 +208,9 @@ export class Agent {
     const def = modeOf(unit, mode)!;
     const fired = Math.max(1, Math.min(def.rounds, roundsIn(held.item)));
     const stopped = odds.stoppedBy;
+    const ammo = held.item.clip ? GEAR[held.item.clip.kind].ammo : undefined;
+    const blast = ammo?.effect === 'blast' && ammo.blast?.kind === 'he' ? { at: { x: body.x, y: body.y, z: body.bottom }, radius: ammo.blast.radius } : undefined;
+    const risk = friendlyFire(battle, odds, fired, blast);
     return {
       mode, tu: shotCost(unit, mode), chance: Math.round((1 - (1 - odds.chance) ** fired) * 100) / 100, eachRound: odds.chance,
       sees: canSeeUnit(map, there, target),
@@ -212,6 +218,7 @@ export class Agent {
       stoppedBy: stopped === null ? null : stopped.kind === 'unit' ? { kind: 'unit', unitId: stopped.unitId }
         : stopped.kind === 'ground' ? { kind: 'ground' } : stopped.kind === 'none' ? null
         : { kind: stopped.kind, ...this.cellOf(stopped.index), ...(stopped.kind === 'wall' ? { side: stopped.side } : {}) },
+      friendlyFire: risk.map((r) => ({ unitId: r.id, name: r.name, chance: r.chance, inBlast: r.inBlast })),
     };
   }
 
@@ -248,12 +255,14 @@ export class Agent {
   }
 
   /** A medic treats someone with a medkit: themselves, or someone of the squad right next to them, standing or
-   *  lying. The medkit is taken into a free hand first, from wherever it is carried, as its box on the screen does. */
+   *  lying; or brings back one who died, while `reviveTurns` in their state is above 0. The medkit is taken into a
+   *  free hand first, from wherever it is carried, as its box on the screen does. */
   async treat(medicId: number, patientId: number): Promise<Outcome> {
     return this.order(() => this.withUnit(medicId, (battle, medic) => {
       const { mission } = battle.game;
       const patient = mission.units.find((u) => u.id === patientId && u.faction === 'squad');
-      if (!patient || patient.health <= 0) return 'Nobody of the squad to treat by that id';
+      if (!patient) return 'Nobody of the squad to treat by that id';
+      if (patient.health <= 0 && !revivable(mission, patient)) return `${patient.name} is dead, and it is too late to bring them back`;
       const where = (u: typeof medic): string | null => {
         const usable = (i: { kind: string; uses?: number } | null): boolean => i?.kind === 'medkit' && (i.uses ?? 0) > 0;
         const hand = ([u.hand, u.hand === 0 ? 1 : 0] as const).find((n) => usable(u.hands[n]));

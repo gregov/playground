@@ -1,0 +1,158 @@
+# Area 1207, in text mode: for AI agents and scripts
+
+Area 1207 is a strategy game in the browser: a world map with a clock, interceptions and a base, and squad
+tactics, turn by turn, on the ground. Everything is drawn on a canvas, so the pixels say little to a program.
+The page holds an object to play it with instead, in plain data:
+
+    window.area1207.agent
+
+It is there once the game's page has loaded (`typeof area1207 !== 'undefined'`). Call it from the page's
+console, or from a program driving the browser (Playwright, Puppeteer, the DevTools protocol: anything that
+can evaluate JavaScript in the page and await a promise). `area1207.agent.help()` lists every call in a line
+each.
+
+## What it is, and what it is not
+
+- It tells only what the player could see: the squad in full; hostiles and townspeople only while one of the
+  squad sees them; the ground, and what lies on it, only where it has been seen. Nothing hidden leaks out.
+- Every order goes through the same buttons and clicks a player has, with the same checks, sounds and saves.
+  It changes nothing a player could not.
+- Questions (state, map, reach, route, odds, lookFrom, events) answer at once.
+- Orders are async: each resolves once what it set off has played out (the walk, the shots, the other side's
+  turn), with what came of it. No need to wait a fixed time or poll for animations.
+
+## Cells and directions
+
+A cell is `{ x, y, z }`: x from west to east, y from north to south, both from 0; z the level, 0 the ground,
+1 the floor above. A facing is 0 to 7, from north (0) clockwise: 1 north-east, 2 east, 4 south, 6 west.
+
+## The calls
+
+Anywhere:
+
+| Call | Returns |
+| --- | --- |
+| `screen()` | the screen on show: `title`, `menu` (paused), `setup` (a new campaign), `slots` (saves), `map`, `base` or `ground` |
+| `buttons()` | the buttons on show: `{ act, arg, label, disabled }` each |
+| `press(act, arg?)` | clicks the first button on show with that `act` (and `arg`, if given), and waits for what it sets off: an Outcome |
+| `state()` | on the ground, everything the squad knows (below); on the map, the date, funds, bases, aircraft, radar contacts, known sites, fights, the end of the log and any dialog |
+| `events(since)` | the journal: what the squad saw happen since entry `since` (0: since the mission began) |
+| `idle()` | waits until nothing is playing out |
+| `instant(on)` | `true`: orders play out at once, with no animation (much faster); `false`: as a player watches them |
+| `help()` | every call, a line each |
+
+On the ground, asking:
+
+| Call | Returns |
+| --- | --- |
+| `map(z, window?, compact?)` | one level as text: `{ layout, legend, rows }`. A window is `{ x0, y0, x1, y1 }`, both corners included. By default two characters to a cell each way, so that walls have a place: cell (x, y) is at row 2(y - y0) + 1, column 2(x - x0) + 1, its north wall the character above it, its west wall the one to its left. `compact`: one character to a cell, no walls |
+| `reach(id)` | every cell the operative can get to this turn, with its cost in time units, nearest first |
+| `route(id, cell)` | `{ steps, tu, affordable, tuLeft }`, or `{ reason }` when there is no way there, in the game's words ("The way is blocked by Novak.", "No known way there: nobody has seen that ground yet.") |
+| `odds(id, targetId, { mode, from })` | a shot at someone in view: `{ mode, tu, chance, eachRound, sees, outOfRange, stoppedBy, friendlyFire }`. `from` asks as if the shooter stood at another cell. `friendlyFire` lists those of the squad, and townspeople, that the shot could hurt: `{ unitId, name, chance, inBlast }`; empty when it is safe |
+| `lookFrom(id, cell, mode?)` | before walking there: the walk (`tu`, `affordable`, `tuLeft`, or `reason`), and each hostile in view as it would be from that cell: `{ id, name, sees, chance, cost, tuLeft, canFire }` |
+
+On the ground, orders (each resolves to an Outcome):
+
+| Call | What it does |
+| --- | --- |
+| `select(id)` | picks an operative |
+| `move(id, cell)` | walks there, as far as the time units go |
+| `moveSquad(id, cell, { leave, minHealth })` | walks there and the rest of the squad follows: only with no hostile in view. `leave` is a list of ids who stay; `minHealth` (0.5 for half) leaves behind those hurt worse |
+| `fire(id, targetId or cell, mode)` | fires at someone in view, or at a cell. `mode` is `snap`, `aimed` or `auto` (a burst) |
+| `throwAt(id, cell)` | throws what is in the hand in use (prime a grenade first: `act(id, 'prime')`) |
+| `face(id, cell)` | turns to face a cell |
+| `treat(medicId, patientId)` | the medkit, taken into a free hand from wherever it is carried: stops the two worst wounds and gives health back, brings round one knocked out, or brings back one who died not long ago (see below). The patient must be the medic, or right next to them, standing or lying |
+| `act(id, button, arg, cell?)` | any other button of the operative: `kneel`, `door`, `reload`, `reserve` (time kept back for reaction fire), `hold` (hold fire), `done`, `prime`, `fuse`, `use`, `strike`, `control`, `hand`, `inventory`...; then, for one that waits for a click, the cell clicked |
+| `endTurn()` | ends the squad's turn; resolves when the squad's next turn begins, with all that happened in between |
+| `resetTurn()` | back to the start of the squad's turn: once a turn |
+
+On the map:
+
+| Call | What it does |
+| --- | --- |
+| `dialog()` | the dialog open, if any: its text and buttons |
+| `waitFor({ hours, speed })` | runs the clock (speed 1, five seconds a second, to 6, a day a second) until a dialog opens, something is logged, the screen changes, or so many hours go by: `{ why, log }` |
+| `press(act, arg)` | the map's buttons: `speed`, `send`, `base`, `site`, `patrol`, `recall`, `closeDialog`... `buttons()` lists those on show |
+
+## What an order comes back with: the Outcome
+
+    { ok, reason?, said, events, unit?, squad? }
+
+- `ok`: whether it was carried out. An order the game turns down comes back `ok: false`, with the game's own
+  words as `reason`.
+- `said`: what the game wrote in its log meanwhile.
+- `events`: journal entries (below) for what happened.
+- `unit`, `squad`: on the ground, the unit given the order and the whole squad as they stand afterwards:
+  `{ id, x, y, z, facing, tu, energy, health, up }`. No need to call `state()` again.
+
+## The state on the ground
+
+`state()` on the ground gives:
+
+- `codename`, `kind` (wreck, terror, outpost, defence), `turn`, `side` (whose turn), `outcome` (null while it
+  goes on; won, lost or withdrawn), `cleared` (every hostile down, something still to be found), `size`,
+  `night`, `selectedId`, `busy` (something still playing out).
+- `squad`: each operative in full: `id`, `name`, `rank`, place and `facing`, `kneeling`, `tu`/`tuMax`,
+  `energy`/`energyMax`, `health`/`healthMax`, `stun`, `morale`, `wounds` by part of the body, `bleeding`
+  (health lost each turn until treated), `up` (on their feet), `reserve` and `keep` (time kept back),
+  `holdFire`, `done`, `hands`, `hand` (the one in use), `belt`, `pack`, `vest`, `armor` by side; and for one
+  who died, `reviveTurns`: the squad's turns left to bring them back with a medkit (0: too late).
+- `inView`: hostiles and townspeople the squad sees now: `{ id, faction, kind, name, x, y, z, facing, kneeling }`.
+- `items`: what lies where the squad has looked: `{ x, y, z, things }`.
+- `objectives`: `{ id, text, done, at? }`. `at` is where what was to be found was found.
+
+## The journal
+
+`events(since)` and every Outcome's `events` are entries `{ seq, turn, side, event, text, tone }`. `event.type`
+is one of: `spotted` (a hostile came into view), `fired`, `hit` (damage, a wound, or stun), `died`, `out`
+(knocked out), `woke`, `bleed`, `healed` (with `revived: true` for one brought back), `handled`, `struck`,
+`thrown`, `blast`, `thud`, `smashed`, `ignited`, `smoked`, `tripped`, `scanned`, `panic`, `psi`, `released`,
+`objective`, `cleared`, `side`, `newTurn`, `ended`, `denied` (an order refused). Pass the last `seq` seen as
+`since` to get only what is new.
+
+## The map in text
+
+`map(z)` comes with its `legend`. In short: `?` not seen yet; `.` floor; `h` the deck of their craft; `#`
+something in the way; `o` something low, that costs more to cross; `S` stairs or a ramp; `P` a power
+source; `*` things lying there; `F` fire; `~` smoke; `0`-`9` one of the squad, by id; `@` one of the squad
+with an id of 10 or more; `H` a hostile in view; `c` a townsperson in view. Walls: `-` and `|` solid, `l`
+low, `w` a window, `D` a closed door, `d` an open door. Only letters and plain signs are used.
+
+## Rules worth knowing
+
+- Time units (TU) pay for everything: a step, a turn on the spot, kneeling, a shot, a throw, the medkit. They
+  come back at the start of each of the squad's turns. Time kept back (`reserve`) is left for reaction fire
+  in the other side's turn; `hold` stops an operative firing of its own accord.
+- A shot is geometry: it flies off the line by an angle that depends on accuracy, and hits whatever it meets
+  first. Kneeling steadies the aim. `odds()` before firing; `lookFrom()` before moving.
+- Friendly fire: a round that goes wide can hit one of the squad, or a townsperson, standing near the line
+  of fire, and an explosive round or a grenade hurts everyone within its blast. `odds().friendlyFire` says
+  who and how likely; on the screen, a warning triangle stands over each of them while the shot is aimed.
+- Wounds bleed a point of health a turn each until treated with a medkit.
+- An operative who dies can be brought back with a medkit for two of the squad's turns: the rest of the
+  turn they fell in and the next two, or, if they fell in the other side's turn, the squad's next two. They
+  get up with 5 health, no wound, and no time units until the next turn. `reviveTurns` in their state counts
+  what is left; on the screen, a green ring blinks round their body. Someone has to be right next to the body.
+- A hostile knocked out (the stun baton, `act(id, 'strike')`) can be taken alive if the site is secured.
+- The mission is won when the hostiles are down and, if their craft still has its power source, it has been
+  found; it is lost with the squad. Withdrawing (from the pause menu) takes home only those on the landing zone.
+
+## A first session
+
+    const a = area1207.agent;
+    a.instant(true);                     // no animations
+    await a.press('skirmish');           // one mission on the ground, from the title screen
+    let s = a.state();
+    console.log(a.map(0, undefined, true).rows.join('\n'));
+    const lead = s.squad[0].id;
+    await a.moveSquad(lead, { x: 12, y: 20, z: 0 }, { minHealth: 0.5 });
+    s = a.state();
+    for (const h of s.inView.filter((u) => u.faction === 'hostile')) {
+      const o = a.odds(lead, h.id, { mode: 'aimed' });
+      if (o.chance > 0.4 && o.friendlyFire.length === 0) await a.fire(lead, h.id, 'aimed');
+    }
+    const r = await a.endTurn();         // their turn, played out
+    r.events.filter((e) => e.event.type === 'hit').map((e) => e.text);
+
+A campaign starts with `press('campaign')`, then the setup screen's buttons; `buttons()` shows what can be
+pressed on any screen. The player's manual, `manual.html` beside this file, explains the whole game.

@@ -5,9 +5,10 @@
 
 import type { ArmorSide, Cell, Dir, FireMode, MissionKind, ObjectiveId, Unit, VestId } from '../state/types.ts';
 import { type Battle, type MovePlan, planMove, reserveOf } from './actions.ts';
-import { accuracyOf, bodiesOf, modeOf, modesOf, muzzleOf, shotCost, shotOdds } from './ballistics.ts';
+import { type Odds, type Vec3, accuracyOf, bodiesOf, modeOf, modesOf, muzzleOf, shotCost, shotOdds } from './ballistics.ts';
 import { dirTowards, idx, turnSteps } from './grid.ts';
 import { describe, gunIn, isUp, roundsIn, totalWounds } from './items.ts';
+import { reviveTurnsLeft } from './kit.ts';
 import { canSeeUnit } from './los.ts';
 import { COST, F, O, OBJECTS, WALLS } from './tiles.ts';
 
@@ -64,6 +65,55 @@ export function shotsFrom(battle: Battle, unit: Unit, cell: Cell, mode?: FireMod
   return out;
 }
 
+/** One of the squad, or a townsperson in view, that a shot or a blast could hurt: friendly fire. */
+export interface AtRisk {
+  id: number;
+  /** The operative's surname, or "a townsperson". */
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  /** The chance a shot hits them instead (a whole burst, for a burst); null for one caught in a blast. */
+  chance: number | null;
+  /** Within the reach of the blast where the shot or the throw would go off. */
+  inBlast: boolean;
+}
+
+/** Below this chance, a stray shot is not worth a warning. */
+const RISK = 0.02;
+
+/** Friendly fire: those of the squad, and townspeople in view, that a shot could hit instead of what it is aimed at
+ *  (from the trial shots in `odds`, so many rounds fired), and those a blast going off at a point would reach. The
+ *  shooter counts for the blast. The likeliest first. */
+export function friendlyFire(
+  battle: Battle, odds: Odds | null, rounds: number, blast?: { at: Vec3; radius: number },
+): AtRisk[] {
+  const { mission } = battle.game;
+  const ours = (u: Unit): boolean => isUp(u) && (u.faction === 'squad' || (u.faction === 'civilian' && battle.spotted.has(u.id)));
+  const out = new Map<number, AtRisk>();
+  const add = (u: Unit, chance: number | null, inBlast: boolean): void => {
+    const was = out.get(u.id);
+    out.set(u.id, {
+      id: u.id, name: u.faction === 'squad' ? u.name.split(' ').pop()! : 'a townsperson', x: u.x, y: u.y, z: u.z,
+      chance: chance ?? was?.chance ?? null, inBlast: inBlast || (was?.inBlast ?? false),
+    });
+  };
+  for (const { unitId, share } of odds?.struck ?? []) {
+    const unit = mission.units.find((u) => u.id === unitId);
+    const chance = 1 - (1 - share) ** Math.max(1, rounds);
+    if (unit && ours(unit) && chance >= RISK) add(unit, Math.round(chance * 100) / 100, false);
+  }
+  if (blast && blast.radius > 0) {
+    for (const unit of mission.units) {
+      if (!ours(unit)) continue;
+      if (Math.hypot(unit.x + 0.5 - blast.at.x, unit.y + 0.5 - blast.at.y) <= blast.radius && Math.abs(unit.z - Math.floor(blast.at.z)) < 1) {
+        add(unit, null, true);
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(b.inBlast) - Number(a.inBlast) || (b.chance ?? 0) - (a.chance ?? 0));
+}
+
 /** One of the squad, as its card shows it. */
 export interface KnownOperative {
   id: number;
@@ -89,6 +139,8 @@ export interface KnownOperative {
   bleeding: number;
   /** On its feet: not dead, not knocked out. */
   up: boolean;
+  /** For one who died: the squad's turns left to bring them back with a medkit, this one included (0: too late). */
+  reviveTurns?: number;
   reserve: FireMode | 'none';
   /** Time units a walk leaves untouched, for the kind of shot kept back. */
   keep: number;
@@ -162,6 +214,7 @@ export function knownGround(battle: Battle): KnownGround {
       tu: u.tu, tuMax: u.stats.timeUnits, energy: u.energy, energyMax: u.stats.stamina,
       health: u.health, healthMax: u.stats.health, stun: u.stun, morale: u.morale,
       wounds: { ...u.wounds }, bleeding: totalWounds(u), up: isUp(u),
+      ...(u.health <= 0 && u.fellOn !== undefined ? { reviveTurns: reviveTurnsLeft(mission, u) } : {}),
       reserve: u.reserve, keep: reserveOf(u), holdFire: u.holdFire ?? false, done: u.done,
       hands: [u.hands[0] ? describe(u.hands[0], units) : null, u.hands[1] ? describe(u.hands[1], units) : null],
       hand: u.hand, belt: u.belt.map((i) => describe(i, units)), pack: u.pack.map((i) => describe(i, units)),

@@ -12,23 +12,25 @@ import {
 import { endTurn } from '../engine/ai.ts';
 import {
   type Impact, RANGE, type Vec3, accuracyOf, bodiesOf, cellAim, centreOf, lineOfFire, modeOf, modesOf, muzzleOf, shotCost, shotOdds,
+  strayOdds,
 } from '../engine/ballistics.ts';
 import { bodyPlace } from '../engine/body.ts';
 import { type Beat, type Script, hostileInView, moveSquad, shoot, walk, withdraw } from '../engine/combat.ts';
 import { arcOf, cannotThrow, prime, throwAim, throwCost, throwItem } from '../engine/explosives.ts';
 import { dirTowards, idx, isIndoors, turnSteps, unitAt } from '../engine/grid.ts';
 import {
-  BELT_SIZE, GEAR, HEAL_TU, PACK_SIZE, PRIME_TU, type Place, RELOAD_TU, SCAN_RANGE, type Slot, describe, gunIn, heldBy, isUp,
+  BELT_SIZE, GEAR, HEAL_TU, PACK_SIZE, PRIME_TU, type Place, RELOAD_TU, REVIVE, SCAN_RANGE, type Slot, describe, gunIn, heldBy, isUp,
   moveCost, roundsIn, totalWounds, weightOf,
 } from '../engine/items.ts';
 import type { Step } from '../engine/movement.ts';
 import { PSI_TU, cannotPsi, psiAttack, psiChance } from '../engine/psi.ts';
 import {
-  cannotHeal, cannotMove, cannotStrike, clipFor, groundAt, heal, itemIn, meleeCost, moveItem, reload, reloadCost, scan, scanCost, strikeAt,
+  cannotHeal, cannotMove, cannotStrike, clipFor, groundAt, heal, itemIn, meleeCost, moveItem, reload, reloadCost, reviveTurnsLeft, scan,
+  scanCost, strikeAt,
 } from '../engine/kit.ts';
 import { onLandingZone, summarize, surveyed } from '../engine/mission.ts';
 import { canSeeUnit } from '../engine/los.ts';
-import { shotsFrom } from '../engine/known.ts';
+import { type AtRisk, friendlyFire, shotsFrom } from '../engine/known.ts';
 import { COST, F, FLOORS, O, OBJECTS, WALLS } from '../engine/tiles.ts';
 import type { Place as SoundPlace, Sfx, Them } from '../audio/sfx.ts';
 import { placeOf } from '../audio/places.ts';
@@ -684,7 +686,7 @@ export class Game {
     const { mission } = this.battle!.game;
     const standing = unitAt(mission.units, cell.x, cell.y, cell.z);
     if (standing) return standing;
-    return mission.units.find((u) => u.faction === 'squad' && u.health > 0 && !isUp(u) &&
+    return mission.units.find((u) => u.faction === 'squad' && (u.health > 0 || u.fellOn !== undefined) && !isUp(u) &&
       ((p) => p !== null && p.cell.x === cell.x && p.cell.y === cell.y && p.cell.z === cell.z)(bodyPlace(mission, u.id)));
   }
 
@@ -747,7 +749,14 @@ export class Game {
       const refused = patient ? cannotHeal(battle, selected, patient) : 'Nobody to treat there';
       this.hoverOk = !refused;
       const wounds = patient ? Object.values(patient.wounds).reduce((sum, n) => sum + (n ?? 0), 0) : 0;
-      this.hud.readout(refused ? `${refused}.` : `Treat ${patient!.name.split(' ').pop()}: ${HEAL_TU} TU. ${wounds ? `${wounds} wound${wounds > 1 ? 's' : ''} bleeding.` : ''}${isUp(patient!) ? '' : ' It may bring them round.'}`, refused ? 'bad' : 'good');
+      const name = patient ? patient.name.split(' ').pop() : '';
+      const left = patient ? reviveTurnsLeft(mission, patient) : 0;
+      this.hud.readout(
+        refused ? `${refused}.`
+          : patient!.health <= 0 ? `Bring ${name} back: ${HEAL_TU} TU. On their feet with ${REVIVE.health} health and no wound, to act next turn. ${left > 1 ? `${left} turns left to do it, this one included.` : 'This turn is the last chance.'}`
+          : `Treat ${name}: ${HEAL_TU} TU. ${wounds ? `${wounds} wound${wounds > 1 ? 's' : ''} bleeding.` : ''}${isUp(patient!) ? '' : ' It may bring them round.'}`,
+        refused ? 'bad' : 'good',
+      );
       return;
     }
     if (selected && !this.turnMode && (hostile || (this.armed && occupant?.faction !== 'squad'))) {
@@ -833,15 +842,24 @@ export class Game {
     let label = '';
     let text: string;
     let blockedAt: Vec3 | undefined;
+    // a burst stops when the clip runs dry
+    const gun = gunIn(shooter)!.item;
+    const fired = Math.max(1, Math.min(def.rounds, roundsIn(gun)));
+    // friendly fire: of ours, who a stray round could hit, and who an explosive round would catch where it goes off
+    const ammo = gun.clip ? GEAR[gun.clip.kind].ammo : undefined;
+    const blast = ammo?.effect === 'blast' && ammo.blast?.kind === 'he' ? { at: line.to, radius: ammo.blast.radius } : undefined;
+    const accuracy = accuracyOf(shooter, mode);
+    const odds = target && body ? shotOdds(map, bodies, shooter.id, from, body, accuracy) : strayOdds(map, bodies, shooter.id, from, point, accuracy);
+    const risk = friendlyFire(battle, odds, fired, blast);
+    if (blocker && (blocker.faction === 'squad' || blocker.faction === 'civilian') && !risk.some((r) => r.id === blocker.id)) {
+      risk.unshift({ id: blocker.id, name: blocker.faction === 'squad' ? blocker.name.split(' ').pop()! : 'a townsperson', x: blocker.x, y: blocker.y, z: blocker.z, chance: null, inBlast: false });
+    }
+    const friend = this.riskText(risk, blocker);
     if (target && body) {
-      const odds = shotOdds(map, bodies, shooter.id, from, body, accuracyOf(shooter, mode));
       const each = odds.chance;
-      // a burst stops when the clip runs dry
-      const fired = Math.max(1, Math.min(def.rounds, roundsIn(gunIn(shooter)!.item)));
       const chance = 1 - (1 - each) ** fired;
       label = `${Math.round(chance * 100)}%`;
       tone = chance >= 0.5 ? 'good' : chance >= 0.2 ? 'warn' : 'bad';
-      const friend = blocker && blocker.faction === 'squad' ? ` ${blocker.name.split(' ').pop()} is in the line of fire.` : '';
       const rounds = fired > 1 ? `, ${Math.round(each * 100)}% a round` : '';
       // no chance at all: what stops the shots, or that it is too far
       let why = '';
@@ -855,14 +873,29 @@ export class Game {
       text = `${def.name} at the ${target.name.toLowerCase()}: ${cost} TU, ${label} to hit${rounds}.${why}${friend}${blind}${short}`;
       if (friend) tone = 'bad';
     } else {
-      text = `${def.name} at this tile: ${cost} TU. The line of fire ends at ${this.impactName(line.impact, line.to)}.${short}`;
-      if (blocker?.faction === 'squad') tone = 'bad';
+      text = `${def.name} at this tile: ${cost} TU. The line of fire ends at ${this.impactName(line.impact, line.to)}.${friend}${short}`;
+      if (friend) tone = 'bad';
     }
     if (short) tone = 'bad';
-    this.aim = { from, to: line.to, cell, tone, label, ...(blockedAt ? { blockedAt } : {}) };
+    this.aim = { from, to: line.to, cell, tone, label, ...(blockedAt ? { blockedAt } : {}), ...(risk.length ? { danger: risk.map((r) => ({ x: r.x, y: r.y, z: r.z })) } : {}) };
     this.aimPoint = point;
     this.hoverOk = !short;
     this.hud.readout(text, tone);
+  }
+
+  /** Friendly fire, in words: who of ours stands in the line of fire, who a stray round could hit and how likely, who
+   *  a blast would catch. Empty if nobody. */
+  private riskText(risk: readonly AtRisk[], blocker?: Unit): string {
+    if (risk.length === 0) return '';
+    const name = (r: AtRisk): string => r.name;
+    const line = risk.filter((r) => r.id === blocker?.id && !r.inBlast);
+    const blast = risk.filter((r) => r.inBlast);
+    const stray = risk.filter((r) => !r.inBlast && r.id !== blocker?.id && r.chance !== null);
+    const parts: string[] = [];
+    if (line.length) parts.push(`${name(line[0]!)} is in the line of fire`);
+    if (blast.length) parts.push(`the blast would catch ${blast.map(name).join(', ')}`);
+    if (stray.length) parts.push(`a stray round could hit ${stray.map((r) => `${name(r)} (${Math.round(r.chance! * 100)}%)`).join(', ')}`);
+    return ` Friendly fire: ${parts.join('; ')}.`;
   }
 
   /** How the hostiles in view would look from the end of a walk, facing each in turn, standing: whether it would be
@@ -919,9 +952,11 @@ export class Game {
     const caught = radius === 0 ? [] : mission.units.filter((u) =>
       isUp(u) && (u.faction === 'squad' || battle.spotted.has(u.id)) &&
       Math.hypot(u.x + 0.5 - arc.to.x, u.y + 0.5 - arc.to.y) <= radius && Math.abs(u.z - Math.floor(arc.to.z)) < 1);
-    const friends = caught.filter((u) => u.faction === 'squad');
     const foes = caught.filter((u) => u.faction === 'hostile');
-    let tone: Aim['tone'] = refused ? 'bad' : blast && primed && blast.kind === 'he' && friends.length > 0 ? 'bad' : foes.length > 0 ? 'good' : 'warn';
+    // friendly fire: of ours, and townspeople in view, who a primed charge would catch where it lands
+    const risk = blast && primed && blast.kind === 'he' && !def.explosive?.proximity && !refused
+      ? friendlyFire(battle, null, 1, { at: arc.to, radius: blast.radius }) : [];
+    let tone: Aim['tone'] = refused ? 'bad' : risk.length > 0 ? 'bad' : foes.length > 0 ? 'good' : 'warn';
     let text = `${def.name} at this tile: ${cost} TU.`;
     if (refused) text += ` ${refused}.`;
     else {
@@ -930,10 +965,13 @@ export class Game {
       else if (blast && def.explosive?.proximity) text += ' Armed: it goes off when anyone moves next to it.';
       else if (blast) text += ` It goes off ${item.fuse === 0 ? 'at the end of this turn' : `in ${item.fuse} turn${item.fuse === 1 ? '' : 's'}`}.`;
       if (blast && blast.kind === 'he' && foes.length) text += ` In the blast now: ${foes.map((u) => u.name.toLowerCase()).join(', ')}.`;
-      if (blast && blast.kind === 'he' && friends.length) text += ` So would ${friends.map((u) => u.name.split(' ').pop()).join(', ')} be.`;
+      text += this.riskText(risk);
     }
     if (arc.short && !refused && tone === 'good') tone = 'warn';
-    this.aim = { from: arc.from, to: arc.to, cell, tone, label: '', arc: arc.apex, blast: radius || undefined };
+    this.aim = {
+      from: arc.from, to: arc.to, cell, tone, label: '', arc: arc.apex, blast: radius || undefined,
+      ...(risk.length ? { danger: risk.map((r) => ({ x: r.x, y: r.y, z: r.z })) } : {}),
+    };
     this.aimPoint = null;
     this.hoverOk = !refused;
     this.hud.readout(text, tone);
@@ -1477,6 +1515,10 @@ export class Game {
         case 'healed': {
           this.sfx.objective();
           const patient = unitOf(event.patient);
+          if (event.revived) {
+            this.note(`${called(patient)} is brought back: on their feet again, with ${patient?.health ?? REVIVE.health} health.`, 'good');
+            break;
+          }
           const parts = event.parts.map((part) => `the ${part.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
           this.note(`${called(patient)} is treated${parts.length ? `: ${parts.join(' and ')} ${parts.length > 1 ? 'stop' : 'stops'} bleeding` : ''}.`, 'good');
           break;
@@ -2358,11 +2400,13 @@ export class Game {
 
     if (this.battle) {
       const quiet = this.overlay !== null || this.script !== null || frozen || this.panel;
+      const medic = this.pending === 'use' ? selectedUnit(this.battle.game.mission) : undefined;
       this.renderer.draw({
         battle: this.battle,
         time: this.time,
         hover: quiet ? null : this.hover,
         hoverOk: this.hoverOk,
+        healing: !!medic && heldBy(medic)?.kind === 'medkit',
         reach: quiet ? null : this.reach,
         plan: quiet ? null : this.plan,
         walk: this.walk,

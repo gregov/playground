@@ -313,21 +313,38 @@ export interface Odds {
   stoppedBy: Impact | null;
   stoppedAt: Vec3 | null;
   outOfRange: boolean;
+  /** Everyone else the shot could hit instead, by the share of trial shots that hit them, the likeliest first:
+   *  what warns of friendly fire. */
+  struck: { unitId: number; share: number }[];
 }
 
 export function shotOdds(
   map: MapState, bodies: readonly Body[], shooterId: number, from: Vec3, target: Body, accuracy: number, trials = 200,
 ): Odds {
-  const rng = makeRng(((shooterId + 1) * 7919) ^ (target.id * 104729) ^ Math.floor(from.x * 31 + from.y * 17 + target.x * 13 + target.y * 7));
-  const aim = centreOf(target);
+  return trialShots(map, bodies, shooterId, from, centreOf(target), target.id, accuracy, trials);
+}
+
+/** A shot at a point rather than at someone (a tile with nobody in it): who it could hit, as in `Odds.struck`. */
+export function strayOdds(
+  map: MapState, bodies: readonly Body[], shooterId: number, from: Vec3, aim: Vec3, accuracy: number, trials = 200,
+): Odds {
+  return trialShots(map, bodies, shooterId, from, aim, -1, accuracy, trials);
+}
+
+function trialShots(
+  map: MapState, bodies: readonly Body[], shooterId: number, from: Vec3, aim: Vec3, targetId: number, accuracy: number, trials: number,
+): Odds {
+  const rng = makeRng(((shooterId + 1) * 7919) ^ (targetId * 104729) ^ Math.floor(from.x * 31 + from.y * 17 + aim.x * 13 + aim.y * 7));
   const straight = unit3({ x: aim.x - from.x, y: aim.y - from.y, z: aim.z - from.z });
   const spread = spreadOf(accuracy);
   let hits = 0;
   const misses = new Map<string, { impact: Impact; at: Vec3; n: number }>();
+  const struck = new Map<number, number>();
   for (let i = 0; i < trials; i++) {
     const { impact, to } = trace(map, bodies, shooterId, from, deviate(straight, spread, rng));
-    if (impact.kind === 'unit' && impact.unitId === target.id) hits++;
+    if (impact.kind === 'unit' && impact.unitId === targetId) hits++;
     else if (impact.kind !== 'none') {
+      if (impact.kind === 'unit') struck.set(impact.unitId, (struck.get(impact.unitId) ?? 0) + 1);
       const key = impact.kind === 'unit' ? `u${impact.unitId}` : impact.kind === 'wall' ? `w${impact.index}${impact.side}`
         : impact.kind === 'object' ? `o${impact.index}` : 'g';
       const seen = misses.get(key);
@@ -338,7 +355,10 @@ export function shotOdds(
   let most: { impact: Impact; at: Vec3; n: number } | null = null;
   for (const miss of misses.values()) if (!most || miss.n > most.n) most = miss;
   const dist = Math.hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z);
-  return { chance: hits / trials, stoppedBy: most?.impact ?? null, stoppedAt: most?.at ?? null, outOfRange: dist > RANGE };
+  return {
+    chance: hits / trials, stoppedBy: most?.impact ?? null, stoppedAt: most?.at ?? null, outOfRange: dist > RANGE,
+    struck: [...struck].map(([unitId, n]) => ({ unitId, share: n / trials })).sort((a, b) => b.share - a.share),
+  };
 }
 
 /** The chance that a shot at a body hits it: `shotOdds`, for when nothing else is wanted. */

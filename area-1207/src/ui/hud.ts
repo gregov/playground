@@ -7,6 +7,7 @@ import { COST } from '../engine/tiles.ts';
 import { DIR_NAMES } from '../engine/grid.ts';
 import { rankIndex } from '../engine/ranks.ts';
 import { VEST_NAMES, totalWounds } from '../engine/items.ts';
+import { reviveTurnsLeft } from '../engine/kit.ts';
 import { meter } from './worldHud.ts';
 import type { Summary } from '../engine/mission.ts';
 import { ACCENTS, type Atlas, accentEdge, accentOf } from '../render/sprites.ts';
@@ -395,7 +396,7 @@ export class Hud {
 
     // The squad list is rebuilt only when something shown in it has changed.
     const squad = mission.units.filter((u) => u.faction === 'squad');
-    const rosterKey = squad.map((u) => `${u.id}:${u.tu}:${u.health}:${totalWounds(u)}:${u.stun >= u.health}:${u.morale < 50}:${u.kneeling}:${u.done}:${u.id === mission.selectedId}:${u.rank}:${u.holdFire ?? false}`).join('|');
+    const rosterKey = squad.map((u) => `${u.id}:${u.tu}:${u.health}:${totalWounds(u)}:${u.stun >= u.health}:${u.morale < 50}:${u.kneeling}:${u.done}:${u.id === mission.selectedId}:${u.rank}:${u.holdFire ?? false}:${reviveTurnsLeft(mission, u)}`).join('|');
     if (rosterKey !== this.rosterKey) {
       this.rosterKey = rosterKey;
       this.ref('roster').innerHTML = squad
@@ -404,12 +405,14 @@ export class Hud {
           const down = u.health <= 0 || u.stun >= u.health;
           const tu = Math.round((100 * u.tu) / u.stats.timeUnits);
           const health = Math.round((100 * u.health) / u.stats.health);
-          const mark = u.health <= 0 ? ' ✕' : u.stun >= u.health ? ' z' : u.morale < 50 ? ' !' : u.kneeling ? ' ▾' : u.done ? ' ✓' : '';
+          // one who died a medkit can still bring back: a green cross, and the turns left to do it
+          const revive = reviveTurnsLeft(mission, u);
+          const mark = u.health <= 0 ? (revive > 0 ? ` <span class="text-phos">✚${revive}</span>` : ' ✕') : u.stun >= u.health ? ' z' : u.morale < 50 ? ' !' : u.kneeling ? ' ▾' : u.done ? ' ✓' : '';
           // the wounded stand out: what is left of their health, and what bleeds, in red; a red edge below half
           const bleeding = u.health > 0 ? totalWounds(u) : 0;
           const hurt = u.health > 0 && u.health < u.stats.health;
           const low = u.health > 0 && u.health * 2 < u.stats.health;
-          const title = `${u.rank} ${u.name}: health ${Math.max(0, u.health)} of ${u.stats.health}${bleeding ? `, bleeding ${bleeding} a turn` : ''}${u.stun > 0 && !down ? `, dazed ${u.stun}` : ''}; ${u.tu} of ${u.stats.timeUnits} time units${u.holdFire ? '; holding fire' : ''}`;
+          const title = `${u.rank} ${u.name}: health ${Math.max(0, u.health)} of ${u.stats.health}${bleeding ? `, bleeding ${bleeding} a turn` : ''}${u.stun > 0 && !down ? `, dazed ${u.stun}` : ''}; ${u.tu} of ${u.stats.timeUnits} time units${u.holdFire ? '; holding fire' : ''}${revive > 0 ? `; a medkit can still bring them back: ${revive === 1 ? 'this turn only' : `${revive} turns left, this one included`}` : ''}`;
           return `
           <button data-unit="${u.id}" class="btn !justify-start !gap-2 !px-1.5 !py-1 text-left short:w-14 ${on ? '!text-amber' : u.done ? 'opacity-70' : ''}" style="${low ? 'box-shadow:inset 0 0 0 1px #ff4b3a' : ''}" aria-pressed="${on}" title="${title}" ${down ? 'disabled' : ''}>
             <span class="h-7 w-1.5 shrink-0" style="background:${!down ? ACCENTS[accentOf(u) % ACCENTS.length] : '#2a3a31'};box-shadow:${!down ? accentEdge(ACCENTS[accentOf(u) % ACCENTS.length]!) || 'none' : 'none'}"></span>

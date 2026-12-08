@@ -168,6 +168,8 @@ export interface Unit {
   charmed?: boolean;
   /** Told to hold its fire: it takes no reaction shots, and answers none, until told otherwise. Orders still fire. */
   holdFire?: boolean;
+  /** For an operative who died: the turn they fell in. A medkit can still bring them back for a while (REVIVE). */
+  fellOn?: number;
 }
 
 export type ObjectiveId = 'locate' | 'enter' | 'core' | 'clear' | 'civilians';

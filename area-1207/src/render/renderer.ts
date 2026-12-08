@@ -8,6 +8,7 @@ import type { Battle, MovePlan } from '../engine/actions.ts';
 import type { Vec3 } from '../engine/ballistics.ts';
 import { idx, inBounds, standHeight } from '../engine/grid.ts';
 import { isUp } from '../engine/items.ts';
+import { reviveTurnsLeft } from '../engine/kit.ts';
 import { F, LIGHTS, O, OBJECTS } from '../engine/tiles.ts';
 import type { Camera } from './camera.ts';
 import { HALF_H, HALF_W, LEVEL_H, cellToWorld, worldToCell } from './iso.ts';
@@ -63,6 +64,8 @@ export interface Aim {
   blast?: number;
   /** For a shot with no chance: where what stops it is, marked with a cross. */
   blockedAt?: Vec3;
+  /** Friendly fire: where those of ours stand that the shot or the blast could hurt, each marked with a warning. */
+  danger?: Cell[];
 }
 
 /** Everything the renderer needs to know that is not in the game state. */
@@ -73,6 +76,8 @@ export interface Scene {
   hover: Cell | null;
   /** Can the selected unit be sent to the hovered cell? */
   hoverOk: boolean;
+  /** A medkit waits for its click: the pointer is a green square with a cross in it where it can be used. */
+  healing?: boolean;
   reach: Int16Array | null;
   plan: MovePlan | null;
   walk: Walk | null;
@@ -234,6 +239,8 @@ export class Renderer {
     const walking = scene.walk !== null;
     const reach = walking ? null : scene.reach;
     const marker = scene.aim?.cell ?? scene.hover;
+    // the medkit's own pointer, where it can be used: drawn over the patient, after everything else
+    const medkitHere = !scene.aim && scene.healing === true && scene.hoverOk;
 
     // what lies on the ground, cell by cell: the fallen, and things
     const fallen = new Map<number, Unit[]>();
@@ -325,7 +332,7 @@ export class Renderer {
               blit(marks.facing[selected.facing]!, true, wx, wy - lift);
             }
           }
-          if (marker && marker.x === x && marker.y === y && marker.z === z) {
+          if (marker && marker.x === x && marker.y === y && marker.z === z && !medkitHere) {
             blit(scene.aim ? marks.target[pulse]! : scene.hoverOk ? marks.cursor[pulse]! : marks.cursorNo, true, wx, wy);
           }
 
@@ -372,7 +379,7 @@ export class Renderer {
     // A faint second pass: an operative or a marker hidden behind something still shows through.
     ctx.globalAlpha = 0.3;
     for (const p of this.placed) if (p.unit.faction === 'squad') this.drawUnit(p, undefined, scene.time);
-    if (marker) {
+    if (marker && !medkitHere) {
       const [hx, hy] = cellToWorld(marker.x, marker.y, marker.z);
       blit(scene.aim ? marks.target[pulse]! : scene.hoverOk ? marks.cursor[pulse]! : marks.cursorNo, true, hx, hy);
     }
@@ -380,7 +387,18 @@ export class Renderer {
 
     if (map.night) this.nightfall(scene, topLevel);
 
-    if (scene.aim) this.drawAim(scene.aim);
+    // the fallen a medkit can still bring back: a ring round each, blinking
+    for (const [key, bodies] of fallen) {
+      const z = Math.floor(key / (w * h));
+      if (z > topLevel || !bodies.some((u) => reviveTurnsLeft(mission, u) > 0)) continue;
+      this.reviveRing({ x: (key % w) + 0.5, y: Math.floor(key / w) % h + 0.5, z }, scene.time);
+    }
+    if (marker && medkitHere) this.medkitMark(marker, pulse);
+
+    if (scene.aim) {
+      this.drawAim(scene.aim);
+      for (const cell of scene.aim.danger ?? []) this.warning(cell, scene.time);
+    }
     else if (scene.plan && !walking && selected) {
       const last = scene.plan.steps[scene.plan.steps.length - 1]!;
       const [wx, wy] = cellToWorld(last.x + 0.5, last.y + 0.5, last.z);
@@ -459,6 +477,69 @@ export class Renderer {
       ctx.globalAlpha = time % 1.6 < 0.8 ? 0.85 : 0.12;
       ctx.drawImage(atlas.glow, wx - 12, wy - 12, 24, 24);
     }
+    ctx.restore();
+  }
+
+  /** The medkit's pointer: a green square with a green cross in it, standing over the cell. */
+  private medkitMark(cell: Cell, pulse: number): void {
+    const { ctx } = this;
+    const [cx, cy] = cellToWorld(cell.x + 0.5, cell.y + 0.5, cell.z);
+    const half = pulse === 0 ? 9 : 10;
+    const x = Math.round(cx);
+    const y = Math.round(cy - 10);
+    ctx.save();
+    ctx.fillStyle = '#05140acc';
+    ctx.fillRect(x - half, y - half, half * 2, half * 2);
+    ctx.strokeStyle = '#3dff7a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - half + 1, y - half + 1, half * 2 - 2, half * 2 - 2);
+    ctx.fillStyle = '#3dff7a';
+    const arm = half - 4;
+    ctx.fillRect(x - 2, y - arm, 4, arm * 2);
+    ctx.fillRect(x - arm, y - 2, arm * 2, 4);
+    ctx.restore();
+  }
+
+  /** A ring on the floor round one of the fallen whom a medkit can still bring back: it blinks, and a second one
+   *  runs out from it. */
+  private reviveRing(at: Vec3, time: number): void {
+    const { ctx } = this;
+    const on = Math.floor(time * 2) % 2 === 0;
+    const swell = (time * 0.8) % 1;
+    ctx.save();
+    ctx.strokeStyle = '#3dff7a';
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = on ? 1 : 0.3;
+    this.ring(at, 0.46);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = (1 - swell) * 0.6;
+    this.ring(at, 0.46 + swell * 0.35);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A warning over one of ours that a shot or a blast could hurt: an amber triangle with an exclamation mark. */
+  private warning(cell: Cell, time: number): void {
+    const { ctx } = this;
+    const [cx, cy] = cellToWorld(cell.x + 0.5, cell.y + 0.5, cell.z);
+    const x = Math.round(cx);
+    const bottom = Math.round(cy - 44 + Math.sin(time * 5) * 1.5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, bottom - 13);
+    ctx.lineTo(x + 8, bottom);
+    ctx.lineTo(x - 8, bottom);
+    ctx.closePath();
+    ctx.fillStyle = TONES.warn;
+    ctx.fill();
+    ctx.strokeStyle = '#1a1000';
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.fillStyle = '#1a1000';
+    ctx.fillRect(x - 1, bottom - 9, 2, 5);
+    ctx.fillRect(x - 1, bottom - 3, 2, 2);
     ctx.restore();
   }
 
