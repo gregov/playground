@@ -319,27 +319,35 @@ function feet(px: Pixels, w: number, h: number): number {
 
 /** A sheet of eight facings across and a frame to each row. The whole sheet takes one scale, set so that its
  *  standing figures are as tall as the code's; each frame then stands on the code's feet, below the cell's middle. */
-async function people(key: string, rows: number, code: (row: number, facing: number) => Sprite): Promise<void> {
+async function people(key: string, rows: number, code: (row: number, facing: number) => Sprite, violet = false, scale?: number): Promise<number> {
   const s = await open(key);
   const boxes = grid(s, rows, 8);
-  const k = median([0, 1, 2, 3, 4, 5, 6, 7].map((f) => solid(code(0, f)).h)) / median(boxes[0]!.map((b) => b.h));
-  report.push(`${key}: ${rows} rows of 8, ${(1 / k).toFixed(1)} sheet pixels to a game pixel`);
+  // the sheet takes the scale that makes its standing figures as tall as the code's, unless it is given one: of those drawn
+  // to the same scale as another, so that a child stays smaller than a grown-up
+  const k = scale ?? median([0, 1, 2, 3, 4, 5, 6, 7].map((f) => solid(code(0, f)).h)) / median(boxes[0]!.map((b) => b.h));
+  report.push(`${key}: ${rows} rows of 8, ${(1 / k).toFixed(1)} sheet pixels to a game pixel${scale ? ' (the scale of the first)' : ''}`);
   boxes.forEach((row, r) => row.forEach((b, f) => {
     const sprite = code(r, f);
     const c = solid(sprite);
     const [w, h] = sized(b, k);
     const px = shrink(s, b, w, h);
+    // a figure with no pink or violet of its own has none where the key mixed into its edge
+    if (violet) depink(px, w, h, true);
     keep(`${key}:${r}:${f}`, px, w, h, Math.round(-feet(px, w, h)), sprite.oy + c.y + c.h - h, sprite);
   }));
+  return k;
 }
 
 const atlas = buildAtlas();
 const KINDS: UnitKind[] = ['operative', 'skitter', 'warder', 'drifter', 'civilian', 'platform'];
 
-await people('operative', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r));
-await people('operative-ready', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r));
+await people('operative', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
+await people('operative-ready', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
 for (const kind of ['skitter', 'warder', 'drifter'] as const) await people(kind, 3, (r, f) => atlas.hostile(kind, f as Dir, r));
-await people('civilian', 3, (r, f) => atlas.civilian(0, f as Dir, r));
+// the townspeople: every kind drawn to the scale of the first, a grown man, so that the children are smaller
+// (none has any pink or violet of its own: the skin is orange, the hair brown or grey, the trousers navy)
+const grownUp = await people('civilian-male', 3, (r, f) => atlas.civilian(0, f as Dir, r), true);
+for (const type of ['female', 'boy', 'girl', 'old-male', 'old-female']) await people(`civilian-${type}`, 3, (r, f) => atlas.civilian(0, f as Dir, r), true, grownUp);
 await people('platform-cannon', 3, (r, f) => atlas.platform('cannon', f as Dir, r));
 await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir, r));
 

@@ -2,6 +2,7 @@
  * same thing (art.ts), that one is shown instead; these stay for everything else, and in case it cannot load.
  * Each function paints one thing into a Pix, in pixels relative to its cell's top corner. */
 
+import type { CivilianType } from './civilians.ts';
 import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
 import { GEAR } from '../engine/items.ts';
 import { makeRng } from '../state/rng.ts';
@@ -1323,8 +1324,9 @@ export interface Atlas {
   portrait(colorIndex: number, part: 'head' | 'body'): HTMLCanvasElement | null;
   /** One of the wreck's crew, walking (frames 1 and 2) or standing still (frame 0). */
   hostile(kind: UnitKind, facing: Dir, frame: number): Sprite;
-  /** Someone who lives in the town: the variant picks their colours. */
-  civilian(variant: number, facing: Dir, frame: number): Sprite;
+  /** Someone who lives in the town: the variant picks their colours, and what kind of townsperson they are, unless `type`
+   *  says. */
+  civilian(variant: number, facing: Dir, frame: number, type?: CivilianType): Sprite;
   /** A heavy weapon platform, with its cannon or its rockets. */
   platform(kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite;
   /** What lies on the ground when a unit falls: one or more poses, picked by the unit. */

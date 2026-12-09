@@ -11,6 +11,7 @@
     "test": "node --test \"tests/*.test.ts\"",
     "assets": "node scripts/render-assets/render.mjs",
     "art": "node scripts/import-art/import.mjs",
+    "poses": "vite --open /tools/pose-editor/index.html",
     "figures": "node scripts/manual-figures/make.mjs"
   },
   "devDependencies": {

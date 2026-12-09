@@ -3,10 +3,11 @@
 
 import { buildAtlas } from '../../src/render/sprites.ts';
 import { loadArt } from '../../src/render/art.ts';
+import { CIVILIAN_TYPES } from '../../src/render/civilians.ts';
 import type { Sprite } from '../../src/render/pix.ts';
 import { F, O, W } from '../../src/engine/tiles.ts';
 import { ALL_KINDS, makeItem } from '../../src/engine/items.ts';
-import { bodyOf, drawHeld } from '../../src/render/held.ts';
+import { bodyOf, bodyShift, drawHeld } from '../../src/render/held.ts';
 import type { ItemKind } from '../../src/state/types.ts';
 import { BaseView } from '../../src/render/baseView.ts';
 import { Globe } from '../../src/render/globe.ts';
@@ -93,7 +94,8 @@ put('units/operative-walking.png', strip([0, 1, 2].map((f) => atlas.unit(0, 3, f
       // the right hand's item is the one the orders use, except in the last row, where it is the left's
       const unit = { facing, kneeling, hand: (row === loads.length - 1 ? 1 : 0) as 0 | 1, hands };
       const body = bodyOf(atlas, unit, 0, 0);
-      const [x, y] = [facing * cw + fx + body.sprite.ox, row * ch + fy + body.sprite.oy];
+      const [sx, sy] = bodyShift(body, facing);
+      const [x, y] = [facing * cw + fx + body.sprite.ox + sx, row * ch + fy + body.sprite.oy + sy];
       drawHeld(sctx, atlas, unit, body, x, y, 'behind');
       sctx.drawImage(body.sprite.lit, x, y);
       drawHeld(sctx, atlas, unit, body, x, y, 'front');
@@ -105,7 +107,8 @@ put('units/operative-colours.png', strip([0, 1, 2, 3, 4, 5].map((c) => atlas.uni
 for (const kind of ['skitter', 'warder', 'drifter'] as const) {
   put(`units/${kind}.png`, strip(FACINGS.map((d) => atlas.hostile(kind, d, 0))));
 }
-put('units/civilian.png', strip(FACINGS.map((d) => atlas.civilian(0, d, 0))));
+// every kind of townsperson, then eight of them as the game picks (by variant)
+for (const type of CIVILIAN_TYPES) put(`units/civilian-${type}.png`, strip(FACINGS.map((d) => atlas.civilian(0, d, 0, type))));
 put('units/civilian-variants.png', strip([0, 1, 2, 3, 4, 5, 6, 7].map((v) => atlas.civilian(v * 5, 3, 0))));
 put('units/platform-cannon.png', strip(FACINGS.map((d) => atlas.platform('cannon', d, 0))));
 put('units/platform-rockets.png', strip(FACINGS.map((d) => atlas.platform('rockets', d, 0))));

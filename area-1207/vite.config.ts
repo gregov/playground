@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Plugin, defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { render } from './src/ui/markdown.ts';
+import { clean, poseCount, source } from './src/render/pose.ts';
 
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const MANUAL = file('docs/manual.md');
@@ -33,11 +34,43 @@ function manual(): Plugin {
   };
 }
 
+/** The pose editor (tools/pose-editor, npm run poses) saves what it records through the dev server: a POST of the table to
+ *  /__poses is checked, and written as src/render/poses.ts. Only while the page is served, never in the build, and only
+ *  from a page the dev server itself gave. */
+function poses(): Plugin {
+  const target = file('src/render/poses.ts');
+  return {
+    name: 'area-1207-poses',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__poses', (req, res) => {
+        const reply = (status: number, text: string): void => { res.statusCode = status; res.end(text); };
+        if (req.method !== 'POST') return reply(405, 'POST the table of poses');
+        if (req.headers.origin !== `http://${req.headers.host}`) return reply(403, 'not from the editor page');
+        let body = '';
+        req.on('data', (chunk: Buffer) => {
+          body += chunk;
+          if (body.length > 2_000_000) req.destroy();
+        });
+        req.on('end', () => {
+          try {
+            const table = clean(JSON.parse(body));
+            writeFileSync(target, source(table));
+            reply(200, String(poseCount(table)));
+          } catch (error) {
+            reply(400, (error as Error).message);
+          }
+        });
+      });
+    },
+  };
+}
+
 // base './' keeps every asset URL relative, so dist/ can be served as it is from any folder.
 // Two pages: the game, and its manual.
 export default defineConfig({
   base: './',
-  plugins: [tailwindcss(), manual()],
+  plugins: [tailwindcss(), manual(), poses()],
   build: {
     outDir: 'dist',
     rolldownOptions: { input: { main: file('index.html'), manual: file('manual.html') } },

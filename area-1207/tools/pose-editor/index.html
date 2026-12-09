@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Area 1207: pose editor</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0a100d; color: #c9d4cc; font: 13px ui-monospace, Menlo, Consolas, monospace; }
+  h1 { font-size: 15px; color: #ffb23f; margin: 0 0 2px; }
+  h2 { font-size: 12px; color: #8dfba0; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .08em; }
+  p { margin: 0 0 6px; color: #7d8b82; line-height: 1.45; }
+  #app { display: grid; grid-template-columns: 330px 1fr; gap: 18px; padding: 14px; align-items: start; }
+  aside { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; padding-right: 6px; }
+  label { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  label span.name { width: 64px; color: #9fb0a5; }
+  select, input[type=number], button { background: #15211b; color: #dfe9e2; border: 1px solid #2c3f35; padding: 4px 7px; font: inherit; border-radius: 2px; }
+  input[type=number] { width: 78px; }
+  select { max-width: 220px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #8dfba0; }
+  button.on { background: #254a35; border-color: #8dfba0; color: #fff; }
+  button.primary { background: #3a2c10; border-color: #ffb23f; color: #ffd68a; }
+  .row { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+  .facings button { width: 38px; height: 34px; font-size: 16px; padding: 0; }
+  .facings button.set { box-shadow: inset 0 -3px 0 #8dfba0; }
+  #big { image-rendering: pixelated; background: #000; border: 1px solid #2c3f35; cursor: grab; touch-action: none; display: block; }
+  #big.drag { cursor: grabbing; }
+  .strip { display: flex; gap: 4px; margin-bottom: 4px; flex-wrap: nowrap; }
+  .strip canvas { image-rendering: pixelated; border: 2px solid #1d2a24; cursor: pointer; display: block; }
+  .strip canvas.sel { border-color: #ffb23f; }
+  .strip canvas.unset { border-style: dashed; }
+  .strip canvas.derived { opacity: .85; }
+  .cap { color: #7d8b82; margin: 8px 0 3px; }
+  #status { min-height: 18px; color: #8dfba0; margin-top: 6px; }
+  #status.bad { color: #ff7b6b; }
+  kbd { background: #15211b; border: 1px solid #2c3f35; padding: 0 4px; border-radius: 2px; color: #dfe9e2; }
+  .keys { line-height: 1.7; color: #9fb0a5; }
+  .tag { color: #ffb23f; }
+  .phases button { flex: 1 1 auto; font-size: 12px; }
+  .help { color: #9fb0a5; margin: 8px 0; line-height: 1.5; }
+
+</style>
+</head>
+<body>
+<div id="app"><p>Loading the art…</p></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

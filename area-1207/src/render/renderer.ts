@@ -13,7 +13,7 @@ import { F, LIGHTS, O, OBJECTS } from '../engine/tiles.ts';
 import type { Camera } from './camera.ts';
 import { HALF_H, HALF_W, LEVEL_H, cellToWorld, worldToCell } from './iso.ts';
 import type { Sprite } from './pix.ts';
-import { bodyOf, drawHeld } from './held.ts';
+import { bodyOf, bodyShift, drawHeld } from './held.ts';
 import { type Atlas, accentOf } from './sprites.ts';
 
 /** A unit on the way from one cell to the next: t runs from 0 to 1. Whoever stepped aside for it
@@ -460,12 +460,16 @@ export class Renderer {
         : unit.kind === 'platform' ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', unit.facing, p.frame)
         : unit.faction === 'civilian' ? this.atlas.civilian(unit.id, unit.facing, p.frame)
         : this.atlas.hostile(unit.kind, unit.facing, p.frame);
-    if (body) drawHeld(this.ctx, this.atlas, unit, body, p.wx + sprite.ox, p.wy + sprite.oy, 'behind');
-    this.ctx.drawImage(sprite.lit, p.wx + sprite.ox, p.wy + sprite.oy);
-    if (body) drawHeld(this.ctx, this.atlas, unit, body, p.wx + sprite.ox, p.wy + sprite.oy, 'front');
+    // an operative stands where the editor has moved them to, in the middle of the tile, and what they hold goes with them
+    const [sx, sy] = body ? bodyShift(body, unit.facing) : [0, 0];
+    const x = p.wx + sprite.ox + sx;
+    const y = p.wy + sprite.oy + sy;
+    if (body) drawHeld(this.ctx, this.atlas, unit, body, x, y, 'behind');
+    this.ctx.drawImage(sprite.lit, x, y);
+    if (body) drawHeld(this.ctx, this.atlas, unit, body, x, y, 'front');
     if (unit === selected) {
       const bob = Math.round(Math.sin(time * 5) * 1.5);
-      draw(this.ctx, this.atlas.overlays(this.camera.scale).arrow, true, p.wx, p.wy - (unit.kneeling ? 12 : 18) + bob);
+      draw(this.ctx, this.atlas.overlays(this.camera.scale).arrow, true, p.wx + sx, p.wy + sy - (unit.kneeling ? 12 : 18) + bob);
     }
   }
 

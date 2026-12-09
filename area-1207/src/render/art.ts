@@ -9,6 +9,7 @@ import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
 import { F, O, W } from '../engine/tiles.ts';
 import { ART } from '../art/index.ts';
 import { type Sprite, spriteOf } from './pix.ts';
+import { type CivilianType, civilianType } from './civilians.ts';
 import type { Atlas } from './sprites.ts';
 
 const PICTURE = new URL('../art/atlas.png', import.meta.url).href;
@@ -266,11 +267,11 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
     },
     hostile: (kind: UnitKind, facing: Dir, frame: number): Sprite =>
       once(`${kind}:${frame}:${facing}`, () => artSprite(`${kind}:${frame}:${facing}`)) ?? coded.hostile(kind, facing, frame),
-    civilian: (variant: number, facing: Dir, frame: number): Sprite => {
+    civilian: (variant: number, facing: Dir, frame: number, type: CivilianType = civilianType(variant)): Sprite => {
       const shirt = palette.shirts[variant % palette.shirts.length]!;
       const legs = palette.legs[variant % palette.legs.length]!;
-      return once(`civilian:${shirt}:${legs}:${frame}:${facing}`, () =>
-        artSprite(`civilian:${frame}:${facing}`, false, [{ ...SHIRT, to: shirt }, { ...TROUSERS, to: legs }]))
+      return once(`civilian-${type}:${shirt}:${legs}:${frame}:${facing}`, () =>
+        artSprite(`civilian-${type}:${frame}:${facing}`, false, [{ ...SHIRT, to: shirt }, { ...TROUSERS, to: legs }]))
         ?? coded.civilian(variant, facing, frame);
     },
     platform: (kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite =>

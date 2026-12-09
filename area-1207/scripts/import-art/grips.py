@@ -11,7 +11,7 @@ import json, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-ROWS, COLS, PIXELS = 4, 8, 8.9  # the sheets' layout; sheet pixels to a game pixel (npm run art says)
+ROWS, COLS, PIXELS = 4, 8, 8.7  # the sheets' layout; sheet pixels to a game pixel (npm run art says)
 KEY = np.array([255, 0, 255])
 out_dir = sys.argv[1] if len(sys.argv) > 1 else '.'
 

@@ -23,7 +23,7 @@ piece has the exact shape the game needs.
 | `units/operative-ready.webp` | the same, with the right arm raised in a firing grip, holding nothing | the operative whose active hand holds a gun (`src/render/held.ts`): the gun is drawn in that grip; mirrored, for a gun in the left hand |
 | `units/operative-portrait.webp` | 2 in a row: a bust, then the whole figure, both facing the viewer | the operatives' portraits, their orange painted over as on the ground: the head and the top of the shoulders, cut from the middle of the bust (84 pixels square), on the Squad tab's roster and seats and in the battle's panel; the whole figure, 256 pixels tall, in the operative's panel. The bust is drawn on a grid of ten of the sheet's pixels to one and brought down to it |
 | `units/skitter.webp`, `warder.webp`, `drifter.webp` | 8 facings × 3 rows: standing, two walking | the hostiles |
-| `units/civilian.webp` | 8 facings × 3 rows | the townspeople; shirt and trousers painted over in eight colours |
+| `units/civilian-male.webp`, `civilian-female.webp`, `civilian-boy.webp`, `civilian-girl.webp`, `civilian-old-male.webp`, `civilian-old-female.webp` | 8 facings × 3 rows each | the townspeople, one sheet to a kind; shirt and trousers painted over in eight colours. All are cut at the scale of `civilian-male`, so that the children stay smaller. Which kind each person is is picked by their id (`src/render/civilians.ts`): three in ten each grown man and woman, one in ten each of the others |
 | `units/platform-cannon.webp`, `platform-rockets.webp` | 8 facings × 3 rows | the heavy weapon platforms |
 | `units/fallen.webp` | 6 kinds × 2 poses | the bodies |
 | `battlefield/floors.webp` | 5 × 4 | all the floors |

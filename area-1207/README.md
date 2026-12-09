@@ -30,6 +30,7 @@ npm run preview   # serve dist/ locally
 npm run art       # after a change to the sheets in assets/sheets/: cut them again into src/art/, then build
 npm run assets    # one example of every sprite and sound, as the game shows it, into assets/generated/
 npm run figures   # the manual's pictures, drawn with the game's sprites and renderer, into docs/images/
+npm run poses     # the pose editor, in three phases: the hands, the grip of each thing, the aim for each facing; then Save (writes src/render/poses.ts)
 ```
 
 `dist/` uses relative URLs, so it can be served from any folder. It has to be served over http(s):
@@ -105,6 +106,7 @@ src/
     sprites.ts             every sprite, drawn in code
     art.ts                 the hand-drawn sprites, loaded from src/art/, put in place of the code's
     held.ts                what an operative holds, drawn over the body's empty hands, in the right hand and the left
+    pose.ts, poses.ts      how what is held is set against the hand (hands, grips, aims): the rules for a record, and the record the pose editor writes
     camera.ts              pan, zoom, levels
     renderer.ts            draws the site back to front, with the fog
     minimap.ts
