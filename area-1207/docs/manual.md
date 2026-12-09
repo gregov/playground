@@ -656,9 +656,10 @@ project they are working on, or that the bench is empty, as the Workshop tab sho
 
 Below them, the projects are shown as a **tree**: each in a column by how many others have to be
 understood first, with lines from what it follows. A project's colour says where it stands: known, in hand, can be
-started, needs something brought home, or not yet. Select one to see in the panel what it takes, what
-it uses up (and how much of that is here), what it follows, what it opens up, and, once it is known,
-what was found; a project that can be started has its *Start it* there. Below the tree are the
+started, needs something brought home, or not yet. Select one to see in the panel what it will do for the unit, what it takes, what
+it uses up (and how much of that is here), what it follows, what it opens up, and a note on it from
+the head of the laboratories, Dr. Varga, who has opinions; once it is known, what was found
+is told there too; a project that can be started has its *Start it* there. Below the tree are the
 projects in hand and the scientists, by name.
 
 The laboratories work on several projects at once, each with the scientists you give it. A project

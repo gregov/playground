@@ -18,85 +18,130 @@ export interface ProjectDef {
   after: readonly string[];
   /** What the laboratory uses up: taken from the stores when the project is started. */
   uses: Readonly<Record<string, number>>;
+  /** What it does for the unit, in the game's terms: shown from the start, so the player knows what it is for. */
+  effect: string;
+  /** A word from the head of the laboratories on it, in character: what they make of it and hope to find. */
+  note: string;
   /** What is said when it is done. */
   finding: string;
 }
 
+/** Who writes the notes on the projects. */
+export const HEAD_OF_RESEARCH = 'Dr. Varga, head of the laboratories';
+
 export const PROJECTS: readonly ProjectDef[] = [
   {
     id: 'beam', name: 'Beam weapons', days: 70, after: [], uses: {},
+    effect: 'The workshop can build the Beam carbine: it hits harder than the issue carbine, flies truer and needs no clips. Also the way to the Beam cannon.',
+    note: 'The first thing they sent us that we could understand. A bullet is a thing you throw; this is a thing you pour. Give me the lamps, and the budget for the lamps, and I will give you a rifle that never has to be reloaded.',
     finding: 'Light, pumped hard enough, does what a bullet does and does not drop on the way. The workshop can build a carbine round it.',
   },
   {
     id: 'alloy', name: 'Their alloy', days: 50, after: [], uses: { alloys: 10 },
+    effect: 'The workshop can cut and wear it: alloy vests take 9 off a hit from the front, where the field vest takes 4. Needler and lance charges are made with a little of it, and several later projects need it.',
+    note: 'Every squad comes home with a few plates of it and every squad is told not to lick it. It is cold in a way the room is not. I would like to know what it is cold with.',
     finding: 'It weighs a third of what steel does and stops three times as much. It cannot be made here, but it can be cut and worn: the workshop can turn out vests of it.',
   },
   {
     id: 'skitter', name: 'Skitter autopsy', days: 30, after: [], uses: { skitter: 1 },
+    effect: 'A quarter more damage to skitters, for every operative, on every site. Opens the interrogation, and is one of the three bearings for Where they come from.',
+    note: 'I have read the squad reports twice, and nobody can tell me where it is soft. I would very much like to know before it finds out where we are.',
     finding: 'Under the shell, everything that matters sits in a ring just behind the eye. The squad now knows where to put a round: a quarter more damage to skitters.',
   },
   {
     id: 'warder', name: 'Warder autopsy', days: 40, after: [], uses: { warder: 1 },
+    effect: 'A quarter more damage to warders, for every operative, on every site. Opens the interrogation, and is one of the three bearings for Where they come from.',
+    note: 'The hood is what we see, and the hood is not the point. The ones who have stood near it say the room gets quieter. I do not trust a quiet room.',
     finding: 'The hood is armour; the column under it is not, and the light in the chest is what it runs on. A quarter more damage to warders.',
   },
   {
     id: 'core', name: 'Their power source', days: 110, after: ['alloy'], uses: { cores: 1 },
+    effect: 'Nothing is made from it at once, but it is the key: their engines, the beam cannon, the deep radar and the last bearing for Where they come from all wait on it. Uses up a power source from the shelves.',
+    note: 'It hums. We have put it behind glass, and then behind more glass, and the hum is still there when the lights go off. Whatever it is attached to is not in this building. I want to know where it is plugged in.',
     finding: 'It is not burning anything. It is listening to something a long way off, and what it hears is what drives the craft. That can be listened for.',
   },
   {
     id: 'sensor', name: 'Motion sensor', days: 40, after: [], uses: {},
+    effect: 'The workshop can build motion sensors: they show where something moved in the last turn, within ten cells, through walls and in the dark.',
+    note: 'Nothing living is ever entirely still, and these things are less still than most. A sheet of foil and a patient engineer, and your squad will know about the corner before the corner knows about them.',
     finding: 'Anything that moves disturbs the air, and the ground, and a sensor can be made that feels it through a wall. The workshop can build them.',
   },
   {
     id: 'needler', name: 'Their needler', days: 25, after: [], uses: { needler: 1 },
+    effect: 'Operatives can carry the needler, and the workshop can make charges for it: twenty-four shots each. A fast, light weapon for the hand, not the shoulder.',
+    note: 'The grip was made for something with the wrong number of fingers. Give me a week and a good glove-maker, and we will have a squad that can use it anyway. They always say it cannot be done.',
     finding: 'It fires slivers of something like glass, very fast. The grip is the wrong shape for a hand, but a hand can learn it: operatives can carry them, and the workshop can make charges for them.',
   },
   {
     id: 'lance', name: 'Their lance', days: 35, after: ['alloy'], uses: { lance: 1 },
+    effect: 'Operatives can carry the lance, and the workshop can make charges for it: ten shots each. Heavy and slow to fire, but the bolt goes through cover.',
+    note: 'It is as long as a man and it weighs as much as two. The people who have fired it have no complaints about what it does, and a great many about their shoulders. Send me the stronger ones.',
     finding: 'A long arm that throws a bolt of something that is not quite light. It is heavy, and slow to fire, and it goes through cover: operatives can carry them, and the workshop can make charges for them.',
   },
   {
     id: 'skitterLive', name: 'Skitter interrogation', days: 30, after: ['skitter'], uses: { liveSkitter: 1 },
+    effect: 'The radar sees their craft a quarter more often, at every radar the unit has. Opens nothing further, but fewer of them get across the sky unseen.',
+    note: 'I will not call it a conversation. It reacts to a map the way a compass does. If it is as afraid of us as the corporal says it is, it will tell us a great deal before it finds a way to stop.',
     finding: 'It does not speak, but it answers: to light, to sounds, to a map. It knows how their craft move, and what they listen for. The radar now picks their craft out more often.',
   },
   {
     id: 'warderLive', name: 'Warder interrogation', days: 45, after: ['warder'], uses: { liveWarder: 1 },
+    effect: 'No gain of its own: it is the way to Psionics, and the answer to what the warders have been doing to the staff.',
+    note: 'Three of my people have asked to be moved off the containment floor. None of them can say why. That is a symptom, and I intend to find what it is a symptom of.',
     finding: 'The warder thinks at whoever stands near it, and some of the staff hear it. What it thinks of most is a place, a long way off, and the way back to it.',
   },
   {
     id: 'engines', name: 'Their engines', days: 90, after: ['core'], uses: { alloys: 8 },
+    effect: 'The workshop can build two aircraft: the Merlin, a fighter faster than anything the unit flies, and the Condor, a transport. Each uses up a power source and a good deal of alloy.',
+    note: 'We are not going to understand it. We are going to copy it badly. And badly, I remind the board, is faster than anything we have. Build me an airframe that will not shake itself apart and I will give you a fighter.',
     finding: 'What drives their craft can be copied, badly, and badly is still faster than anything flying. The workshop can build a fighter round it, the Merlin, and a transport, the Condor.',
   },
   {
     id: 'psionics', name: 'Psionics', days: 120, after: ['warderLive'], uses: {},
+    effect: 'A psi lab can be built: it trains ten operatives\' psi skill a month, and finds out who has any to train. The way to the psi lens.',
+    note: 'The warder is not alone in what it does. Some of ours do it too, a little, and have been told all their lives that they imagine it. Give me a quiet room and the ones who flinch, and we will see who is imagining.',
     finding: 'What the warder does is something some people can learn to do back. A psi lab can be built to find out who, and to train them.',
   },
   {
     id: 'psiLens', name: 'The psi lens', days: 90, after: ['psionics', 'drifterLive'], uses: { alloys: 6, cores: 1 },
+    effect: 'The workshop can make psi lenses: an operative whose mind the psi lab has trained can push at a hostile in sight, to break its nerve or to take it over until the turn ends.',
+    note: 'We are not building a weapon. We are building a pair of spectacles for a mind that has been taught to look. That the thing on the other side of the lens looks back is a matter I have raised with the board, and been asked to put in writing.',
     finding: 'What the drifter answered to can be made to answer to a trained mind instead. The workshop can make lenses: with one in hand, an operative whose mind the psi lab has trained can push at a hostile it can see.',
   },
   {
     id: 'beamCannon', name: 'Beam cannon', days: 60, after: ['beam', 'core'], uses: { alloys: 6 },
+    effect: 'The workshop can build the beam cannon for a fighter\'s weapon bay: it reaches 65 km, further than a spire\'s battery, fires ten shots between charges, and has no rounds to buy.',
+    note: 'The carbine was a toy. This is the toy grown up, and fed from a power source instead of a clip. It will reach what the missiles cannot, and when it is done firing it simply waits for the base to refill it.',
     finding: 'The beam, on the scale of an aircraft, fed by what we learned from their power source. It reaches further than a spire\'s battery. The workshop can build one for a fighter\'s weapon bay; it needs no rounds, and charges from the base while the craft is rearmed.',
   },
   {
     id: 'deepRadar', name: 'Deep radar', days: 70, after: ['core'], uses: {},
+    effect: 'The base can build a deep radar: it sees 5,500 km, and misses a good deal less than the radar the unit has.',
+    note: 'We have been listening on the wrong band. Their craft are quiet on ours, and loud on theirs. Tune a set to the hum in the core, and the sky stops being so empty.',
     finding: 'A set tuned to what their craft run on sees them at 5,500 km, and rarely misses one. It can be built at the base.',
   },
   {
     id: 'drifter', name: 'Drifter autopsy', days: 35, after: [], uses: { drifter: 1 },
+    effect: 'A quarter more damage to drifters, for every operative, on every site. Opens the interrogation, and is the way to their flight.',
+    note: 'It floats. In a world with weather, this is not a trivial thing to be able to do. Whatever holds it up is also the answer to a lot of questions I did not know to ask.',
     finding: 'What holds it up is a sac of something lighter than air, and something under the sac that pushes against nothing. Hole the sac and it comes down: a quarter more damage to drifters.',
   },
   {
     id: 'drifterLive', name: 'Drifter interrogation', days: 40, after: ['drifter'], uses: { liveDrifter: 1 },
+    effect: 'Aircraft on patrol find their outposts twice as often. Opens the psi lens.',
+    note: 'It is not the animal I thought. It does not seem to have wanted to come. I would like to give it something to be less afraid of, and see what it offers in return.',
     finding: 'It was carried here, and knows it: it is a passenger, of something bigger, that thinks for it. It knows where their outposts are dug, and the patrols that look for them find them more easily.',
   },
   {
     id: 'flight', name: 'Their flight', days: 80, after: ['drifter', 'alloy'], uses: { alloys: 10 },
+    effect: 'The workshop can make flight suits: armour that takes 11 off a hit from the front, and whoever wears one flies, up and down and over what is in the way.',
+    note: 'I have the first designs on my desk and I have not slept. Imagine a squad that does not need the stairs. Imagine what they will say when they find out how the alloy was cut.',
     finding: 'What pushes a drifter against nothing can be worn. The workshop can make flight suits: armour of their alloy, and whoever wears one can rise off the ground and come down where they like.',
   },
   {
     id: 'signal', name: 'Where they come from', days: 200, after: ['core', 'skitter', 'warder'], uses: { cores: 2 },
+    effect: 'Ends the campaign, in the unit\'s favour. Needs two power sources on the shelves, and a great deal of work from a great many scientists.',
+    note: 'Every other project in this building was a step toward this one. The three bearings are there, and the lines cross somewhere. I will say what I have not said to anyone else: I am afraid that the place is closer than we want it to be.',
     finding: 'Three sources, three bearings, and the lines cross. It is not far, as these things go, and now everyone who needs to know it does.',
   },
 ];

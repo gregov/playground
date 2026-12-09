@@ -165,6 +165,7 @@ function finding(id: string): Spec {
   if (!p) return [];
   const opened = opens(id);
   return [
+    ['Does', p.effect],
     ['Work', `${p.days} scientist-days`],
     ['Uses up', materials(p.uses)],
     ['After', p.after.map((a) => projectById(a)?.name ?? a).join(', ') || 'nothing'],

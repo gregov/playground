@@ -131,7 +131,9 @@ What follows is one sensible way through the first weeks. Nothing in it is requi
    the site, *Begin the assault*.
 5. **Clear the site carefully.** Move in short hops, keep time units back for reaction fire, kneel
    behind cover, and let the hostiles come to you. The mission is won when the crew is dead, knocked
-   out or taken alive, and their power source has been found.
+   out or taken alive, and their power source has been found. *Look at the site* on the report lets
+   you walk the map with nothing left to do; *Report* (where *End turn* was) or Esc brings the report,
+   and the way home, back.
 6. **Back at the base (B):** put the AIM-9X Sidewinder from the shelves into one of a Kestrel's two
    bays, in place of its cannon or its AMRAAM (Hangar tab, 3); start research (4); and buy what you
    are short of (Workshop tab, 5).
@@ -654,9 +656,10 @@ project they are working on, or that the bench is empty, as the Workshop tab sho
 
 Below them, the projects are shown as a **tree**: each in a column by how many others have to be
 understood first, with lines from what it follows. A project's colour says where it stands: known, in hand, can be
-started, needs something brought home, or not yet. Select one to see in the panel what it takes, what
-it uses up (and how much of that is here), what it follows, what it opens up, and, once it is known,
-what was found; a project that can be started has its *Start it* there. Below the tree are the
+started, needs something brought home, or not yet. Select one to see in the panel what it will do for the unit, what it takes, what
+it uses up (and how much of that is here), what it follows, what it opens up, and a note on it from
+the head of the laboratories, Dr. Varga, who has opinions; once it is known, what was found
+is told there too; a project that can be started has its *Start it* there. Below the tree are the
 projects in hand and the scientists, by name.
 
 The laboratories work on several projects at once, each with the scientists you give it. A project
@@ -693,8 +696,10 @@ worked on at one base at a time, but what is learned is known everywhere.
 ### The Workshop tab
 
 The workshop makes what research has made possible: several jobs at once, each with the engineers you
-give it and a number to make. Each one is paid for, money and materials, when work on it begins. A job
-waits if the money or the materials are not there.
+give it and a number to make. A new job takes every engineer free at a bench; engineers who come free
+later (newly hired, or done with another job) go to the jobs with nobody on them, within the hour,
+unless you took that job down to nobody yourself. Each one is paid for, money and materials, when work
+on it begins. A job waits if the money or the materials are not there.
 
 | Item | Engineer-hours | Cost | Materials | After |
 | --- | --- | --- | --- | --- |
@@ -837,7 +842,7 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 | H | strike someone right next to you: a baton knocks out, a gun butt hurts |
 | Y | use what is in hand: treat someone with the medkit, sweep with the motion sensor, push with the psi lens (once to break a nerve, twice to take a mind over, then click the hostile; the lens's box has a button for each) |
 | I, Card, or a click on the portrait | the operative's card: how they stand against their best, their wounds and armour, and what they carry, to move between hands, belt, pack and the ground underfoot. ‹ and › step through the squad |
-| G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst |
+| G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst. The end of the time bar they take is striped: blue while all of it is there (on watch), amber once what is left falls short |
 | Shift+G | Hold fire: the operative fires at nobody of their own accord until told otherwise |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | K | kneel or stand |
@@ -985,11 +990,16 @@ side it hits.
 ### Reaction fire
 
 Every step is watched. A unit of the other side that sees the mover, has the time units for a snap
-shot, and is more **alert** than the mover, fires at it. Then the two trade shots: the one fired at
-answers if it can see the shooter and is now the more alert, and so on, up to four shots in all.
+shot, and is **on watch** or more **alert** than the mover, fires at it. Then the two trade shots: the
+one fired at answers if it can see the shooter and is now the more alert, and so on, up to four shots in all.
 
-Alertness is reactions multiplied by the share of time units still unspent. So a unit that keeps time
-units back covers its ground, and one that has spent everything is helpless until its next turn.
+An operative is on watch when told to keep time units back for a shot (**Keep**, G) and still holding
+all of them. They fire first at a hostile moving in front of them, however fresh it is. Once a shot,
+or anything else, has eaten into what was kept, they are only as quick as their alertness.
+
+Alertness is reactions multiplied by the share of time units still unspent. Hostiles keep plenty back,
+so an operative who has walked most of their time units away and kept nothing seldom beats one to it;
+and one that has spent everything is helpless until its next turn.
 
 **Hold fire** (Shift+G, or its button) tells an operative to fire at nobody of their own accord, in
 either side's turn, and not to answer if fired on: for when one of them is to be taken alive, or a
@@ -1011,7 +1021,11 @@ it can be given: the shots its gun takes, reloading it, priming it, throwing it,
 the belt or in the pack has an order of its own (a sidearm, a grenade, a mine, the medkit, the sensor, a
 psi lens, a baton) has a box too, one for each kind of thing. An order from the box of something on the
 belt takes it out into a free hand first, and its price counts that in: a medkit on the belt treats for
-16 TU, 6 to take it out and 10 to treat. With both hands full, those orders wait until one is free.
+16 TU, 6 to take it out and 10 to treat. With both hands full, what one hand holds changes places
+with it, if it goes on the belt or in the pack: something that is not burning first, then not a gun,
+then the hand not in use. That counts in putting it away as well (a medkit on the belt then treats for
+20 TU); the order's tooltip says what goes where. If neither hand's load fits there, the orders wait
+until a hand is free.
 
 One hand is **in use**: its name is lit. An order for the other hand makes that one the hand in use, and
 so does clicking its name. A plain click on a hostile fires the gun in the hand in use, and the keys go

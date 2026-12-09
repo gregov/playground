@@ -19,7 +19,7 @@ import { regionAt } from '../engine/earth.ts';
 import { ALL_KINDS, BELT_SIZE, GEAR, PACK_SIZE, VEST_NAMES } from '../engine/items.ts';
 import { badge } from './hud.ts';
 import {
-  GOODS, ITEMS, PROJECTS, type ProjectDef, SALE, STORE_NAMES, atWork, buy, canMake, canResearch, dropJob, dropProject, freeEngineers,
+  GOODS, ITEMS, HEAD_OF_RESEARCH, PROJECTS, type ProjectDef, SALE, STORE_NAMES, atWork, buy, canMake, canResearch, dropJob, dropProject, freeEngineers,
   freeScientists, itemById, progressWord, projectById, sell, setEngineers, setQuantity, setScientists, startJob, startProject,
 } from '../engine/tech.ts';
 import { craftLine } from './worldHud.ts';
@@ -1443,12 +1443,14 @@ export class BaseScreen {
       ${card ? `<div class="bevel-in self-start bg-void p-1"><img src="${card.src}" width="${card.width}" height="${card.height}" alt="" class="pixelated block h-auto max-w-full"></div>` : ''}
       <p class="m-0 uppercase tracking-widest text-ice">${p.name}</p>
       <div class="flex flex-col gap-0.5">
+        <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">${state === 'known' ? 'Does' : 'Will do'}</span><span>${p.effect}</span></div>
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">Work</span><span>${p.days} scientist-days: ${p.days} for one, ${Math.ceil(p.days / 10)} for ten</span></div>
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">Uses up</span><span>${Object.keys(p.uses).length ? Object.entries(p.uses).map(([item, n]) => have(item, n)).join(', ') : 'nothing'}</span></div>
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">After</span><span>${p.after.length ? p.after.map((a) => `<span class="${done(a) ? 'text-ice' : 'text-alert'}">${projectById(a)?.name ?? a}${done(a) ? ' ✓' : ''}</span>`).join(', ') : 'nothing: it can be started from the first'}</span></div>
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">Opens</span><span>${[...opened.things, ...opened.projects.map((n) => `${n} (project)`)].join(', ') || 'nothing more, but it is worth knowing'}</span></div>
       </div>
-      ${state === 'known' ? `<p class="m-0 leading-relaxed">${p.finding}</p>` : ''}
+      <blockquote class="m-0 flex flex-col gap-1 border-l-2 border-phos-dim pl-2 leading-relaxed"><p class="m-0 italic text-phos-dim">“${p.note}”</p><footer class="text-[0.85em] uppercase tracking-widest text-phos-dim">${HEAD_OF_RESEARCH}</footer></blockquote>
+      ${state === 'known' ? `<p class="m-0 leading-relaxed"><span class="uppercase tracking-widest text-ice">Found</span> ${p.finding}</p>` : ''}
       ${state === 'open' ? `<div>${button('Start it', 'startProject', p.id, { tone: 'btn-go', cls: 'uppercase tracking-widest', off: freeScientists(world) <= 0 ? 'Nobody free to put on it' : null })}</div>
         ${dim(`Every scientist who is free goes on it, and what it uses up comes off the shelves now. ${plural(freeScientists(world), 'scientist')} free.`)}` : ''}
       ${state === 'needs' ? dim('What the squads bring home is what the laboratories have to work on: their alloy, their power sources, their dead, and the living.') : ''}`);
