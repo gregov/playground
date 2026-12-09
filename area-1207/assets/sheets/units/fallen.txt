@@ -1,7 +1,0 @@
-The 6×2 fallen-character sprite sheet matches the style, palette, and 1-pixel outlines of your existing sheets on a flat #FF00FF background:
-
-Columns (Left → Right): Operative, Skitter, Warder, Drifter, Townsperson, Wrecked Weapon Platform
-
-Row 1: On their back / upturned, aligned along the lower-left to upper-right isometric axis (weapon platform turret knocked askew)
-
-Row 2: Face down / on their side, aligned along the upper-left to lower-right isometric axis (weapon platform turret blown off beside the hull)

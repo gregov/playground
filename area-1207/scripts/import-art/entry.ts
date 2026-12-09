@@ -256,27 +256,37 @@ function solid(sprite: Sprite): Box {
 
 /* ---------- what is kept ---------- */
 
-interface Piece { name: string; w: number; h: number; ox: number; oy: number; px: Pixels }
+/** A piece: `w` and `h` in its own pixels, `ox` and `oy` where its top left goes from the cell's top corner, in the game's pixels,
+ *  and `res` how many of its pixels go to one of the game's, each way (1 if not given: a finer one is drawn smaller). */
+interface Piece { name: string; w: number; h: number; ox: number; oy: number; px: Pixels; res?: number }
 const kept: Piece[] = [];
 
 /** Keeps a sprite. Given the code's sprite, the art goes over its see-through pixels: the shadow under a unit or a
  *  tree, the dark under a body. */
-function keep(name: string, px: Pixels, w: number, h: number, ox: number, oy: number, under?: Sprite): void {
+function keep(name: string, px: Pixels, w: number, h: number, ox: number, oy: number, under?: Sprite, res = 1): void {
+  // (w, h, ox and oy are in the piece's own pixels here; res of them go to one of the game's)
   if (!under) {
-    kept.push({ name, w, h, ox, oy, px });
+    kept.push({ name, w, h, ox: ox / res, oy: oy / res, px, ...(res > 1 ? { res } : {}) });
     return;
   }
-  const r = read(under.lit);
-  const x0 = Math.min(ox, under.ox);
-  const y0 = Math.min(oy, under.oy);
-  const W = Math.max(ox + w, under.ox + r.w) - x0;
-  const H = Math.max(oy + h, under.oy + r.h) - y0;
+  // the code's sprite, with its shadow, in the piece's pixels
+  const r0 = read(under.lit);
+  const r: Read = res === 1 ? r0 : { w: r0.w * res, h: r0.h * res, d: new Uint8ClampedArray(r0.w * r0.h * res * res * 4) };
+  if (res > 1) {
+    for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) r.d.set(r0.d.subarray(((Math.floor(j / res)) * r0.w + Math.floor(i / res)) * 4, ((Math.floor(j / res)) * r0.w + Math.floor(i / res)) * 4 + 4), (j * r.w + i) * 4);
+  }
+  const uox = under.ox * res;
+  const uoy = under.oy * res;
+  const x0 = Math.min(ox, uox);
+  const y0 = Math.min(oy, uoy);
+  const W = Math.max(ox + w, uox + r.w) - x0;
+  const H = Math.max(oy + h, uoy + r.h) - y0;
   const all = new Uint8ClampedArray(W * H * 4);
   for (let j = 0; j < r.h; j++) {
     for (let i = 0; i < r.w; i++) {
       const p = (j * r.w + i) * 4;
       const a = r.d[p + 3]!;
-      if (a > 0 && a < 200) all.set(r.d.subarray(p, p + 4), ((under.oy - y0 + j) * W + under.ox - x0 + i) * 4);
+      if (a > 0 && a < 200) all.set(r.d.subarray(p, p + 4), ((uoy - y0 + j) * W + uox - x0 + i) * 4);
     }
   }
   for (let j = 0; j < h; j++) {
@@ -297,7 +307,7 @@ function keep(name: string, px: Pixels, w: number, h: number, ox: number, oy: nu
   const th = b1 - b0 + 1;
   const trimmed = new Uint8ClampedArray(tw * th * 4);
   for (let j = 0; j < th; j++) trimmed.set(all.subarray(((b0 + j) * W + a0) * 4, ((b0 + j) * W + a0 + tw) * 4), j * tw * 4);
-  kept.push({ name, w: tw, h: th, ox: x0 + a0, oy: y0 + b0, px: trimmed });
+  kept.push({ name, w: tw, h: th, ox: (x0 + a0) / res, oy: (y0 + b0) / res, px: trimmed, ...(res > 1 ? { res } : {}) });
 }
 
 /** Scales a figure by k (game pixels to a sheet pixel), at least one pixel each way. */
@@ -319,24 +329,29 @@ function feet(px: Pixels, w: number, h: number): number {
 
 /** A sheet of eight facings across and a frame to each row. The whole sheet takes one scale, set so that its
  *  standing figures are as tall as the code's; each frame then stands on the code's feet, below the cell's middle. */
-async function people(key: string, rows: number, code: (row: number, facing: number) => Sprite, violet = false, scale?: number): Promise<number> {
+async function people(key: string, rows: number, code: (row: number, facing: number) => Sprite, violet = false, scale?: number, fine = FINE, shrinkBy = 1): Promise<number> {
   const s = await open(key);
   const boxes = grid(s, rows, 8);
   // the sheet takes the scale that makes its standing figures as tall as the code's, unless it is given one: of those drawn
   // to the same scale as another, so that a child stays smaller than a grown-up
-  const k = scale ?? median([0, 1, 2, 3, 4, 5, 6, 7].map((f) => solid(code(0, f)).h)) / median(boxes[0]!.map((b) => b.h));
-  report.push(`${key}: ${rows} rows of 8, ${(1 / k).toFixed(1)} sheet pixels to a game pixel${scale ? ' (the scale of the first)' : ''}`);
+  const k = (scale ?? median([0, 1, 2, 3, 4, 5, 6, 7].map((f) => solid(code(0, f)).h)) / median(boxes[0]!.map((b) => b.h))) * shrinkBy;
+  // `fine` of the sprite's pixels go to one of the game's: a sprite twice as fine is cut to twice the size, and drawn at half
+  report.push(`${key}: ${rows} rows of 8, ${(1 / k).toFixed(1)} sheet pixels to a game pixel${fine > 1 ? `, cut ${fine} times as fine` : ''}${scale ? ' (the scale of the first)' : ''}${shrinkBy !== 1 ? `, drawn ${Math.round(shrinkBy * 100)}% the size` : ''}`);
   boxes.forEach((row, r) => row.forEach((b, f) => {
     const sprite = code(r, f);
     const c = solid(sprite);
-    const [w, h] = sized(b, k);
+    const [w, h] = sized(b, k * fine);
     const px = shrink(s, b, w, h);
     // a figure with no pink or violet of its own has none where the key mixed into its edge
     if (violet) depink(px, w, h, true);
-    keep(`${key}:${r}:${f}`, px, w, h, Math.round(-feet(px, w, h)), sprite.oy + c.y + c.h - h, sprite);
+    keep(`${key}:${r}:${f}`, px, w, h, Math.round(-feet(px, w, h)), (sprite.oy + c.y + c.h) * fine - h, sprite, fine);
   }));
   return k;
 }
+
+/** How many of the art's pixels go to one of the game's, each way, for all of it that is drawn in the game's pixels: the units,
+ *  the ground, the walls, the props and what lies about. The pictures are cut at twice the density, and drawn at half the size. */
+const FINE = 2;
 
 const atlas = buildAtlas();
 const KINDS: UnitKind[] = ['operative', 'skitter', 'warder', 'drifter', 'civilian', 'platform'];
@@ -347,7 +362,9 @@ for (const kind of ['skitter', 'warder', 'drifter'] as const) await people(kind,
 // the townspeople: every kind drawn to the scale of the first, a grown man, so that the children are smaller
 // (none has any pink or violet of its own: the skin is orange, the hair brown or grey, the trousers navy)
 const grownUp = await people('civilian-male', 3, (r, f) => atlas.civilian(0, f as Dir, r), true);
-for (const type of ['female', 'boy', 'girl', 'old-male', 'old-female']) await people(`civilian-${type}`, 3, (r, f) => atlas.civilian(0, f as Dir, r), true, grownUp);
+// (every sheet was drawn to fill its cell, so the children are made smaller than the grown-ups here: three quarters of their height)
+const SIZE: Record<string, number> = { boy: 0.75, girl: 0.75 };
+for (const type of ['female', 'boy', 'girl', 'old-male', 'old-female']) await people(`civilian-${type}`, 3, (r, f) => atlas.civilian(0, f as Dir, r), true, grownUp, FINE, SIZE[type] ?? 1);
 await people('platform-cannon', 3, (r, f) => atlas.platform('cannon', f as Dir, r));
 await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir, r));
 
@@ -394,10 +411,10 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
   boxes.forEach((row, r) => row.forEach((b, n) => {
     const sprite = atlas.corpses[KINDS[n]!][0]!;
     const c = solid(sprite);
-    const [w, h] = sized(b, k);
-    const ox = sprite.ox + c.x + Math.round((c.w - w) / 2);
-    const oy = sprite.oy + c.y + Math.round((c.h - h) / 2);
-    keep(`fallen:${KINDS[n]}:${r}`, shrink(s, b, w, h), w, h, ox, oy, sprite);
+    const [w, h] = sized(b, k * FINE);
+    const ox = (sprite.ox + c.x) * FINE + Math.round((c.w * FINE - w) / 2);
+    const oy = (sprite.oy + c.y) * FINE + Math.round((c.h * FINE - h) / 2);
+    keep(`fallen:${KINDS[n]}:${r}`, shrink(s, b, w, h), w, h, ox, oy, sprite, FINE);
   }));
 }
 
@@ -416,15 +433,19 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
   const names = FLOOR_ART.map(([name]) => name);
   const boxes = grid(s, 4, 5).flat();
   const shape = atlas.floors[F.Concrete]![0]!;
-  const mask = read(shape.lit);
-  /** Where each pixel of the diamond lies in the cell, (u, v) from 0 to 1, or null outside the diamond. */
+  // the diamond of the game's tile, at the art's density: FINE pixels across to each of the game's
+  const mask = { w: shape.lit.width * FINE, h: shape.lit.height * FINE };
+  /** Where each pixel of the diamond lies in the cell, (u, v) from 0 to 1, or null outside the diamond. A pixel on its edge
+   *  belongs to both tiles that share it, and to neither is a gap. */
   const uv: ([number, number] | null)[] = [];
   for (let j = 0; j < mask.h; j++) {
     for (let i = 0; i < mask.w; i++) {
-      if (!mask.d[(j * mask.w + i) * 4 + 3]) { uv.push(null); continue; }
-      const a = (shape.ox + i + 0.5) / HALF_W;
-      const c = (shape.oy + j + 0.5) / HALF_H;
-      uv.push([(a + c) / 2, (c - a) / 2]);
+      const a = (shape.ox + (i + 0.5) / FINE) / HALF_W;
+      const c = (shape.oy + (j + 0.5) / FINE) / HALF_H;
+      const u = (a + c) / 2;
+      const v = (c - a) / 2;
+      const eps = 1e-9;
+      uv.push(u >= -eps && u <= 1 + eps && v >= -eps && v <= 1 + eps ? [u, v] : null);
     }
   }
   const tiles = new Map<string, Pixels>();
@@ -441,7 +462,7 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
     const T = [(left + right) / 2, corner - span / 4];
     const R = [right, corner];
     const L = [left, corner];
-    const reach = Math.max(1, Math.round(span / (2 * HALF_W) / 3));
+    const reach = Math.max(1, Math.round(span / (2 * HALF_W * FINE) / 3));
     const px = new Uint8ClampedArray(mask.w * mask.h * 4);
     for (let j = 0; j < mask.h; j++) {
       for (let i = 0; i < mask.w; i++) {
@@ -526,7 +547,7 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
       if (!at || !(at[0] > 0.95 || at[1] > 0.95)) return;
       for (let ch = 0; ch < 3; ch++) px[p * 4 + ch] = px[p * 4 + ch]! * (1 - 0x22 / 255);
     });
-    keep(`floor:${name}`, px, mask.w, mask.h, shape.ox, shape.oy);
+    keep(`floor:${name}`, px, mask.w, mask.h, shape.ox * FINE, shape.oy * FINE, undefined, FINE);
   }
   report.push(`floors: ${boxes.length} tiles, ${(boxes[0]!.w / (2 * HALF_W)).toFixed(1)} sheet pixels to a game pixel`);
 }
@@ -540,9 +561,11 @@ await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir
 function painted(sheet: string, pieces: [name: string, sprite: Sprite, b: Box, finish?: (px: Pixels, w: number, h: number) => void][], s: Sheet): void {
   const scales = pieces.map(([name, sprite, b, finish]) => {
     const c = solid(sprite);
-    const px = shrink(s, b, c.w, c.h);
-    finish?.(px, c.w, c.h);
-    keep(name, px, c.w, c.h, sprite.ox + c.x, sprite.oy + c.y);
+    // (the box is the code's sprite's, in the game's pixels; the piece is cut to it at the art's density)
+    const [w, h] = [c.w * FINE, c.h * FINE];
+    const px = shrink(s, b, w, h);
+    finish?.(px, w, h);
+    keep(name, px, w, h, (sprite.ox + c.x) * FINE, (sprite.oy + c.y) * FINE, undefined, FINE);
     return { name, across: b.w / c.w, down: b.h / c.h };
   });
   const all = scales.flatMap((k) => [k.across, k.down]);
@@ -602,11 +625,11 @@ function withoutSides(px: Pixels, w: number, h: number): void {
  *  smoke) in the same middle. */
 function fit(name: string, s: Sheet, b: Box, sprite: Sprite, how: { middle?: boolean; bare?: boolean; box?: Box } = {}): void {
   const c = how.box ?? solid(sprite);
-  const k = Math.min(c.w / b.w, c.h / b.h);
+  const k = Math.min(c.w / b.w, c.h / b.h) * FINE;
   const [w, h] = sized(b, k);
-  const ox = sprite.ox + c.x + Math.round((c.w - w) / 2);
-  const oy = how.middle ? sprite.oy + c.y + Math.round((c.h - h) / 2) : sprite.oy + c.y + c.h - h;
-  keep(name, shrink(s, b, w, h), w, h, ox, oy, how.bare ? undefined : sprite);
+  const ox = (sprite.ox + c.x) * FINE + Math.round((c.w * FINE - w) / 2);
+  const oy = how.middle ? (sprite.oy + c.y) * FINE + Math.round((c.h * FINE - h) / 2) : (sprite.oy + c.y + c.h) * FINE - h;
+  keep(name, shrink(s, b, w, h), w, h, ox, oy, how.bare ? undefined : sprite, FINE);
 }
 
 function objects(s: Sheet, layout: (string | null)[][]): void {
@@ -676,15 +699,23 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   const s = await open('items');
   grid(s, 4, 5).flat().forEach((b, n) => {
     const [name, kinds] = ITEM_ART[n]!;
-    const w = ACROSS[name]!;
+    // (in the art's pixels, FINE to one of the game's; the outline round it is one of them)
+    const w = ACROSS[name]! * FINE;
     const h = Math.max(1, Math.round((b.h * w) / b.w));
-    const px = outlined(shrink(s, b, w, h), w, h);
+    const bare = shrink(s, b, w, h);
+    // the key's pink that mixed into a dark edge, or a spark (a lavender glow stays)
+    depink(bare, w, h);
+    const px = outlined(bare, w, h);
     const under = atlas.items[kinds.length ? iconOf(kinds[0]!) : 'pile'];
-    keep(`item:${name}`, px, w + 2, h + 2, -Math.round((w + 2) / 2), 22 - (h + 2), under);
+    keep(`item:${name}`, px, w + 2, h + 2, -Math.round((w + 2) / 2), 22 * FINE - (h + 2), under, FINE);
     // and four times as large, for the archive: brought down less far from the drawing, it keeps more of it
-    keep(`item-large:${name}`, outlined(shrink(s, b, w * LARGE, h * LARGE), w * LARGE, h * LARGE), w * LARGE + 2, h * LARGE + 2, 0, 0);
+    const wl = ACROSS[name]! * LARGE;
+    const hl = Math.max(1, Math.round((b.h * wl) / b.w));
+    const large = shrink(s, b, wl, hl);
+    depink(large, wl, hl);
+    keep(`item-large:${name}`, outlined(large, wl, hl), wl + 2, hl + 2, 0, 0);
   });
-  report.push(`items: ${ITEM_ART.length}, and each ${LARGE} times as large`);
+  report.push(`items: ${ITEM_ART.length}, ${FINE} times as fine as the game's pixels, and each ${LARGE} times as large again for the archive`);
 }
 
 /* ---------- the base: rooms and aircraft, at twice the plan's scale ---------- */
@@ -815,10 +846,11 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   for (const p of kept) ctx.putImageData(new ImageData(p.px, p.w, p.h), ...at.get(p)!);
   out['atlas.png'] = canvas.toDataURL('image/png');
   const lines = [...kept].sort((a, b) => (a.name < b.name ? -1 : 1))
-    .map((p) => `  '${p.name}': [${[...at.get(p)!, p.w, p.h, p.ox, p.oy].join(', ')}],`);
+    .map((p) => `  '${p.name}': [${[...at.get(p)!, p.w, p.h, p.ox, p.oy, ...(p.res ? [p.res] : [])].join(', ')}],`);
   out['index.ts'] = `// Written by scripts/import-art (npm run art): where each imported sprite lies in atlas.png, as
-// [x, y, width, height, and where its top left goes from the cell's top corner]. Do not edit.
-export const ART: Record<string, readonly [x: number, y: number, w: number, h: number, ox: number, oy: number]> = {
+// [x, y, width, height, and where its top left goes from the cell's top corner in the game's pixels, and, for one drawn
+// finer than the game's pixels, how many of its pixels go to one of them]. Do not edit.
+export const ART: Record<string, readonly [x: number, y: number, w: number, h: number, ox: number, oy: number, res?: number]> = {
 ${lines.join('\n')}
 };
 `;

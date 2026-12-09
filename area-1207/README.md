@@ -14,7 +14,7 @@ and art are its own.
 
 Built with TypeScript, Vite, the HTML canvas and Tailwind CSS. Every sound, and the music, is made with the Web Audio API.
 The sprites are pixel art drawn by hand, with an image model, on sheets kept in `assets/sheets/`;
-`npm run art` cuts them to the game's own size and packs them into one picture, `src/art/atlas.png`. What
+`npm run art` cuts them (twice as fine as the game's pixels, for what is drawn in them) and packs them into one picture, `src/art/atlas.png`. What
 has no picture there (the markers over the map, the glow of a lamp) is drawn in code when the page loads,
 as every sprite once was; so is everything, if the picture cannot be loaded. [assets/README.md](assets/README.md) lists the sheets, and what
 is still to be redone.

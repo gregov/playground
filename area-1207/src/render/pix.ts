@@ -35,7 +35,8 @@ export interface Sprite {
   dim: HTMLCanvasElement;
   ox: number;
   oy: number;
-  /** How many of its pixels go to one of the game's, each way: 1 if not given. A marker can be finer than the art. */
+  /** How many of its pixels go to one of the game's, each way: 1 if not given. The art is cut twice as fine as the game's
+   *  pixels (2), and a marker can be finer still. */
   res?: number;
 }
 
@@ -229,6 +230,6 @@ function canvasOf(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number): H
 }
 
 /** A sprite from pixels that were not painted here (the imported art, see art.ts), with its remembered version. */
-export function spriteOf(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number, ox: number, oy: number): Sprite {
-  return { lit: canvasOf(data, w, h), dim: canvasOf(dimmed(data), w, h), ox, oy };
+export function spriteOf(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number, ox: number, oy: number, res = 1): Sprite {
+  return { lit: canvasOf(data, w, h), dim: canvasOf(dimmed(data), w, h), ox, oy, ...(res > 1 ? { res } : {}) };
 }

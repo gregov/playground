@@ -465,12 +465,28 @@ export class Renderer {
     const x = p.wx + sprite.ox + sx;
     const y = p.wy + sprite.oy + sy;
     if (body) drawHeld(this.ctx, this.atlas, unit, body, x, y, 'behind');
-    this.ctx.drawImage(sprite.lit, x, y);
+    this.drawBody(sprite, x, y);
     if (body) drawHeld(this.ctx, this.atlas, unit, body, x, y, 'front');
     if (unit === selected) {
       const bob = Math.round(Math.sin(time * 5) * 1.5);
       draw(this.ctx, this.atlas.overlays(this.camera.scale).arrow, true, p.wx + sx, p.wy + sy - (unit.kneeling ? 12 : 18) + bob);
     }
+  }
+
+  /** A unit's picture at (x, y): one drawn finer than the game's pixels (an operative's) is drawn as large as the others, its
+   *  pixels then smaller than the game's. Where that makes them a whole number of the screen's it is drawn as it is; where
+   *  it does not (the view zoomed to 1, 3 or 5 screen pixels to a game pixel, so 0.5, 1.5 or 2.5 to one of its own) the
+   *  picture is smoothed, which is better than pixels of two sizes. */
+  private drawBody(sprite: Sprite, x: number, y: number): void {
+    const { ctx } = this;
+    if (!sprite.res) {
+      ctx.drawImage(sprite.lit, x, y);
+      return;
+    }
+    const whole = Number.isInteger(this.camera.scale / sprite.res);
+    if (!whole) ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sprite.lit, x, y, sprite.lit.width / sprite.res, sprite.lit.height / sprite.res);
+    if (!whole) ctx.imageSmoothingEnabled = false;
   }
 
   private glow(obj: number, wx: number, wy: number, time: number): void {

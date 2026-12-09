@@ -91,13 +91,13 @@ export async function loadArt(): Promise<boolean> {
   }
 }
 
-interface Pixels { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number; ox: number; oy: number }
+interface Pixels { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number; ox: number; oy: number; res: number }
 
 /** A sprite's pixels, copied out of the picture; mirrored left to right about the cell's middle if asked. */
 function pixels(name: string, mirror = false): Pixels | null {
   const entry = ART[name];
   if (!entry || !sheet) return null;
-  const [x, y, w, h, ox, oy] = entry;
+  const [x, y, w, h, ox, oy, res = 1] = entry;
   const data = new Uint8ClampedArray(w * h * 4);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -105,7 +105,8 @@ function pixels(name: string, mirror = false): Pixels | null {
       data.set(sheet.data.subarray(from, from + 4), (j * w + i) * 4);
     }
   }
-  return { data, w, h, ox: mirror ? -(ox + w) : ox, oy };
+  // (a finer sprite is w / res of the game's pixels across, and its origin is in the game's pixels)
+  return { data, w, h, ox: mirror ? -(ox + w / res) : ox, oy, res };
 }
 
 /** A colour of the picture to paint over: the hues it covers (degrees), the least saturation and value it needs,
@@ -154,7 +155,7 @@ function artSprite(name: string, mirror = false, swaps: readonly Swap[] = []): S
   const p = pixels(name, mirror);
   if (!p) return null;
   if (swaps.length) recolour(p.data, swaps);
-  return spriteOf(p.data, p.w, p.h, p.ox, p.oy);
+  return spriteOf(p.data, p.w, p.h, p.ox, p.oy, p.res);
 }
 
 /** A picture as it was imported, at its own size: for one shown away from the site, as the archive shows the

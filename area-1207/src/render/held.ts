@@ -136,10 +136,21 @@ export function defaultAim(facing: Dir): Aim {
   return { angle: Math.round((Math.atan2(ay, ax) * 180) / Math.PI * 2) / 2, mirror: ax < -1e-9, scale: squash < 1 ? 0.75 : 1 };
 }
 
+/** Where a point of a thing's picture lies on the picture itself, from its top left corner, in the game's pixels. A grip is
+ *  given on the picture of the thing as it was first drawn, one of the game's pixels to a pixel, with an outline of one of them
+ *  round it; a picture drawn finer (`res` of its own pixels to one of the game's) has an outline of one of its own, so the
+ *  point is the same distance from the thing, not from the edge of its picture. */
+export const onPicture = (point: number, res: number): number => point - 1 + 1 / res;
+
 /** The point of a thing's picture that is in the hand, where nothing is recorded: its middle. */
 export function defaultGrip(atlas: Atlas, kind: ItemKind): GripPoint {
   const s = atlas.lying(kind);
-  return { x: s.lit.width / 2, y: s.lit.height / 2, angle: LONG.has(kind) ? Math.round(LYING * 2) / 2 : 0 };
+  const res = s.res ?? 1;
+  // (the thing is the picture but for its outline, which is a pixel of the picture's all round)
+  return {
+    x: (s.lit.width - 2) / (2 * res) + 1, y: (s.lit.height - 2) / (2 * res) + 1,
+    angle: LONG.has(kind) ? Math.round(LYING * 2) / 2 : 0,
+  };
 }
 
 /* ---------- bodies ---------- */
@@ -195,9 +206,10 @@ export function slots(
   atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hands: readonly (Item | null)[] }, body: Body, table: PoseTable = POSES,
 ): Slot[] {
   if (!atlas.bareHands) return [];
-  // the body is placed by its feet: that is where its middle is, whatever sticks out of its side
+  // the body is placed by its feet: that is where its middle is, whatever sticks out of its side. All in the game's pixels:
+  // a body drawn finer than them (res of its own pixels to one of the game's) is that much smaller than its picture
   const middle = -body.sprite.ox;
-  const h = body.sprite.lit.height;
+  const h = body.sprite.lit.height / (body.sprite.res ?? 1);
   const group = groupOf(body.row);
   const found: Slot[] = [];
   for (const n of [0, 1] as const) {
@@ -231,6 +243,8 @@ const unshadowed = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 /** The picture of a thing as it is held: the pictures of things on the ground have a shadow under them (a quarter as
  *  opaque as the thing), which would be turned about with it. */
 export function withoutShadow(picture: HTMLCanvasElement): HTMLCanvasElement {
+  // (where there is no page to make a canvas on, as in the tests, there is nothing to take the shadow from)
+  if (typeof document === 'undefined') return picture;
   let copy = unshadowed.get(picture);
   if (!copy) {
     copy = document.createElement('canvas');
@@ -248,7 +262,9 @@ export function withoutShadow(picture: HTMLCanvasElement): HTMLCanvasElement {
 
 /** One thing, in the hand, as its aim has it. `x` and `y` are where the body sprite's top-left corner is drawn. */
 export function drawSlot(ctx: CanvasRenderingContext2D, atlas: Atlas, slot: Slot, x: number, y: number): void {
-  const s = { lit: withoutShadow(atlas.lying(slot.item.kind).lit) };
+  const sprite = atlas.lying(slot.item.kind);
+  const res = sprite.res ?? 1;
+  const picture = withoutShadow(sprite.lit);
   ctx.save();
   ctx.translate(Math.round(x + slot.x), Math.round(y + slot.y));
   if (slot.long) {
@@ -256,7 +272,7 @@ export function drawSlot(ctx: CanvasRenderingContext2D, atlas: Atlas, slot: Slot
     ctx.scale(slot.aim.scale * (slot.aim.mirror ? -1 : 1), slot.aim.scale);
   }
   // the point of the picture that is in the hand is the point everything turns about
-  ctx.drawImage(s.lit, -slot.grip.x, -slot.grip.y);
+  ctx.drawImage(picture, -onPicture(slot.grip.x, res), -onPicture(slot.grip.y, res), picture.width / res, picture.height / res);
   ctx.restore();
 }
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Dir } from '../src/state/types.ts';
-import { LYING, bodyOf, bodyShift, defaultAim, defaultGrip, defaultSpot, hands, isLong, raisable, readyHand, slots } from '../src/render/held.ts';
+import { LYING, bodyOf, bodyShift, defaultAim, defaultGrip, defaultSpot, drawSlot, hands, isLong, onPicture, raisable, readyHand, slots } from '../src/render/held.ts';
 import {
   type PoseTable, aimCount, aimOf, clean, gripPointCount, gripPointOf, handCount, handOf, mirrorAim, mirrorFacing, mirrorSpot,
   layerCount, layerOf, poseCount, setAim, setGripPoint, setHand, setLayer, setShift, shiftCount, shiftOf, source, wrap,
@@ -328,4 +328,52 @@ test('a kind of thing with a layer of its own ignores the hand, and any other go
   const [g] = slots(atlas, gunFront, bodyOf(atlas, gunFront, 0, 0), table);
   assert.equal(g!.spot.behind, false);
   assert.equal(g!.behind, true);
+});
+
+/* ---------- a body drawn finer than the game's pixels ---------- */
+
+test('a body drawn finer than the game\'s pixels is placed in the game\'s: its height is its picture\'s over res', () => {
+  const fine = {
+    bareHands: true,
+    lying: () => fake(14, 6),
+    unit: () => ({ lit: { width: 40, height: 76 }, ox: -10, oy: -33, res: 2 }),
+    ready: () => ({ lit: { width: 60, height: 76 }, ox: -10, oy: -33, res: 2 }),
+  } as unknown as Atlas;
+  const table: PoseTable = {};
+  setHand(table, 'ready', 'stand', 2, { across: 6, up: 14, behind: false });
+  const unit = { facing: 2 as const, kneeling: false, hand: 0 as const, hands: [carbine, null] };
+  const [slot] = slots(fine, unit, bodyOf(fine, unit, 0, 0), table);
+  // 76 picture pixels at 2 to a game pixel are 38 of the game's: 14 up from the soles is 24 down from the top
+  assert.equal(slot!.y, 38 - 14);
+  // and across from the feet, which are in the game's pixels already
+  assert.equal(slot!.x, 10 + 6);
+});
+
+test('what is held is drawn at the size of its picture over res, with its grip the same distance from the thing', () => {
+  // (the grip is given on the picture as first drawn, one of the game's pixels to a pixel, outlined by one of them; a picture
+  // twice as fine has an outline of one of its own)
+  assert.equal(onPicture(7, 1), 7);
+  assert.equal(onPicture(7, 2), 6.5);
+  const calls: unknown[][] = [];
+  const ctx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    drawImage: (...a: unknown[]) => { calls.push(a); },
+  } as unknown as CanvasRenderingContext2D;
+  const pic = { lit: { width: 30, height: 12 }, res: 2 };
+  const withFine = { ...atlas, lying: () => pic } as unknown as Atlas;
+  const slot = { item: carbine, grip: { x: 7, y: 3, angle: -26.5 }, aim: { angle: 0, mirror: false, scale: 1 }, rot: 0, long: true, x: 5, y: 9 } as never;
+  drawSlot(ctx, withFine, slot, 0, 0);
+  const [image, dx, dy, w, h] = calls[0]!;
+  assert.ok(image);
+  assert.equal(dx, -6.5);
+  assert.equal(dy, -2.5);
+  assert.equal(w, 15);
+  assert.equal(h, 6);
+});
+
+test('the middle of a thing\'s picture is the same point whatever its res', () => {
+  const picture = (w: number, h: number, res?: number): Atlas => ({ lying: () => ({ lit: { width: w, height: h }, ...(res ? { res } : {}) }) }) as unknown as Atlas;
+  // a thing 10 by 4 of the game's pixels, with its outline: 12 by 6 as first drawn, 22 by 10 twice as fine
+  assert.deepEqual(defaultGrip(picture(12, 6), 'medkit'), { x: 6, y: 3, angle: 0 });
+  assert.deepEqual(defaultGrip(picture(22, 10, 2), 'medkit'), { x: 6, y: 3, angle: 0 });
 });

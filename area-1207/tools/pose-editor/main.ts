@@ -15,7 +15,7 @@
 import { ALL_KINDS, makeItem } from '../../src/engine/items.ts';
 import { loadArt } from '../../src/render/art.ts';
 import { type Atlas, buildAtlas } from '../../src/render/sprites.ts';
-import { bodyOf, bodyShift, defaultGrip, drawHeld, isLong, raisable, slots, withoutShadow } from '../../src/render/held.ts';
+import { bodyOf, bodyShift, defaultGrip, drawHeld, isLong, onPicture, raisable, slots, withoutShadow } from '../../src/render/held.ts';
 import {
   type Aim, type GripPoint, type HandSpot, type Layer, type Mode, type PoseTable, type Variant,
   aimCount, aimOf, clean, groupOf, gripPointCount, gripPointOf, handCount, handOf, layerOf, mirrorAim, mirrorFacing, mirrorSpot, poseCount,
@@ -137,7 +137,9 @@ function paint(canvas: HTMLCanvasElement, zoom: number, cfg: Cfg, options: Optio
   const x = FEET_X + body.sprite.ox + sx;
   const y = FEET_Y + body.sprite.oy + sy;
   if (options.held) drawHeld(ctx, atlas, unit, body, x, y, 'behind', table);
-  ctx.drawImage(body.sprite.lit, x, y);
+  // (an operative's picture is finer than the game's pixels: it is drawn as large as the others)
+  const res = body.sprite.res ?? 1;
+  ctx.drawImage(body.sprite.lit, x, y, body.sprite.lit.width / res, body.sprite.lit.height / res);
   if (options.held) drawHeld(ctx, atlas, unit, body, x, y, 'front', table);
   const slot = slots(atlas, unit, body, table)[0];
   const hx = slot ? x + slot.x : FEET_X;
@@ -284,7 +286,8 @@ function headShift(variant: Variant, row: number, facing: number): number {
   let sum = 0;
   let n = 0;
   for (let j = top; j <= top + Math.round((bottom - top) * 0.2); j++) for (let i = 0; i < w; i++) if (solid(i, j)) { sum += i + 0.5; n++; }
-  return n ? Math.round(-sprite.ox - sum / n) : 0;
+  // (in the game's pixels: the picture's own are finer, and its origin is in the game's)
+  return n ? Math.round(-sprite.ox - sum / n / (sprite.res ?? 1)) : 0;
 }
 
 function centreHere(): void {
@@ -322,12 +325,13 @@ const app = document.getElementById('app')!;
 app.textContent = '';
 
 const big = el('canvas', { id: 'big' });
-const BIG_ZOOM = 9;
+// (even, so that the fine pixels of an operative are all the same size on the screen)
+const BIG_ZOOM = 10;
 const GRIP_ZOOM = 22;
 const GRIP_BOX = 30;
 let grid = true;
 /** Where the hand is on the big picture, and where the picture of a thing is drawn, as it was last drawn. */
-let geometry = { hx: 0, hy: 0, ox: 0, oy: 0 };
+let geometry = { hx: 0, hy: 0, ox: 0, oy: 0, res: 1 };
 
 const status = el('div', { id: 'status' });
 const say = (text: string, bad = false): void => {
@@ -425,7 +429,7 @@ const aimActions = [
 ];
 const gripActions = [
   button('Reset to the default', 'Its middle (R)', () => putGrip(null)),
-  button('Centre', 'The middle of the picture', () => { const s = atlas.lying(sel.kind).lit; editGrip((g) => { g.x = s.width / 2; g.y = s.height / 2; }); }),
+  button('Centre', 'The middle of the picture', () => { const mid = defaultGrip(atlas, sel.kind); editGrip((g) => { g.x = mid.x; g.y = mid.y; }); }),
 ];
 const bodyActions = [
   button('Centre on the head', 'Put the middle of the head over the middle of the tile, for this one (the pink cross)', centreHere),
@@ -537,7 +541,12 @@ const STRIP_OPTIONS: Record<Phase, Options> = {
 
 /** Draws the picture of a thing alone, large, with the point in the hand and the way it points. */
 function paintGrip(): void {
-  const s = withoutShadow(atlas.lying(sel.kind).lit);
+  const picture = atlas.lying(sel.kind);
+  const res = picture.res ?? 1;
+  const s = withoutShadow(picture.lit);
+  // (in the game's pixels, which a finer picture's own are fewer of)
+  const wide = s.width / res;
+  const high = s.height / res;
   const zoom = GRIP_ZOOM;
   big.width = GRIP_BOX * zoom;
   big.height = GRIP_BOX * zoom;
@@ -547,10 +556,10 @@ function paintGrip(): void {
   // lighter than the other pictures' ground: the things are dark
   ctx.fillStyle = '#5b7466';
   ctx.fillRect(0, 0, GRIP_BOX, GRIP_BOX);
-  const ox = Math.floor((GRIP_BOX - s.width) / 2);
-  const oy = Math.floor((GRIP_BOX - s.height) / 2);
-  geometry = { hx: 0, hy: 0, ox, oy };
-  ctx.drawImage(s, ox, oy);
+  const ox = Math.floor((GRIP_BOX - wide) / 2);
+  const oy = Math.floor((GRIP_BOX - high) / 2);
+  geometry = { hx: 0, hy: 0, ox, oy, res };
+  ctx.drawImage(s, ox, oy, wide, high);
   if (grid) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.strokeStyle = 'rgba(255,255,255,0.07)';
@@ -561,24 +570,27 @@ function paintGrip(): void {
     ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
   }
   const g = gripNow();
+  // where the point lies on the picture shown
+  const gx = ox + onPicture(g.x, res);
+  const gy = oy + onPicture(g.y, res);
   if (isLong(sel.kind)) {
     // the way it points in the picture: a line from the grip along the angle
     ctx.strokeStyle = '#ffd24a';
     ctx.lineWidth = 0.15;
     const a = (g.angle * Math.PI) / 180;
     ctx.beginPath();
-    ctx.moveTo(ox + g.x, oy + g.y);
-    ctx.lineTo(ox + g.x + Math.cos(a) * 14, oy + g.y + Math.sin(a) * 14);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(a) * 14, gy + Math.sin(a) * 14);
     ctx.stroke();
   }
   // the point in the hand
   ctx.strokeStyle = '#ff4d4d';
   ctx.lineWidth = 0.2;
   ctx.beginPath();
-  ctx.moveTo(ox + g.x - 1.2, oy + g.y);
-  ctx.lineTo(ox + g.x + 1.2, oy + g.y);
-  ctx.moveTo(ox + g.x, oy + g.y - 1.2);
-  ctx.lineTo(ox + g.x, oy + g.y + 1.2);
+  ctx.moveTo(gx - 1.2, gy);
+  ctx.lineTo(gx + 1.2, gy);
+  ctx.moveTo(gx, gy - 1.2);
+  ctx.lineTo(gx, gy + 1.2);
   ctx.stroke();
 }
 
@@ -670,7 +682,7 @@ function aimToPointer(px: number, py: number, fine: boolean): void {
 big.addEventListener('pointerdown', (event) => {
   const [px, py] = pointer(event);
   if (sel.phase === 'grips') {
-    editGrip((g) => { g.x = px - geometry.ox; g.y = py - geometry.oy; });
+    editGrip((g) => { g.x = px - geometry.ox + 1 - 1 / geometry.res; g.y = py - geometry.oy + 1 - 1 / geometry.res; });
     drag = { x: px, y: py, a: 0, b: 0 };
   } else if (sel.phase === 'aim') {
     drag = { x: px, y: py, a: 0, b: 0 };
@@ -687,7 +699,7 @@ big.addEventListener('pointermove', (event) => {
   if (!drag) return;
   const [px, py] = pointer(event);
   if (sel.phase === 'grips') {
-    editGrip((g) => { g.x = px - geometry.ox; g.y = py - geometry.oy; });
+    editGrip((g) => { g.x = px - geometry.ox + 1 - 1 / geometry.res; g.y = py - geometry.oy + 1 - 1 / geometry.res; });
   } else if (sel.phase === 'aim') {
     aimToPointer(px, py, event.shiftKey);
   } else if (sel.phase === 'hands') {

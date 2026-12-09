@@ -1,8 +1,12 @@
 # Assets
 
 The game's sprites are cut from sheets drawn with an image model. `npm run art` reads the sheets in `sheets/`,
-brings each picture to the game's own size and packs them all into `src/art/atlas.png`. What has no picture
-(the markers over the map, the glow of a lamp) is drawn in code, as every sprite once was.
+brings each picture to the game's size and packs them all into `src/art/atlas.png`. Everything drawn in the game's
+pixels (the units, the ground, the walls, the props, what lies about) is **cut twice as fine as them**, for the detail
+the sheets have, and drawn at half the size it is cut: the index says so with a `res` of 2 (`FINE` in
+`scripts/import-art/entry.ts`). The pictures shown at a size of their own, away from the map (the base's rooms and aircraft,
+the benches, the cards, the portraits), are cut to that size. What has no picture (the markers over the map, the glow of a
+lamp) is drawn in code, as every sprite once was.
 
 | Folder | What is in it |
 | --- | --- |
@@ -19,11 +23,11 @@ piece has the exact shape the game needs.
 
 | Sheet | Laid out | Gives the game |
 | --- | --- | --- |
-| `units/operative.webp` | 8 facings × 4 rows: standing, two walking, kneeling. **Empty-handed**: what they hold is drawn in code over the body, from the pictures of things on the ground (`src/render/held.ts`) | the operatives; their orange is painted over in each one's colour |
+| `units/operative.webp` | 8 facings × 4 rows: standing, two walking, kneeling.  **Empty-handed**: what they hold is drawn in code over the body, from the pictures of things on the ground (`src/render/held.ts`) | the operatives; their orange is painted over in each one's colour |
 | `units/operative-ready.webp` | the same, with the right arm raised in a firing grip, holding nothing | the operative whose active hand holds a gun (`src/render/held.ts`): the gun is drawn in that grip; mirrored, for a gun in the left hand |
 | `units/operative-portrait.webp` | 2 in a row: a bust, then the whole figure, both facing the viewer | the operatives' portraits, their orange painted over as on the ground: the head and the top of the shoulders, cut from the middle of the bust (84 pixels square), on the Squad tab's roster and seats and in the battle's panel; the whole figure, 256 pixels tall, in the operative's panel. The bust is drawn on a grid of ten of the sheet's pixels to one and brought down to it |
 | `units/skitter.webp`, `warder.webp`, `drifter.webp` | 8 facings × 3 rows: standing, two walking | the hostiles |
-| `units/civilian-male.webp`, `civilian-female.webp`, `civilian-boy.webp`, `civilian-girl.webp`, `civilian-old-male.webp`, `civilian-old-female.webp` | 8 facings × 3 rows each | the townspeople, one sheet to a kind; shirt and trousers painted over in eight colours. All are cut at the scale of `civilian-male`, so that the children stay smaller. Which kind each person is is picked by their id (`src/render/civilians.ts`): three in ten each grown man and woman, one in ten each of the others |
+| `units/civilian-male.webp`, `civilian-female.webp`, `civilian-boy.webp`, `civilian-girl.webp`, `civilian-old-male.webp`, `civilian-old-female.webp` | 8 facings × 3 rows each | the townspeople, one sheet to a kind; shirt and trousers painted over in eight colours. All are cut at the scale of `civilian-male`, except the boy and the girl, who are made three quarters the size of the grown-ups (`SIZE` in `scripts/import-art/entry.ts`). Which kind each person is is picked by their id (`src/render/civilians.ts`): three in ten each grown man and woman, one in ten each of the others |
 | `units/platform-cannon.webp`, `platform-rockets.webp` | 8 facings × 3 rows | the heavy weapon platforms |
 | `units/fallen.webp` | 6 kinds × 2 poses | the bodies |
 | `battlefield/floors.webp` | 5 × 4 | all the floors |

@@ -36,23 +36,36 @@ function scaled(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
   return c;
 }
 
-/** Several sprites in a row, each placed by its own origin so that variants line up as they would on the map. */
+/** How many of a canvas's pixels go to one of the game's, where it is not one: a strip of sprites drawn finer than the game's
+ *  pixels is made as fine as the finest of them. */
+const fineness = new WeakMap<HTMLCanvasElement, number>();
+
+/** Several sprites in a row, each placed by its own origin so that variants line up as they would on the map. A sprite drawn
+ *  finer than the game's pixels (an operative's) is as fine as it is, the others made as fine as it. */
 function strip(sprites: Sprite[], gap = 6): HTMLCanvasElement {
+  const R = Math.max(...sprites.map((s) => s.res ?? 1));
+  // in the game's pixels, which a finer sprite's own are fewer of
+  const wide = (s: Sprite): number => s.lit.width / (s.res ?? 1);
+  const high = (s: Sprite): number => s.lit.height / (s.res ?? 1);
   const x0 = Math.min(...sprites.map((s) => s.ox));
-  const x1 = Math.max(...sprites.map((s) => s.ox + s.lit.width));
+  const x1 = Math.max(...sprites.map((s) => s.ox + wide(s)));
   const y0 = Math.min(...sprites.map((s) => s.oy));
-  const y1 = Math.max(...sprites.map((s) => s.oy + s.lit.height));
+  const y1 = Math.max(...sprites.map((s) => s.oy + high(s)));
   const slot = x1 - x0;
   const c = document.createElement('canvas');
-  c.width = sprites.length * slot + (sprites.length - 1) * gap;
-  c.height = y1 - y0;
+  c.width = Math.ceil((sprites.length * slot + (sprites.length - 1) * gap) * R);
+  c.height = Math.ceil((y1 - y0) * R);
   const ctx = c.getContext('2d')!;
-  sprites.forEach((s, n) => ctx.drawImage(s.lit, n * (slot + gap) + s.ox - x0, s.oy - y0));
+  ctx.imageSmoothingEnabled = false;
+  sprites.forEach((s, n) => ctx.drawImage(s.lit, (n * (slot + gap) + s.ox - x0) * R, (s.oy - y0) * R, wide(s) * R, high(s) * R));
+  fineness.set(c, R);
   return c;
 }
 
 const put = (path: string, canvas: HTMLCanvasElement, k = SCALE): void => {
-  out[path] = (k === 1 ? canvas : scaled(canvas, k)).toDataURL('image/png');
+  // a canvas finer than the game's pixels is blown up less, to come out the same size as the rest
+  const by = k / (fineness.get(canvas) ?? 1);
+  out[path] = (by === 1 ? canvas : scaled(canvas, by)).toDataURL('image/png');
 };
 
 // ---- the battlescape atlas ----
@@ -84,10 +97,15 @@ put('units/operative-walking.png', strip([0, 1, 2].map((f) => atlas.unit(0, 3, f
     ['beamer', 'sensor', false], [null, 'medkit', false], ['carbine', 'medkit', true], ['medkit', 'carbine', false],
   ];
   const [cw, ch, fx, fy] = [44, 60, 22, 48];
+  // drawn as fine as the operatives are
+  const R = 2;
   const sheet = document.createElement('canvas');
-  sheet.width = cw * 8;
-  sheet.height = ch * loads.length;
+  sheet.width = cw * 8 * R;
+  sheet.height = ch * loads.length * R;
   const sctx = sheet.getContext('2d')!;
+  sctx.imageSmoothingEnabled = false;
+  sctx.scale(R, R);
+  fineness.set(sheet, R);
   loads.forEach(([right, left, kneeling], row) => {
     const hands = [right, left].map((kind) => (kind ? makeItem({ nextItem: 1 }, kind) : null));
     FACINGS.forEach((facing) => {
@@ -97,7 +115,7 @@ put('units/operative-walking.png', strip([0, 1, 2].map((f) => atlas.unit(0, 3, f
       const [sx, sy] = bodyShift(body, facing);
       const [x, y] = [facing * cw + fx + body.sprite.ox + sx, row * ch + fy + body.sprite.oy + sy];
       drawHeld(sctx, atlas, unit, body, x, y, 'behind');
-      sctx.drawImage(body.sprite.lit, x, y);
+      sctx.drawImage(body.sprite.lit, x, y, body.sprite.lit.width / (body.sprite.res ?? 1), body.sprite.lit.height / (body.sprite.res ?? 1));
       drawHeld(sctx, atlas, unit, body, x, y, 'front');
     });
   });

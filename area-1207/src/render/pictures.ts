@@ -69,21 +69,26 @@ export function patch(spots: Spot[], k = 3): HTMLCanvasElement {
     const things = (s.on ?? []).map((t, n) => ({ sprite: 'lit' in t ? t : t[0], alpha: 'lit' in t ? 1 : t[1], layer: 1 + n }));
     return [{ sprite: s.floor, alpha: 1, layer: 0 }, ...things].map((t) => ({ ...t, wx, wy, depth: s.x + s.y }));
   });
-  const x0 = Math.min(...items.map((i) => i.wx + i.sprite.ox)) - 4;
-  const y0 = Math.min(...items.map((i) => i.wy + i.sprite.oy)) - 4;
-  const x1 = Math.max(...items.map((i) => i.wx + i.sprite.ox + i.sprite.lit.width)) + 4;
-  const y1 = Math.max(...items.map((i) => i.wy + i.sprite.oy + i.sprite.lit.height)) + 4;
+  // a sprite drawn finer than the game's pixels (an operative's) has fewer of them across than its picture has
+  const wide = (s: Sprite): number => s.lit.width / (s.res ?? 1);
+  const high = (s: Sprite): number => s.lit.height / (s.res ?? 1);
+  const x0 = Math.floor(Math.min(...items.map((i) => i.wx + i.sprite.ox)) - 4);
+  const y0 = Math.floor(Math.min(...items.map((i) => i.wy + i.sprite.oy)) - 4);
+  const x1 = Math.ceil(Math.max(...items.map((i) => i.wx + i.sprite.ox + wide(i.sprite))) + 4);
+  const y1 = Math.ceil(Math.max(...items.map((i) => i.wy + i.sprite.oy + high(i.sprite))) + 4);
+  // drawn at the size they are shown at, the finer sprites with their own pixels
   const canvas = document.createElement('canvas');
-  canvas.width = x1 - x0;
-  canvas.height = y1 - y0;
+  canvas.width = (x1 - x0) * k;
+  canvas.height = (y1 - y0) * k;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
   // the floor first, everywhere; then what stands on it, the far cells first
   items.sort((a, b) => (a.layer === 0 ? 0 : 1) - (b.layer === 0 ? 0 : 1) || a.depth - b.depth || a.layer - b.layer);
   for (const i of items) {
     ctx.globalAlpha = i.alpha;
-    ctx.drawImage(i.sprite.lit, i.wx + i.sprite.ox - x0, i.wy + i.sprite.oy - y0);
+    ctx.drawImage(i.sprite.lit, (i.wx + i.sprite.ox - x0) * k, (i.wy + i.sprite.oy - y0) * k, wide(i.sprite) * k, high(i.sprite) * k);
   }
-  return scaled(canvas, k);
+  return canvas;
 }
 
 /** A row of cells of one floor, two deep, with things on the front row: one cell to each entry, null for none. */
