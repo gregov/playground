@@ -799,19 +799,17 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   const W = Math.round(median(boxes.map((b) => b.w)) / 4);
   const H = Math.round(median(boxes.map((b) => b.h)) / 4);
   let holes = 0;
-  boxes.forEach((b, n) => {
-    // a card's edge fades into the key over a few of the sheet's pixels: it is cut inside that
-    const px = shrink(s, { x: b.x + 6, y: b.y + 6, w: b.w - 12, h: b.h - 12 }, W, H);
-    // a card is solid to its edges: a pixel taken for the key (a bright violet glow can be) takes its neighbours' colour
+  /** A card is solid to its edges: a pixel taken for the key (a bright violet glow can be) takes its neighbours' colour. */
+  const solid = (px: Pixels, w: number, h: number): void => {
     for (let filled = -1; filled !== 0;) {
       filled = 0;
-      for (let j = 0; j < H; j++) {
-        for (let i = 0; i < W; i++) {
-          const q = (j * W + i) * 4;
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const q = (j * w + i) * 4;
           if (px[q + 3]) continue;
           const near = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]
-            .filter(([x, y]) => x! >= 0 && y! >= 0 && x! < W && y! < H && px[(y! * W + x!) * 4 + 3])
-            .map(([x, y]) => (y! * W + x!) * 4);
+            .filter(([x, y]) => x! >= 0 && y! >= 0 && x! < w && y! < h && px[(y! * w + x!) * 4 + 3])
+            .map(([x, y]) => (y! * w + x!) * 4);
           if (!near.length) continue;
           for (let c = 0; c < 3; c++) px[q + c] = near.reduce((sum, p) => sum + px[p + c]!, 0) / near.length;
           px[q + 3] = 255;
@@ -820,9 +818,23 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
       }
       holes += filled;
     }
+  };
+  // the large card, for the Project panel and the archive: every pixel of the sheet's, none lost, every card cut to the
+  // size of the smallest, from its middle (a card's edge fades into the key over a few pixels: cut inside that)
+  const EDGE = 6;
+  const LW = Math.min(...boxes.map((b) => b.w)) - 2 * EDGE;
+  const LH = Math.min(...boxes.map((b) => b.h)) - 2 * EDGE;
+  boxes.forEach((b, n) => {
+    const px = shrink(s, { x: b.x + Math.floor((b.w - LW) / 2), y: b.y + Math.floor((b.h - LH) / 2), w: LW, h: LH }, LW, LH);
+    solid(px, LW, LH);
+    keep(`tech-large:${ORDER[n]}`, px, LW, LH, 0, 0);
+  });
+  boxes.forEach((b, n) => {
+    const px = shrink(s, { x: b.x + EDGE, y: b.y + EDGE, w: b.w - 2 * EDGE, h: b.h - 2 * EDGE }, W, H);
+    solid(px, W, H);
     keep(`tech:${ORDER[n]}`, px, W, H, 0, 0);
   });
-  report.push(`technologies: ${boxes.length} cards, each ${W} × ${H}${holes ? `, ${holes} pixels filled in` : ''}`);
+  report.push(`technologies: ${boxes.length} cards, each ${W} × ${H}, and ${LW} × ${LH} large${holes ? `, ${holes} pixels filled in` : ''}`);
 }
 
 /* ---------- one picture, and the index ---------- */

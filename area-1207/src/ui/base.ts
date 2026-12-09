@@ -1476,10 +1476,11 @@ export class BaseScreen {
       const spare = Math.max(0, free(world, item));
       return `<span class="${spare >= n ? '' : 'text-alert'}">${NEEDS[item]?.(n) ?? `${n} ${item}`} <span class="text-phos-dim">(${spare} here)</span></span>`;
     };
-    // its card, three times the size it was drawn at, or while it cannot be started the card of what is not yet known
-    const card = this.pictures.card(covered(state) ? 'unknown' : p.id, 3);
+    // its card, three times the size it was drawn at but from the sheet's own pixels, or while it cannot be started the
+    // card of what is not yet known
+    const card = this.pictures.cardLarge(covered(state) ? 'unknown' : p.id);
     this.fill('labProject', `${head('Project', `<span class="${TONE[state][0]}">${word(p, state).split(' · ')[0]}</span>`)}
-      ${card ? `<div class="bevel-in self-start bg-void p-1"><img src="${card.src}" width="${card.width}" height="${card.height}" alt="" class="pixelated block h-auto max-w-full"></div>` : ''}
+      ${card ? `<div class="bevel-in self-start bg-void p-1"><img src="${card.src}" width="${card.width}" height="${card.height}" alt="" class="${card.smooth ? '' : 'pixelated '}block h-auto max-w-full"></div>` : ''}
       <p class="m-0 uppercase tracking-widest text-ice">${p.name}</p>
       <div class="flex flex-col gap-0.5">
         <div class="flex gap-2"><span class="w-24 shrink-0 text-phos-dim">${state === 'known' ? 'Does' : 'Will do'}</span><span>${p.effect}</span></div>

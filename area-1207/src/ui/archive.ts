@@ -142,6 +142,19 @@ export class ArchivePictures {
     return this.made.get(memo)!;
   }
 
+  /** The same card as the sheet has it, every pixel of it, for the Project panel: shown smooth at three times the small
+   *  card's size (the sheet's picture is about four times the small card's detail, let down to that). Without it, the
+   *  small card blown up; null without the art. */
+  cardLarge(id: string): Picture | null {
+    const memo = `card-large:${id}`;
+    if (!this.made.has(memo)) {
+      const art = artPicture(`tech-large:${id}`);
+      const small = artPicture(`tech:${id}`);
+      this.made.set(memo, art && small ? { src: art.toDataURL('image/png'), width: small.width * 3, height: small.height * 3, smooth: true } : this.card(id, 3));
+    }
+    return this.made.get(memo)!;
+  }
+
   /** A bench of the laboratories or the workshops as drawn, `pose` 0 empty, 1 someone at it with nothing to do, 2 to
    *  4 someone at work: made twice its size and shown at its own, so that a sharp screen gives each of the drawing's
    *  pixels two of its own. Every pose is the same size, the bench in the same place. Null without the art. */
