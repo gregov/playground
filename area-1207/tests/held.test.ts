@@ -55,16 +55,20 @@ test('a long thing pointing at the camera is turned and seen end on', () => {
   assert.ok(a.squash < 0.7);
 });
 
-test('a raised hand is out ahead of the body, in the way the operative faces, and higher than a hanging one', () => {
-  for (const facing of DIRS) {
-    const up = grip(facing, 15, 40, false, 0);
-    assert.ok(up.y < hands(facing, 15, 40, false)[0].y + 8);
-    assert.equal(up.behind, false);
+test('a raised hand is where the art has it, the left hand\'s out the other side', () => {
+  for (const facing of DIRS) for (const row of [0, 1, 2, 3]) {
+    const right = grip(facing, row, 15, 40, 0);
+    assert.ok(right.y > 0 && right.y < 40);
+    // the left hand's is the right's in a mirror: the same height, across the other way, in the facing the mirror gives
+    const left = grip(facing, row, 15, 40, 1);
+    const mirror = grip((((6 - facing) % 8) + 8) % 8 as Dir, row, 15, 40, 0);
+    assert.equal(left.y, mirror.y);
+    assert.equal(left.x - 15, -(mirror.x - 15));
   }
-  // facing east on the screen (down and to the right), the raised hand is to the right of the body's middle
-  assert.ok(grip(2, 15, 40, false, 0).x > 15);
-  // the left hand's is out the other side
-  assert.ok(grip(3, 15, 40, false, 1).x > 15 && grip(3, 15, 40, false, 0).x < 15);
+  // facing away, the raised arm is behind the body; facing the camera it is in front, on the picture's left
+  assert.equal(grip(7, 0, 15, 40, 0).behind, true);
+  assert.equal(grip(3, 0, 15, 40, 0).behind, false);
+  assert.ok(grip(3, 0, 15, 40, 0).x < 15);
 });
 
 test('only a gun in the hand the orders use is held in a firing grip', () => {

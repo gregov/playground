@@ -460,9 +460,9 @@ export class Renderer {
         : unit.kind === 'platform' ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', unit.facing, p.frame)
         : unit.faction === 'civilian' ? this.atlas.civilian(unit.id, unit.facing, p.frame)
         : this.atlas.hostile(unit.kind, unit.facing, p.frame);
-    if (body) drawHeld(this.ctx, this.atlas, unit, sprite, body.ready, p.wx + sprite.ox, p.wy + sprite.oy, 'behind');
+    if (body) drawHeld(this.ctx, this.atlas, unit, body, p.wx + sprite.ox, p.wy + sprite.oy, 'behind');
     this.ctx.drawImage(sprite.lit, p.wx + sprite.ox, p.wy + sprite.oy);
-    if (body) drawHeld(this.ctx, this.atlas, unit, sprite, body.ready, p.wx + sprite.ox, p.wy + sprite.oy, 'front');
+    if (body) drawHeld(this.ctx, this.atlas, unit, body, p.wx + sprite.ox, p.wy + sprite.oy, 'front');
     if (unit === selected) {
       const bob = Math.round(Math.sin(time * 5) * 1.5);
       draw(this.ctx, this.atlas.overlays(this.camera.scale).arrow, true, p.wx, p.wy - (unit.kneeling ? 12 : 18) + bob);

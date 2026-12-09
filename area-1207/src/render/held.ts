@@ -14,6 +14,7 @@ import type { Dir, Item, ItemKind } from '../state/types.ts';
 import type { Atlas } from './sprites.ts';
 import type { Sprite } from './pix.ts';
 import { HALF_H, HALF_W } from './iso.ts';
+import { GRIPS } from './grips.ts';
 
 /** Grid direction of each facing, as (dx, dy) with y running south: 0 north, then clockwise. */
 const AHEAD: readonly (readonly [number, number])[] = [
@@ -23,14 +24,9 @@ const AHEAD: readonly (readonly [number, number])[] = [
 /** How far to the side of the body's middle a hanging hand is, and how far ahead of it, in cells. */
 const SIDE = 0.19;
 const FORWARD = 0.1;
-/** The same for a hand raised in a firing grip. */
-const GRIP_SIDE = 0.15;
-const GRIP_FORWARD = 0.28;
-/** How far down the sprite the hands are, standing and kneeling (a fraction of its height); a raised hand is higher. */
+/** How far down the sprite the hanging hands are, standing and kneeling (a fraction of its height). */
 const HIP = 0.6;
 const HIP_KNEELING = 0.66;
-const GRIP = 0.42;
-const GRIP_KNEELING = 0.5;
 /** How far, at least, a hand behind the body is from its middle, in pixels, so that what it holds is not all hidden. */
 const PEEK = 9;
 /** A gun hanging at the side is drawn this far (a fraction) from the hand towards the body's middle, this many pixels
@@ -90,18 +86,13 @@ export function hands(facing: Dir, middle: number, h: number, kneeling: boolean)
   return [hand(1), hand(-1)];
 }
 
-/** Where the hand raised in a firing grip is: out to its side and ahead of the body, higher than a hanging hand. */
-export function grip(facing: Dir, middle: number, h: number, kneeling: boolean, hand: 0 | 1): Hand {
-  const { fx, fy, rx, ry } = frame(facing);
-  const side = hand === 0 ? 1 : -1;
-  const gx = rx * GRIP_SIDE * side + fx * GRIP_FORWARD;
-  const gy = ry * GRIP_SIDE * side + fy * GRIP_FORWARD;
-  return {
-    x: middle + (gx - gy) * HALF_W,
-    y: h * (kneeling ? GRIP_KNEELING : GRIP) + (gx + gy) * HALF_H,
-    behind: false,
-    ahead: [fx - fy, (fx + fy) / 2],
-  };
+/** Where the hand raised in a firing grip is, as the art has it (grips.ts): for the right hand the picture's own, for the
+ *  left the right's seen in a mirror, which is the picture of the facing the mirror puts it in, turned about. Facing
+ *  away the raised arm is behind the body. */
+export function grip(facing: Dir, row: number, middle: number, h: number, hand: 0 | 1): Hand {
+  const { fx, fy } = frame(facing);
+  const [across, up] = GRIPS[row]![hand === 0 ? facing : (((6 - facing) % 8) + 8) % 8]!;
+  return { x: middle + (hand === 0 ? across : -across), y: h - up, behind: facing === 7, ahead: [fx - fy, (fx + fy) / 2] };
 }
 
 /** The hand whose item is held in a firing grip, if its item is a gun: the body is then the one with that arm raised. */
@@ -164,31 +155,35 @@ function drawOne(ctx: CanvasRenderingContext2D, atlas: Atlas, item: Item, hand: 
   ctx.restore();
 }
 
-/** The body of an operative, and the hand raised in it if there is one. */
+/** The body of an operative drawn, with the hand raised in it if there is one, and the row of the sheet it is from. */
+export interface Body { sprite: Sprite; ready: 0 | 1 | null; row: number }
+
 export function bodyOf(
   atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hand: 0 | 1; hands: readonly (Item | null)[] }, accent: number, frameNo: number,
-): { sprite: Sprite; ready: 0 | 1 | null } {
+): Body {
+  const row = unit.kneeling ? 3 : frameNo;
   const hand = atlas.bareHands ? readyHand(unit) : null;
   const ready = hand === null ? null : atlas.ready(accent, unit.facing, unit.kneeling, frameNo, hand);
-  if (ready) return { sprite: ready, ready: hand };
-  return { sprite: atlas.unit(accent, unit.facing, unit.kneeling, frameNo), ready: null };
+  if (ready) return { sprite: ready, ready: hand, row };
+  return { sprite: atlas.unit(accent, unit.facing, unit.kneeling, frameNo), ready: null, row };
 }
 
 /** What an operative holds, for the part of the figure drawn before the body (the far hand) or after it.
- *  `x` and `y` are where the body sprite's top-left corner is drawn; `ready` is the hand raised in that body, if any. */
+ *  `x` and `y` are where the body sprite's top-left corner is drawn. */
 export function drawHeld(
   ctx: CanvasRenderingContext2D, atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hands: readonly (Item | null)[] },
-  body: Sprite, ready: 0 | 1 | null, x: number, y: number, pass: 'behind' | 'front',
+  body: Body, x: number, y: number, pass: 'behind' | 'front',
 ): void {
   if (!atlas.bareHands) return;
   // the body is placed by its feet: that is where its middle is, whatever sticks out of its side
-  const middle = -body.ox;
-  const h = body.lit.height;
+  const middle = -body.sprite.ox;
+  const h = body.sprite.lit.height;
   hands(unit.facing, middle, h, unit.kneeling).forEach((spot, n) => {
     const item = unit.hands[n];
     if (!item) return;
-    if (n === ready) {
-      if (pass === 'front') drawOne(ctx, atlas, item, grip(unit.facing, middle, h, unit.kneeling, n as 0 | 1), x, y, middle, true);
+    if (n === body.ready) {
+      const raised = grip(unit.facing, body.row, middle, h, n as 0 | 1);
+      if (raised.behind === (pass === 'behind')) drawOne(ctx, atlas, item, raised, x, y, middle, true);
     } else if (spot.behind === (pass === 'behind')) drawOne(ctx, atlas, item, spot, x, y, middle, false);
   });
 }

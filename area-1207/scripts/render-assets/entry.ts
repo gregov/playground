@@ -92,11 +92,11 @@ put('units/operative-walking.png', strip([0, 1, 2].map((f) => atlas.unit(0, 3, f
     FACINGS.forEach((facing) => {
       // the right hand's item is the one the orders use, except in the last row, where it is the left's
       const unit = { facing, kneeling, hand: (row === loads.length - 1 ? 1 : 0) as 0 | 1, hands };
-      const { sprite: body, ready } = bodyOf(atlas, unit, 0, 0);
-      const [x, y] = [facing * cw + fx + body.ox, row * ch + fy + body.oy];
-      drawHeld(sctx, atlas, unit, body, ready, x, y, 'behind');
-      sctx.drawImage(body.lit, x, y);
-      drawHeld(sctx, atlas, unit, body, ready, x, y, 'front');
+      const body = bodyOf(atlas, unit, 0, 0);
+      const [x, y] = [facing * cw + fx + body.sprite.ox, row * ch + fy + body.sprite.oy];
+      drawHeld(sctx, atlas, unit, body, x, y, 'behind');
+      sctx.drawImage(body.sprite.lit, x, y);
+      drawHeld(sctx, atlas, unit, body, x, y, 'front');
     });
   });
   put('units/operative-armed.png', sheet);
