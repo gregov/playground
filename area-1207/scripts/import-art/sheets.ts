@@ -3,6 +3,7 @@
  *  entry.ts. */
 export const SHEETS: Record<string, string> = {
   operative: 'units/operative.webp',
+  'operative-ready': 'units/operative-ready.webp',
   'operative-portrait': 'units/operative-portrait.webp',
   skitter: 'units/skitter.webp',
   warder: 'units/warder.webp',

@@ -1342,6 +1342,9 @@ export interface Atlas {
   /** The operatives' bodies, as the art draws them, have empty hands: what they hold is drawn over them (held.ts). The
    *  code's own drawing has a rifle in the hands, and has no need of it. */
   bareHands: boolean;
+  /** An operative with the arm of one hand raised in a firing grip, holding nothing: the right hand's, or the left's
+   *  (the same picture turned about). Null where the art has none. */
+  ready(colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1): Sprite | null;
   flames: [Sprite, Sprite];
   smoke: Sprite[];
 }
@@ -1528,6 +1531,7 @@ export function buildAtlas(): Atlas {
     items,
     lying: (kind: ItemKind): Sprite => items[iconOf(kind)],
     bareHands: false,
+    ready: () => null,
     flames: [flames(0), flames(1)],
     smoke: [puff(401), puff(402), puff(403)],
   }, { accents: ACCENTS, shirts: SHIRTS, legs: LEGS });

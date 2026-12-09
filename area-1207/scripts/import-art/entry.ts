@@ -337,6 +337,7 @@ const atlas = buildAtlas();
 const KINDS: UnitKind[] = ['operative', 'skitter', 'warder', 'drifter', 'civilian', 'platform'];
 
 await people('operative', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r));
+await people('operative-ready', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r));
 for (const kind of ['skitter', 'warder', 'drifter'] as const) await people(kind, 3, (r, f) => atlas.hostile(kind, f as Dir, r));
 await people('civilian', 3, (r, f) => atlas.civilian(0, f as Dir, r));
 await people('platform-cannon', 3, (r, f) => atlas.platform('cannon', f as Dir, r));

@@ -57,7 +57,7 @@ export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKin
 ];
 
 /* Things on the ground are item:name, and item-large:name four times as large, for the archive.
- * Units are named sheet:row:facing. The rows are the frames: 0 standing, 1 and 2 walking, and for operatives
+ * Units are named sheet:row:facing (operative-ready is an operative with one arm raised). The rows are the frames: 0 standing, 1 and 2 walking, and for operatives
  * 3 kneeling. Bodies are fallen:kind:row (two poses); fire flames:0 and :1, smoke smoke:0 and :1; the base's
  * rooms room:kind and its aircraft craft:kind, at twice the plan's scale. The benches of the Research and Workshop
  * tabs are bench:lab:pose and bench:workshop:pose, every one the same size: 0 empty, 1 someone at it with nothing to
@@ -240,6 +240,15 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
     items: pile ? { ...atlas.items, pile } : atlas.items,
     lying: (kind: ItemKind): Sprite => lying.get(kind) ?? atlas.lying(kind),
     bareHands: artSprite('operative:0:0') !== null,
+    ready: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1): Sprite | null => {
+      const c = colorIndex % palette.accents.length;
+      const row = kneeling ? 3 : frame;
+      const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
+      // the left hand's is the right's seen in a mirror: turned about, it faces the way the mirror puts it (0 and 6, 1 and 5,
+      // 2 and 4 change places; 3 and 7 stay)
+      const seen = hand === 0 ? facing : (((6 - facing) % 8) + 8) % 8;
+      return once(`ready:${c}:${row}:${hand}:${facing}`, () => artSprite(`operative-ready:${row}:${seen}`, hand === 1, swaps));
+    },
     flames: flames[0] && flames[1] ? [flames[0], flames[1]] : atlas.flames,
     smoke: smoke.every((s) => s) ? (smoke as Sprite[]) : atlas.smoke,
     unit: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite => {

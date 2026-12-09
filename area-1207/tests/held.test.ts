@@ -5,37 +5,37 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Dir } from '../src/state/types.ts';
-import { aim, hands } from '../src/render/held.ts';
+import { aim, grip, hands, readyHand } from '../src/render/held.ts';
 
 const DIRS: Dir[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 test('facing the camera, the right hand is on the left of the picture', () => {
-  const [right, left] = hands(3, 30, 40, false);
+  const [right, left] = hands(3, 15, 40, false);
   assert.ok(right.x < 15 && left.x > 15);
   assert.equal(right.behind, false);
   assert.equal(left.behind, false);
 });
 
 test('facing away from the camera, both hands are behind the body', () => {
-  const [right, left] = hands(7, 30, 40, false);
+  const [right, left] = hands(7, 15, 40, false);
   assert.equal(right.behind, true);
   assert.equal(left.behind, true);
 });
 
 test('facing east, the right hand is in front and the left behind', () => {
-  const [right, left] = hands(2, 30, 40, false);
+  const [right, left] = hands(2, 15, 40, false);
   assert.equal(right.behind, false);
   assert.equal(left.behind, true);
 });
 
 test('a hand behind the body is put out far enough from its middle to show', () => {
   for (const facing of DIRS) {
-    for (const hand of hands(facing, 30, 40, false)) if (hand.behind) assert.ok(Math.abs(hand.x - 15) >= 9, `facing ${facing}`);
+    for (const hand of hands(facing, 15, 40, false)) if (hand.behind) assert.ok(Math.abs(hand.x - 15) >= 9, `facing ${facing}`);
   }
 });
 
 test('kneeling, the hands are lower', () => {
-  for (const facing of DIRS) assert.ok(hands(facing, 30, 40, true)[0].y > hands(facing, 30, 40, false)[0].y);
+  for (const facing of DIRS) assert.ok(hands(facing, 15, 40, true)[0].y > hands(facing, 15, 40, false)[0].y);
 });
 
 test('a long thing is flipped, not turned, along the four axes of the map', () => {
@@ -53,4 +53,25 @@ test('a long thing pointing at the camera is turned and seen end on', () => {
   const a = aim([0, 0.707]);
   assert.ok(Math.abs(a.turn) > 0.5);
   assert.ok(a.squash < 0.7);
+});
+
+test('a raised hand is out ahead of the body, in the way the operative faces, and higher than a hanging one', () => {
+  for (const facing of DIRS) {
+    const up = grip(facing, 15, 40, false, 0);
+    assert.ok(up.y < hands(facing, 15, 40, false)[0].y + 8);
+    assert.equal(up.behind, false);
+  }
+  // facing east on the screen (down and to the right), the raised hand is to the right of the body's middle
+  assert.ok(grip(2, 15, 40, false, 0).x > 15);
+  // the left hand's is out the other side
+  assert.ok(grip(3, 15, 40, false, 1).x > 15 && grip(3, 15, 40, false, 0).x < 15);
+});
+
+test('only a gun in the hand the orders use is held in a firing grip', () => {
+  const gun = { id: 1, kind: 'carbine' } as never;
+  const kit = { id: 2, kind: 'medkit' } as never;
+  assert.equal(readyHand({ hand: 0, hands: [gun, kit] }), 0);
+  assert.equal(readyHand({ hand: 1, hands: [gun, kit] }), null);
+  assert.equal(readyHand({ hand: 1, hands: [kit, gun] }), 1);
+  assert.equal(readyHand({ hand: 0, hands: [null, gun] }), null);
 });

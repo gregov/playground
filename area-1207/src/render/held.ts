@@ -2,6 +2,10 @@
  * picture of it lying on the ground, set where that hand is for the way the operative faces. The body's art has empty
  * hands; nothing here is drawn from a sheet of its own.
  *
+ * The hand whose item the orders use holds a gun in a firing grip: the body is then the one with that arm raised
+ * (operative-ready), and the gun is drawn in the raised hand, pointing the way the operative faces. The other hand
+ * hangs at the side, and what it holds hangs there.
+ *
  * The camera looks from the south-east (iso.ts), so a facing is a direction on the ground, and the hands are put in
  * the ground's own terms: to the right of the facing and a little ahead of the body. Seen from here a hand on the far
  * side is behind the body, and what it holds is drawn before the body, so that the body covers it. */
@@ -16,18 +20,34 @@ const AHEAD: readonly (readonly [number, number])[] = [
   [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1],
 ];
 
-/** How far to the side of the body's middle a hand is, and how far ahead of it, in cells. */
+/** How far to the side of the body's middle a hanging hand is, and how far ahead of it, in cells. */
 const SIDE = 0.19;
 const FORWARD = 0.1;
-/** How far down the sprite the hands are, standing and kneeling (a fraction of its height). */
+/** The same for a hand raised in a firing grip. */
+const GRIP_SIDE = 0.15;
+const GRIP_FORWARD = 0.28;
+/** How far down the sprite the hands are, standing and kneeling (a fraction of its height); a raised hand is higher. */
 const HIP = 0.6;
 const HIP_KNEELING = 0.66;
+const GRIP = 0.42;
+const GRIP_KNEELING = 0.5;
 /** How far, at least, a hand behind the body is from its middle, in pixels, so that what it holds is not all hidden. */
 const PEEK = 9;
+/** A gun hanging at the side is drawn this far (a fraction) from the hand towards the body's middle, this many pixels
+ *  higher, and its middle this far (a fraction of its length) ahead of the grip. */
+const PULL = 0.5;
+const RAISE = 3;
+const AHEAD_OF_GRIP = 0.12;
+/** A gun in a firing grip: its middle is this far ahead of the grip, as a fraction of its length. */
+const AHEAD_IN_GRIP = 0.3;
 
 /** What is carried as a long thing, pointing the way the operative faces; everything else is held upright. */
 const LONG: ReadonlySet<ItemKind> = new Set<ItemKind>([
   'sidearm', 'carbine', 'heavyGun', 'launcher', 'beamer', 'needler', 'lance', 'baton', 'rocket',
+]);
+/** What is held in a firing grip when it is the active hand's. */
+const READY: ReadonlySet<ItemKind> = new Set<ItemKind>([
+  'sidearm', 'carbine', 'heavyGun', 'launcher', 'beamer', 'needler', 'lance', 'baton',
 ]);
 
 export interface Hand {
@@ -40,15 +60,19 @@ export interface Hand {
   ahead: readonly [number, number];
 }
 
-/** Where the right and the left hand are, for a body sprite `w` by `h` facing `facing`. */
-export function hands(facing: Dir, w: number, h: number, kneeling: boolean): [Hand, Hand] {
+/** The way the operative faces, and to the right of it (north's right is east), as unit vectors on the ground. */
+function frame(facing: Dir): { fx: number; fy: number; rx: number; ry: number } {
   const [dx, dy] = AHEAD[facing]!;
   const n = Math.hypot(dx, dy);
   const fx = dx / n;
   const fy = dy / n;
-  // to the right of the facing: north's right is east
-  const rx = -fy;
-  const ry = fx;
+  return { fx, fy, rx: -fy, ry: fx };
+}
+
+/** Where the right and the left hand hang, for a body sprite `h` tall with its feet `middle` pixels from its left edge,
+ *  facing `facing`. */
+export function hands(facing: Dir, middle: number, h: number, kneeling: boolean): [Hand, Hand] {
+  const { fx, fy, rx, ry } = frame(facing);
   const hand = (side: 1 | -1): Hand => {
     const gx = rx * SIDE * side + fx * FORWARD;
     const gy = ry * SIDE * side + fy * FORWARD;
@@ -57,13 +81,33 @@ export function hands(facing: Dir, w: number, h: number, kneeling: boolean): [Ha
     let across = (gx - gy) * HALF_W;
     if (behind && Math.abs(across) < PEEK) across = (across < 0 || (across === 0 && side === 1) ? -1 : 1) * PEEK;
     return {
-      x: w / 2 + across,
+      x: middle + across,
       y: h * (kneeling ? HIP_KNEELING : HIP) + (gx + gy) * HALF_H,
       behind,
       ahead: [fx - fy, (fx + fy) / 2],
     };
   };
   return [hand(1), hand(-1)];
+}
+
+/** Where the hand raised in a firing grip is: out to its side and ahead of the body, higher than a hanging hand. */
+export function grip(facing: Dir, middle: number, h: number, kneeling: boolean, hand: 0 | 1): Hand {
+  const { fx, fy, rx, ry } = frame(facing);
+  const side = hand === 0 ? 1 : -1;
+  const gx = rx * GRIP_SIDE * side + fx * GRIP_FORWARD;
+  const gy = ry * GRIP_SIDE * side + fy * GRIP_FORWARD;
+  return {
+    x: middle + (gx - gy) * HALF_W,
+    y: h * (kneeling ? GRIP_KNEELING : GRIP) + (gx + gy) * HALF_H,
+    behind: false,
+    ahead: [fx - fy, (fx + fy) / 2],
+  };
+}
+
+/** The hand whose item is held in a firing grip, if its item is a gun: the body is then the one with that arm raised. */
+export function readyHand(unit: { hand: 0 | 1; hands: readonly (Item | null)[] }): 0 | 1 | null {
+  const item = unit.hands[unit.hand];
+  return item && READY.has(item.kind) ? unit.hand : null;
 }
 
 /* A long thing lies on the ground along the map's "/" axis, its muzzle up and to the right. Turned about, or flipped,
@@ -88,8 +132,9 @@ export function aim(ahead: readonly [number, number]): { flipX: boolean; flipY: 
   return { flipX: best.flipX, flipY: best.flipY, turn: wrap(target - best.angle), squash: Math.min(1, length / Math.hypot(1, 0.5)) };
 }
 
-/** One thing in one hand. */
-function drawOne(ctx: CanvasRenderingContext2D, atlas: Atlas, item: Item, hand: Hand, x: number, y: number): void {
+/** One thing in one hand. `middle` is where the body's feet are, across the body sprite; `held` is a hand raised in a
+ *  firing grip, with its gun. */
+function drawOne(ctx: CanvasRenderingContext2D, atlas: Atlas, item: Item, hand: Hand, x: number, y: number, middle: number, held: boolean): void {
   const s: Sprite = atlas.lying(item.kind);
   const w = s.lit.width;
   const h = s.lit.height;
@@ -99,8 +144,14 @@ function drawOne(ctx: CanvasRenderingContext2D, atlas: Atlas, item: Item, hand: 
     return;
   }
   const a = aim(hand.ahead);
+  // a gun in a firing grip has the hand at its rear and runs on ahead of it. One at the side is held in, not out: its
+  // grip is drawn nearer the body than the hand that hangs there, a little higher, the barrel running on ahead of it
+  const at = held || hand.behind ? hand.x : hand.x + (middle - hand.x) * PULL;
+  const up = held ? 0 : RAISE;
+  const length = Math.hypot(hand.ahead[0], hand.ahead[1]) || 1;
+  const reach = Math.max(w, h) * (held ? AHEAD_IN_GRIP : AHEAD_OF_GRIP) * a.squash;
   ctx.save();
-  ctx.translate(Math.round(x + hand.x), Math.round(y + hand.y));
+  ctx.translate(Math.round(x + at + (hand.ahead[0] / length) * reach), Math.round(y + hand.y - up + (hand.ahead[1] / length) * reach));
   if (Math.abs(a.turn) > 1e-6 || a.squash < 1) {
     // turned and shortened about its own long axis
     const way = WAYS.find((v) => v.flipX === a.flipX && v.flipY === a.flipY)!;
@@ -113,16 +164,31 @@ function drawOne(ctx: CanvasRenderingContext2D, atlas: Atlas, item: Item, hand: 
   ctx.restore();
 }
 
+/** The body of an operative, and the hand raised in it if there is one. */
+export function bodyOf(
+  atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hand: 0 | 1; hands: readonly (Item | null)[] }, accent: number, frameNo: number,
+): { sprite: Sprite; ready: 0 | 1 | null } {
+  const hand = atlas.bareHands ? readyHand(unit) : null;
+  const ready = hand === null ? null : atlas.ready(accent, unit.facing, unit.kneeling, frameNo, hand);
+  if (ready) return { sprite: ready, ready: hand };
+  return { sprite: atlas.unit(accent, unit.facing, unit.kneeling, frameNo), ready: null };
+}
+
 /** What an operative holds, for the part of the figure drawn before the body (the far hand) or after it.
- *  `x` and `y` are where the body sprite's top-left corner is drawn. */
+ *  `x` and `y` are where the body sprite's top-left corner is drawn; `ready` is the hand raised in that body, if any. */
 export function drawHeld(
   ctx: CanvasRenderingContext2D, atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hands: readonly (Item | null)[] },
-  body: Sprite, x: number, y: number, pass: 'behind' | 'front',
+  body: Sprite, ready: 0 | 1 | null, x: number, y: number, pass: 'behind' | 'front',
 ): void {
   if (!atlas.bareHands) return;
-  const spots = hands(unit.facing, body.lit.width, body.lit.height, unit.kneeling);
-  spots.forEach((spot, n) => {
+  // the body is placed by its feet: that is where its middle is, whatever sticks out of its side
+  const middle = -body.ox;
+  const h = body.lit.height;
+  hands(unit.facing, middle, h, unit.kneeling).forEach((spot, n) => {
     const item = unit.hands[n];
-    if (item && spot.behind === (pass === 'behind')) drawOne(ctx, atlas, item, spot, x, y);
+    if (!item) return;
+    if (n === ready) {
+      if (pass === 'front') drawOne(ctx, atlas, item, grip(unit.facing, middle, h, unit.kneeling, n as 0 | 1), x, y, middle, true);
+    } else if (spot.behind === (pass === 'behind')) drawOne(ctx, atlas, item, spot, x, y, middle, false);
   });
 }

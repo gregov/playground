@@ -20,6 +20,7 @@ piece has the exact shape the game needs.
 | Sheet | Laid out | Gives the game |
 | --- | --- | --- |
 | `units/operative.webp` | 8 facings × 4 rows: standing, two walking, kneeling. **Empty-handed**: what they hold is drawn in code over the body, from the pictures of things on the ground (`src/render/held.ts`) | the operatives; their orange is painted over in each one's colour |
+| `units/operative-ready.webp` | the same, with the right arm raised in a firing grip, holding nothing | the operative whose active hand holds a gun (`src/render/held.ts`): the gun is drawn in that grip; mirrored, for a gun in the left hand |
 | `units/operative-portrait.webp` | 2 in a row: a bust, then the whole figure, both facing the viewer | the operatives' portraits, their orange painted over as on the ground: the head and the top of the shoulders, cut from the middle of the bust (84 pixels square), on the Squad tab's roster and seats and in the battle's panel; the whole figure, 256 pixels tall, in the operative's panel. The bust is drawn on a grid of ten of the sheet's pixels to one and brought down to it |
 | `units/skitter.webp`, `warder.webp`, `drifter.webp` | 8 facings × 3 rows: standing, two walking | the hostiles |
 | `units/civilian.webp` | 8 facings × 3 rows | the townspeople; shirt and trousers painted over in eight colours |
