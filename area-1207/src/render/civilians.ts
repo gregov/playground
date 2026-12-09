@@ -17,3 +17,19 @@ export function civilianType(variant: number): CivilianType {
   }
   return 'male';
 }
+
+/** The hair colours townspeople have besides the old, and the colour of the brightest strands of each: the art's own brown
+ *  is null, for it is left as drawn. */
+export const HAIR_COLOURS: readonly { name: string; to: string | null }[] = [
+  { name: 'blond', to: '#f4d27a' },
+  { name: 'red', to: '#c4521c' },
+  { name: 'dark blond', to: '#b58c4a' },
+  { name: 'brown', to: null },
+  { name: 'black', to: '#58525c' },
+];
+
+/** The colour a townsperson's hair is painted (null for the art's brown), one of five in equal shares, whichever way the
+ *  variants are numbered, and not following from the kind or the clothes. */
+export function civilianHair(variant: number): string | null {
+  return HAIR_COLOURS[(Math.imul(variant + 7, 2246822519) >>> 11) % HAIR_COLOURS.length]!.to;
+}

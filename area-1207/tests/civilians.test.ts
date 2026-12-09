@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CIVILIAN_TYPES, civilianType } from '../src/render/civilians.ts';
+import { CIVILIAN_TYPES, HAIR_COLOURS, civilianHair, civilianType } from '../src/render/civilians.ts';
 
 test('a townsperson is the same kind every time', () => {
   for (let id = 0; id < 200; id++) assert.equal(civilianType(id), civilianType(id));
@@ -28,4 +28,15 @@ test('a crowd is not all one kind: of any dozen neighbours, at least three kinds
 
 test('whatever number it is given, it is a kind of townsperson', () => {
   for (const v of [0, 1, 39, 40, 1e6, 2 ** 31, 2 ** 32 + 5]) assert.ok(CIVILIAN_TYPES.includes(civilianType(v)), String(v));
+});
+
+test('hair comes in five colours in equal shares, whichever the kind or the number', () => {
+  const count = new Map<string | null, number>();
+  const n = 5000;
+  for (let id = 0; id < n; id++) count.set(civilianHair(id), (count.get(civilianHair(id)) ?? 0) + 1);
+  assert.equal(count.size, HAIR_COLOURS.length);
+  for (const [colour, c] of count) assert.ok(Math.abs(c / n - 0.2) < 0.03, `${colour} ${c / n}`);
+  // a kind has them all too (the old are left out in the art, not here)
+  const ofMales = new Set(Array.from({ length: 400 }, (_, id) => id).filter((id) => civilianType(id) === 'male').map(civilianHair));
+  assert.equal(ofMales.size, HAIR_COLOURS.length);
 });

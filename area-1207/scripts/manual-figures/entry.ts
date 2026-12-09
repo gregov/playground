@@ -56,7 +56,7 @@ put('hostiles', patch(row(atlas.floors[F.Hull]!, [
   [atlas.hostile('drifter', SW, 0)],
 ])));
 
-put('townspeople', patch(row(atlas.floors[F.Paving]!, [0, 9, 18, 7, 13].map((v, n) => [atlas.civilian(v, ([S, SW, SE, S, SW] as Dir[])[n]!, 0)]))));
+put('townspeople', patch(row(atlas.floors[F.Paving]!, [11, 12, 7, 0, 1].map((v, n) => [atlas.civilian(v, ([S, SW, SE, S, SW] as Dir[])[n]!, 0)]))));
 
 put('platforms', patch(row(atlas.floors[F.Concrete]!, [
   [atlas.platform('cannon', SW, 0)],

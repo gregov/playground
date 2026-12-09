@@ -1316,7 +1316,7 @@ them; after the others' turn, anyone who can see one of them runs from it. Your 
 leaves townspeople alone, but a shot aimed at a hostile can still hit one, and so can a grenade.
 
 ![Five townspeople](images/townspeople.png)
-*People of the town: unarmed, and quick to run.*
+*People of the town: unarmed, and quick to run. Hair is blond, red, dark blond, brown or black, except among the old, who are grey or white.*
 
 ---
 

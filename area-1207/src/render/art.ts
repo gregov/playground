@@ -9,7 +9,7 @@ import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
 import { F, O, W } from '../engine/tiles.ts';
 import { ART } from '../art/index.ts';
 import { type Sprite, spriteOf } from './pix.ts';
-import { type CivilianType, civilianType } from './civilians.ts';
+import { type CivilianType, civilianHair, civilianType } from './civilians.ts';
 import type { Atlas } from './sprites.ts';
 
 const PICTURE = new URL('../art/atlas.png', import.meta.url).href;
@@ -110,12 +110,15 @@ function pixels(name: string, mirror = false): Pixels | null {
 }
 
 /** A colour of the picture to paint over: the hues it covers (degrees), the least saturation and value it needs,
- *  and at most how bright it may be. */
-interface Swap { hues: readonly [number, number]; s: number; v: number; vMax?: number; to: string }
+ *  at most how bright it may be, and, if given, the top part of the sprite (a fraction of its height) it is kept to. */
+interface Swap { hues: readonly [number, number]; s: number; v: number; vMax?: number; top?: number; to: string }
 
 const ORANGE = { hues: [18, 52], s: 0.45, v: 0.25 } as const;
 const SHIRT = { hues: [75, 170], s: 0.3, v: 0.12 } as const;
 const TROUSERS = { hues: [195, 250], s: 0.15, v: 0.08, vMax: 0.65 } as const;
+// the sheet's townspeople all have brown hair, the dark browns of the head and ponytail: skin is brighter (nothing between
+// 0.5 and 0.6 in value), and the shoes, which are brown too, lie below the top third
+const HAIR = { hues: [0, 40], s: 0.3, v: 0.12, vMax: 0.5, top: 0.34 } as const;
 
 function hsv(r: number, g: number, b: number): [number, number, number] {
   const max = Math.max(r, g, b);
@@ -131,13 +134,15 @@ function hsv(r: number, g: number, b: number): [number, number, number] {
 
 /** Paints each swap's colour over the pixels of its hue, keeping their shading: the brightest of them takes the
  *  new colour as it is, and the others the same colour as much darker as they were. */
-function recolour(data: Uint8ClampedArray, swaps: readonly Swap[]): void {
+function recolour(data: Uint8ClampedArray, swaps: readonly Swap[], w: number): void {
   const which = new Int8Array(data.length / 4).fill(-1);
   const top = swaps.map(() => 0);
   for (let p = 0; p < which.length; p++) {
     if (data[p * 4 + 3] === 0) continue;
     const [h, s, v] = hsv(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!);
-    const n = swaps.findIndex((w) => h >= w.hues[0] && h <= w.hues[1] && s >= w.s && v >= w.v && v <= (w.vMax ?? 1));
+    const row = Math.floor(p / w);
+    const n = swaps.findIndex((sw) => h >= sw.hues[0] && h <= sw.hues[1] && s >= sw.s && v >= sw.v && v <= (sw.vMax ?? 1)
+      && (sw.top === undefined || row < sw.top * (which.length / w)));
     if (n < 0) continue;
     which[p] = n;
     top[n] = Math.max(top[n]!, v);
@@ -154,7 +159,7 @@ function recolour(data: Uint8ClampedArray, swaps: readonly Swap[]): void {
 function artSprite(name: string, mirror = false, swaps: readonly Swap[] = []): Sprite | null {
   const p = pixels(name, mirror);
   if (!p) return null;
-  if (swaps.length) recolour(p.data, swaps);
+  if (swaps.length) recolour(p.data, swaps, p.w);
   return spriteOf(p.data, p.w, p.h, p.ox, p.oy, p.res);
 }
 
@@ -271,8 +276,12 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
     civilian: (variant: number, facing: Dir, frame: number, type: CivilianType = civilianType(variant)): Sprite => {
       const shirt = palette.shirts[variant % palette.shirts.length]!;
       const legs = palette.legs[variant % palette.legs.length]!;
-      return once(`civilian-${type}:${shirt}:${legs}:${frame}:${facing}`, () =>
-        artSprite(`civilian-${type}:${frame}:${facing}`, false, [{ ...SHIRT, to: shirt }, { ...TROUSERS, to: legs }]))
+      // the old keep the grey the art gives them; the others' hair is one of the colours, brown being the art's own
+      const hair = type.startsWith('old-') ? null : civilianHair(variant);
+      const swaps: Swap[] = [{ ...SHIRT, to: shirt }, { ...TROUSERS, to: legs }];
+      if (hair) swaps.push({ ...HAIR, to: hair });
+      return once(`civilian-${type}:${shirt}:${legs}:${hair}:${frame}:${facing}`, () =>
+        artSprite(`civilian-${type}:${frame}:${facing}`, false, swaps))
         ?? coded.civilian(variant, facing, frame);
     },
     platform: (kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite =>
