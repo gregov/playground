@@ -104,6 +104,7 @@ src/
     pix.ts                 a pixel painter with no smoothing
     sprites.ts             every sprite, drawn in code
     art.ts                 the hand-drawn sprites, loaded from src/art/, put in place of the code's
+    held.ts                what an operative holds, drawn over the body's empty hands, in the right hand and the left
     camera.ts              pan, zoom, levels
     renderer.ts            draws the site back to front, with the fog
     minimap.ts

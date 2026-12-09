@@ -239,6 +239,7 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
     corpses,
     items: pile ? { ...atlas.items, pile } : atlas.items,
     lying: (kind: ItemKind): Sprite => lying.get(kind) ?? atlas.lying(kind),
+    bareHands: artSprite('operative:0:0') !== null,
     flames: flames[0] && flames[1] ? [flames[0], flames[1]] : atlas.flames,
     smoke: smoke.every((s) => s) ? (smoke as Sprite[]) : atlas.smoke,
     unit: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite => {

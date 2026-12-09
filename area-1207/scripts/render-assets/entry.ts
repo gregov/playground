@@ -5,7 +5,9 @@ import { buildAtlas } from '../../src/render/sprites.ts';
 import { loadArt } from '../../src/render/art.ts';
 import type { Sprite } from '../../src/render/pix.ts';
 import { F, O, W } from '../../src/engine/tiles.ts';
-import { ALL_KINDS } from '../../src/engine/items.ts';
+import { ALL_KINDS, makeItem } from '../../src/engine/items.ts';
+import { drawHeld } from '../../src/render/held.ts';
+import type { ItemKind } from '../../src/state/types.ts';
 import { BaseView } from '../../src/render/baseView.ts';
 import { Globe } from '../../src/render/globe.ts';
 import { newCampaign } from '../../src/engine/campaign.ts';
@@ -74,6 +76,30 @@ const FACINGS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 put('units/operative.png', strip(FACINGS.map((d) => atlas.unit(0, d, false, 0))));
 put('units/operative-kneeling.png', strip(FACINGS.map((d) => atlas.unit(0, d, true, 0))));
 put('units/operative-walking.png', strip([0, 1, 2].map((f) => atlas.unit(0, 3, false, f))));
+{
+  // an operative with something in each hand (right, then left), in every facing: a row to a loadout
+  const loads: [ItemKind | null, ItemKind | null, boolean][] = [
+    ['carbine', 'medkit', false], ['sidearm', 'grenade', false], ['heavyGun', null, false], ['launcher', 'baton', false],
+    ['beamer', 'sensor', false], [null, 'medkit', false], ['carbine', 'medkit', true],
+  ];
+  const [cw, ch, fx, fy] = [44, 60, 22, 48];
+  const sheet = document.createElement('canvas');
+  sheet.width = cw * 8;
+  sheet.height = ch * loads.length;
+  const sctx = sheet.getContext('2d')!;
+  loads.forEach(([right, left, kneeling], row) => {
+    const hands = [right, left].map((kind) => (kind ? makeItem({ nextItem: 1 }, kind) : null));
+    FACINGS.forEach((facing) => {
+      const body = atlas.unit(0, facing, kneeling, 0);
+      const [x, y] = [facing * cw + fx + body.ox, row * ch + fy + body.oy];
+      const unit = { facing, kneeling, hands };
+      drawHeld(sctx, atlas, unit, body, x, y, 'behind');
+      sctx.drawImage(body.lit, x, y);
+      drawHeld(sctx, atlas, unit, body, x, y, 'front');
+    });
+  });
+  put('units/operative-armed.png', sheet);
+}
 put('units/operative-colours.png', strip([0, 1, 2, 3, 4, 5].map((c) => atlas.unit(c, 3, false, 0))));
 for (const kind of ['skitter', 'warder', 'drifter'] as const) {
   put(`units/${kind}.png`, strip(FACINGS.map((d) => atlas.hostile(kind, d, 0))));

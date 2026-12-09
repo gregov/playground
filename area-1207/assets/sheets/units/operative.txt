@@ -1,11 +1,11 @@
-The 8×4 isometric sprite sheet matches the exact facing order of your placeholder sheet on a flat #FF00FF background with no shadows, text, or grid lines:
+The 8x4 isometric sprite sheet, in the exact facing order of the placeholder sheet, on a flat #FF00FF background with no shadows, text, or grid lines. Empty hands: the figure carries nothing, and what an operative holds is drawn over it by the game (src/render/held.ts).
 
-Columns (Left → Right): Up-Right, Right, Down-Right, Down, Down-Left, Left, Up-Left, Up
+Columns (Left -> Right): Up-Right, Right, Down-Right, Down, Down-Left, Left, Up-Left, Up
 
-Row 1: Standing, rifle at the hip
+Row 1: Standing, arms relaxed at the sides
 
 Row 2: Walking, mid-stride (left foot forward)
 
 Row 3: Walking, mid-stride (right foot forward)
 
-Row 4: Kneeling on one knee, rifle ready
+Row 4: Kneeling on one knee

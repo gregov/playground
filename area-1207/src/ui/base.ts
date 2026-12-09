@@ -31,7 +31,7 @@ import { specOf } from './specs.ts';
 
 /** The manual's pictures, by where the manual points to them from docs/, at the addresses the build gave them. */
 const MANUAL_PICTURES = import.meta.glob<string>('../../docs/images/*.png', { eager: true, query: '?url', import: 'default' });
-import { clockText, meter, money, span } from './worldHud.ts';
+import { TONES, clockText, meter, money, span } from './worldHud.ts';
 import { craftAt, here, soldiersAt } from '../engine/here.ts';
 import { type StaffKind, benches, crew, moveStaff, postsOf } from '../engine/staff.ts';
 import { BAND_HEAD, NODE_H, NODE_W, layout, opens } from './techTree.ts';
@@ -214,14 +214,21 @@ const TEMPLATE = `
   </main>
 
   <div data-ref="guideSlot" class="hidden"></div>
-  <footer class="bevel p-1.5">
+  <footer class="bevel flex flex-col gap-1 p-1.5">
     <div data-ref="say" class="bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal"></div>
+    <div class="flex items-stretch gap-1.5">
+      <ul data-ref="log" aria-label="The unit's log" class="bevel-in m-0 flex min-w-0 flex-1 list-none flex-col gap-0.5 px-2 py-1 normal-case tracking-normal"></ul>
+      <button class="btn self-start uppercase tracking-widest" data-ref="logToggle" data-act="logExpand" aria-expanded="false" title="Show everything the log still holds"></button>
+    </div>
   </footer>
 </div>`;
 
 export class BaseScreen {
   open = false;
   private tab: Tab = 'Rooms';
+  /** The log at the foot of the screen shows all it holds, not only the last lines. */
+  private logOpen = false;
+  private said: { text: string; tone: 'info' | 'good' | 'bad' } = { text: '', tone: 'info' };
   private placing: FacilityKind | null = null;
   private picked: number | null = null;
   private soldierId: number | null = null;
@@ -341,10 +348,11 @@ export class BaseScreen {
     screen.classList.remove('flex');
   }
 
+  /** What the last order, or the room the pointer is over, has to say: on the line above the log, or, with the log
+   *  folded, in place of its older line. */
   say(text: string, tone: 'info' | 'good' | 'bad' = 'info'): void {
-    const el = this.ref('say');
-    el.textContent = text;
-    el.className = `bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal ${tone === 'bad' ? 'text-alert' : tone === 'good' ? 'text-ice' : 'text-phos'}`;
+    this.said = { text, tone };
+    if (this.world) this.showLog(this.world);
   }
 
   /* ---------- the plan ---------- */
@@ -411,6 +419,11 @@ export class BaseScreen {
     const armedBefore = this.armed;
     this.armed = '';
     switch (act) {
+      case 'logExpand':
+        this.sfx.click();
+        this.logOpen = !this.logOpen;
+        this.showLog(world, true);
+        return;
       case 'close':
         this.sfx.click();
         this.host.close();
@@ -759,6 +772,7 @@ export class BaseScreen {
       pane.classList.toggle('hidden', !on);
       pane.classList.toggle('flex', on);
     }
+    this.showLog(world);
     if (this.tab === 'Rooms') this.showBase(world);
     else if (this.tab === 'Squad') this.showSquad(world);
     else if (this.tab === 'Hangar') this.showHangar(world);
@@ -766,6 +780,31 @@ export class BaseScreen {
     else if (this.tab === 'Workshop') this.showWorkshop(world);
     else if (this.tab === 'Transfers') this.showTransfers(world);
     else this.showArchive(world);
+  }
+
+  /** The log at the foot of the screen: the last lines of what the unit has been told and has done, or, expanded, all it
+   *  still holds, each with when it was, the newest at the bottom. */
+  private showLog(world: World, toggled = false): void {
+    const SAID = { info: 'text-phos', good: 'text-ice', bad: 'text-alert' } as const;
+    const { text, tone } = this.said;
+    const open = this.logOpen;
+    // folded, the log is two lines, and what is being said takes the older one
+    const lines = open ? world.log : world.log.slice(-(text ? 1 : 2));
+    const html = (!open && text ? `<li class="truncate ${SAID[tone]}">» ${text}</li>` : '') + lines.map((d) =>
+      `<li class="${open ? '' : 'truncate '}${TONES[d.tone]}">${open ? `<span class="mr-2 tabular-nums text-phos-dim">${clockText(d.time)}</span>` : '› '}${d.text}</li>`).join('')
+      || '<li class="text-phos-dim">Nothing yet. The radar turns.</li>';
+    const el = this.ref('log');
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+    this.fill('log', html);
+    el.className = `bevel-in m-0 flex min-w-0 flex-1 list-none flex-col gap-0.5 px-2 py-1 normal-case tracking-normal ${open ? 'max-h-[35vh] overflow-auto' : 'short:[&>li:nth-last-child(n+2)]:hidden'}`;
+    // expanded, what is being said keeps a line of its own above the log
+    const say = this.ref('say');
+    say.textContent = open ? text : '';
+    say.className = `bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal ${open ? '' : 'hidden'} ${SAID[tone]}`;
+    const toggle = this.ref('logToggle');
+    toggle.textContent = open ? 'Collapse' : 'Expand';
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open && (atEnd || toggled)) el.scrollTop = el.scrollHeight;
   }
 
   private showBase(world: World): void {

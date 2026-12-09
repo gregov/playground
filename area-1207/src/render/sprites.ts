@@ -1339,6 +1339,9 @@ export interface Atlas {
   items: Record<ItemIcon, Sprite>;
   /** One thing lying on the ground on its own, by its kind. */
   lying(kind: ItemKind): Sprite;
+  /** The operatives' bodies, as the art draws them, have empty hands: what they hold is drawn over them (held.ts). The
+   *  code's own drawing has a rifle in the hands, and has no need of it. */
+  bareHands: boolean;
   flames: [Sprite, Sprite];
   smoke: Sprite[];
 }
@@ -1524,6 +1527,7 @@ export function buildAtlas(): Atlas {
     glow: glowCanvas('rgba(255,236,170,0.95)', 'rgba(255,160,50,0.35)'),
     items,
     lying: (kind: ItemKind): Sprite => items[iconOf(kind)],
+    bareHands: false,
     flames: [flames(0), flames(1)],
     smoke: [puff(401), puff(402), puff(403)],
   }, { accents: ACCENTS, shirts: SHIRTS, legs: LEGS });

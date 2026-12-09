@@ -661,7 +661,7 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   // code's shadow
   const ACROSS: Record<string, number> = {
     sidearm: 8, carbine: 14, 'heavy-gun': 18, launcher: 18, beamer: 14, needler: 9, lance: 16, 'charge-cell': 5, clip: 5,
-    'heavy-rounds': 7, rocket: 9, grenade: 5, smoke: 5, mine: 6, charge: 10, medkit: 8, sensor: 7, 'psi-lens': 6, baton: 10, pile: 14,
+    'heavy-rounds': 7, rocket: 9, grenade: 5, smoke: 5, mine: 6, charge: 10, medkit: 11, sensor: 7, 'psi-lens': 6, baton: 10, pile: 14,
   };
   const LARGE = 4;
   const s = await open('items');

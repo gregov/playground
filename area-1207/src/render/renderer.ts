@@ -13,6 +13,7 @@ import { F, LIGHTS, O, OBJECTS } from '../engine/tiles.ts';
 import type { Camera } from './camera.ts';
 import { HALF_H, HALF_W, LEVEL_H, cellToWorld, worldToCell } from './iso.ts';
 import type { Sprite } from './pix.ts';
+import { drawHeld } from './held.ts';
 import { type Atlas, accentOf } from './sprites.ts';
 
 /** A unit on the way from one cell to the next: t runs from 0 to 1. Whoever stepped aside for it
@@ -458,7 +459,10 @@ export class Renderer {
         : unit.kind === 'platform' ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', unit.facing, p.frame)
         : unit.faction === 'civilian' ? this.atlas.civilian(unit.id, unit.facing, p.frame)
         : this.atlas.hostile(unit.kind, unit.facing, p.frame);
+    const held = unit.kind === 'operative';
+    if (held) drawHeld(this.ctx, this.atlas, unit, sprite, p.wx + sprite.ox, p.wy + sprite.oy, 'behind');
     this.ctx.drawImage(sprite.lit, p.wx + sprite.ox, p.wy + sprite.oy);
+    if (held) drawHeld(this.ctx, this.atlas, unit, sprite, p.wx + sprite.ox, p.wy + sprite.oy, 'front');
     if (unit === selected) {
       const bob = Math.round(Math.sin(time * 5) * 1.5);
       draw(this.ctx, this.atlas.overlays(this.camera.scale).arrow, true, p.wx, p.wy - (unit.kneeling ? 12 : 18) + bob);

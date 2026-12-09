@@ -134,7 +134,7 @@ const TEMPLATE = `
   <div data-ref="dialogBody" class="bevel flex w-full max-w-xl flex-col gap-3 p-4"></div>
 </div>`;
 
-const TONES = { info: 'text-phos', good: 'text-ice', warn: 'text-amber', bad: 'text-alert' } as const;
+export const TONES = { info: 'text-phos', good: 'text-ice', warn: 'text-amber', bad: 'text-alert' } as const;
 
 /** What a squad brought back from a site, in words. */
 function recovered(report: AssaultReport): string {

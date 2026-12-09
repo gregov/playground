@@ -527,6 +527,10 @@ quarters, the stores, a laboratory, a workshop and a radar.*
 
 The clock stands still while you are in the base.
 
+At the foot of every tab is the **log**: the last two lines of what the unit has been told and has done,
+the same as on the map, with what the pointer is over, or the last order's answer, in place of the older
+one. *Expand* opens all it still holds, each line with when it was, and *Collapse* folds it again.
+
 ### The Rooms tab: building
 
 A base is six cells by six. A new room has to join on to one already there. It is paid for at once and
