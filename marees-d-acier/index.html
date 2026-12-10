@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Marées d'Acier</title>
+  <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <a id="home" href="../index.html" aria-label="Tous les jeux" title="Tous les jeux"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>
+    <h1>Marées <span>d'Acier</span></h1>
+    <div id="round" class="chip" title="Le module décolle à la fin du dernier tour">Tour —</div>
+    <button id="tide" class="chip" type="button" title="Cliquer pour voir la carte à la prochaine marée (touche M)"></button>
+    <div id="scores"></div>
+    <button id="full" type="button" data-fullscreen></button>
+  </header>
+
+  <main id="main">
+    <div id="board">
+      <canvas id="map" aria-label="Carte de la planète"></canvas>
+      <div id="toast" role="status"></div>
+    </div>
+
+    <aside id="side">
+      <section id="turn"></section>
+      <section id="sel"></section>
+      <section id="acts">
+        <button id="undo" type="button" title="Annuler la dernière action (Z)">Annuler</button>
+        <button id="end" type="button" class="primary">Fin du tour</button>
+      </section>
+      <section id="log" aria-live="polite"></section>
+      <footer>
+        <button id="show-rules" type="button">Règles</button>
+        <button id="show-menu" type="button">Nouvelle partie</button>
+      </footer>
+    </aside>
+  </main>
+</div>
+
+<dialog id="menu">
+  <canvas id="cover" width="560" height="200" aria-hidden="true"></canvas>
+  <h2>Marées <span>d'Acier</span></h2>
+  <p class="tag">Sur une planète noyée deux fois par jour, deux expéditions rivales se disputent les cristaux que la mer découvre. Ramassez-en le plus possible et ramenez vos machines à bord avant que le module ne décolle.</p>
+  <div class="choices">
+    <button id="resume" type="button" class="primary" hidden>Reprendre la partie</button>
+    <button id="new-ia" type="button" class="primary">Contre l'ordinateur</button>
+    <button id="new-duo" type="button">Deux joueurs (même écran)</button>
+    <button id="menu-rules" type="button" class="link">Lire les règles</button>
+  </div>
+</dialog>
+
+<dialog id="rules">
+  <form method="dialog"><button class="close" aria-label="Fermer">×</button></form>
+  <h2>Règles</h2>
+  <div class="rules-body">
+    <h3>But du jeu</h3>
+    <p>La partie dure <b>15 tours</b>. À la fin du 15<sup>e</sup>, les deux modules décollent. Chaque cristal à bord rapporte <b>2 points</b>, chaque unité à bord <b>1 point</b>. Tout ce qui est resté dehors est perdu. En cas d'égalité, le plus de cristaux l'emporte.</p>
+
+    <h3>Atterrissage</h3>
+    <p>Chaque joueur pose son module sur une case de plaine de son côté de la carte (cases éclairées). Ses sept unités attendent à bord : 2 Glaneurs, 2 Blindés, 1 Obusier, 1 Vedette et 1 Barge.</p>
+
+    <h3>Le terrain et la marée</h3>
+    <p>Chaque case a une hauteur. La marée monte et descend au début de chaque tour, d'un cran au plus.</p>
+    <table>
+      <tr><th></th><th>Basse</th><th>Moyenne</th><th>Haute</th></tr>
+      <tr><td>Mer</td><td>eau</td><td>eau</td><td>eau</td></tr>
+      <tr><td>Récif</td><td>terre</td><td>eau</td><td>eau</td></tr>
+      <tr><td>Marais</td><td>terre</td><td>terre</td><td>eau</td></tr>
+      <tr><td>Plaine</td><td>terre</td><td>terre</td><td>terre</td></tr>
+      <tr><td>Crête</td><td>terre</td><td>terre</td><td>terre</td></tr>
+    </table>
+    <p>Les deux prochaines marées sont annoncées en haut de l'écran. Cliquez dessus (ou touche <kbd>M</kbd>) pour voir la carte telle qu'elle sera au prochain tour.</p>
+    <p>Une unité terrestre dans l'eau, ou un bateau sur la terre, est <b>immobilisé</b> : il ne peut ni bouger, ni tirer, ni ramasser, mais reste une cible. Il repart quand la marée lui rend le bon terrain.</p>
+
+    <h3>L'ordre de jeu</h3>
+    <p>À chaque tour, les deux joueurs jouent l'un après l'autre. Ambre ouvre les tours impairs, Rubis les tours pairs : chacun joue donc deux fois de suite, à tour de rôle.</p>
+
+    <h3>L'énergie</h3>
+    <p>Au début de son tour, le joueur reçoit de l'énergie : 6 au 1<sup>er</sup> tour, 8 au 2<sup>e</sup>, puis 10. Il la dépense comme il veut entre ses unités. À la fin du tour, il peut en garder <b>5 au plus</b>.</p>
+    <ul>
+      <li>Avancer d'une case : <b>1</b> (une crête : <b>2</b>).</li>
+      <li>Ramasser un cristal : <b>1</b>.</li>
+      <li>Tirer : <b>2</b> (Obusier : <b>3</b>).</li>
+    </ul>
+    <p>Une unité peut bouger plusieurs fois dans le même tour. On traverse ses propres unités mais pas celles de l'adversaire, et une case ne porte qu'une unité.</p>
+
+    <h3>Les unités</h3>
+    <table>
+      <tr><th>Unité</th><th>Terrain</th><th>Structure</th><th>Portée</th><th></th></tr>
+      <tr><td>Glaneur</td><td>terre</td><td>2</td><td>—</td><td>porte 2 cristaux ; ne gravit pas les crêtes</td></tr>
+      <tr><td>Blindé</td><td>terre</td><td>2</td><td>2</td><td>tir à 2 d'énergie</td></tr>
+      <tr><td>Obusier</td><td>terre</td><td>1</td><td>3</td><td>4 depuis une crête ; tir à 3 d'énergie</td></tr>
+      <tr><td>Vedette</td><td>eau</td><td>1</td><td>2</td><td>tir à 2 d'énergie</td></tr>
+      <tr><td>Barge</td><td>eau</td><td>2</td><td>—</td><td>transporte 2 unités terrestres</td></tr>
+      <tr><td>Module</td><td>fixe</td><td>—</td><td>2</td><td>tourelle à 2 d'énergie ; indestructible</td></tr>
+    </table>
+
+    <h3>Ramasser et rapporter</h3>
+    <p>Un Glaneur posé sur un cristal le ramasse pour 1 d'énergie, s'il est sur la terre ferme. En entrant dans son module, il y dépose tout ce qu'il porte.</p>
+
+    <h3>Monter à bord</h3>
+    <p>Entrer dans son module, ou dans sa Barge depuis une case voisine, coûte 1 d'énergie. Une unité à bord est à l'abri. Pour ressortir, sélectionnez-la dans la liste du transporteur et choisissez une case voisine. Une Barge qui entre dans le module y laisse son chargement.</p>
+
+    <h3>Le combat</h3>
+    <p>Chaque unité armée (et la tourelle du module) tire <b>une fois par tour</b> sur une unité ennemie à portée. Un tir retire 1 point de structure ; à 0, l'unité est détruite. Les cristaux qu'elle portait tombent sur sa case. Si une Barge est détruite, son chargement l'est aussi. Il n'y a pas de hasard : le tir touche toujours.</p>
+
+    <h3>Commandes</h3>
+    <p>Cliquez sur une unité pour la choisir : les cases qu'elle peut atteindre s'éclairent avec leur coût, les cibles à portée sont cerclées de rouge. Cliquez sur votre module pour voir ce qu'il contient et utiliser la tourelle. <kbd>Z</kbd> annule la dernière action du tour, <kbd>R</kbd> ramasse, <kbd>Échap</kbd> désélectionne, <kbd>F</kbd> passe en plein écran.</p>
+  </div>
+</dialog>
+
+<dialog id="over">
+  <h2 id="over-title"></h2>
+  <div id="over-body"></div>
+  <div class="choices">
+    <button id="again" type="button" class="primary">Nouvelle partie</button>
+    <button id="look" type="button">Revoir la carte</button>
+  </div>
+</dialog>
+
+<script src="../fullscreen.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
