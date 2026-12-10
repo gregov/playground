@@ -2,7 +2,7 @@
  * laboratories are working on and what the workshop is making. The clock stands still while it is
  * open. The rules are in src/engine (base, roster, tech); this turns clicks into calls to them. */
 
-import type { AirWeaponId, AmmoId, Campaign, CraftKind, Facility, FacilityKind, IntruderKind, ItemKind, KitSlot, PlatformKind, Soldier, World } from '../state/types.ts';
+import type { AirWeaponId, AmmoId, Campaign, Craft, CraftKind, Facility, FacilityKind, IntruderKind, ItemKind, KitSlot, PlatformKind, Soldier, World } from '../state/types.ts';
 import {
   DELIVERY, FACILITIES, GRID, HOLDS, RADAR_KM, STAFF, armBay, build, canDismantle, canPlace, cannotSpare, capacityOf, claimed, craftComing, dismantle, facilityAt,
   free, hangarsOf, headcount, held, hire, monthlyCosts, orderCraft, release, shelved, type Transfer, transfer, transferTerms,
@@ -25,7 +25,8 @@ import {
 import { craftLine } from './worldHud.ts';
 import type { Sfx } from '../audio/sfx.ts';
 import { BaseView, CELL, PAD, PULSE_RATE, SIZE, SWEEP_RATE } from '../render/baseView.ts';
-import { ACCENTS, ACCENT_NAMES, type Atlas, accentEdge } from '../render/sprites.ts';
+import { ACCENTS, ACCENT_NAMES, type Atlas, accentEdge, figureOf } from '../render/sprites.ts';
+import { isAboard, loadOf, transportOf, transportsAt } from '../engine/transports.ts';
 import { ArchivePictures, HOSTILES, type Picture } from './archive.ts';
 import { specOf } from './specs.ts';
 
@@ -91,12 +92,13 @@ function kitWeight(s: Soldier): number {
   return slots.reduce((sum, slot) => sum + GEAR[slot.kind].weight + (slot.clip ? 1 : 0), 0);
 }
 
-/** What is in the transport's hold, place by place: the platforms loaded ("platform:cannon"), then the gear, in the
- *  order of its list. */
-function holdEntries(world: World): string[] {
+/** What is in a transport's hold (the largest's, if none is named), place by place: the platforms loaded
+ *  ("platform:cannon"), then the gear, in the order of its list. */
+function holdEntries(world: World, craft?: Craft): string[] {
+  const load = loadOf(world, craft);
   return [
-    ...here(world).platforms.map((p) => `platform:${p}`),
-    ...ALL_KINDS.flatMap((k) => Array.from({ length: here(world).hold[k] ?? 0 }, () => k)),
+    ...load.platforms.map((p) => `platform:${p}`),
+    ...ALL_KINDS.flatMap((k) => Array.from({ length: load.hold[k] ?? 0 }, () => k)),
   ];
 }
 
@@ -165,10 +167,14 @@ const TEMPLATE = `
     </section>
 
     <section data-pane="Squad" class="hidden min-h-0 flex-col gap-2 md:h-full md:flex-row">
-      <div class="bevel flex min-h-0 flex-1 flex-col gap-1 px-2 py-1.5 md:overflow-auto">
-        <div data-ref="rosterHead"></div>
-        <div data-ref="roster" class="flex flex-col gap-1"></div>
-        <div data-ref="rosterFoot" class="mt-1 flex flex-wrap items-center gap-2 normal-case tracking-normal"></div>
+      <!-- the roster scrolls; the transports, each with its seats and hold, stay in view below it -->
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        <div class="bevel flex min-h-0 flex-1 flex-col gap-1 px-2 py-1.5 md:overflow-auto">
+          <div data-ref="rosterHead"></div>
+          <div data-ref="roster" class="flex flex-col gap-1"></div>
+          <div data-ref="rosterFoot" class="mt-1 flex flex-wrap items-center gap-2 normal-case tracking-normal"></div>
+        </div>
+        <section data-ref="transports" class="bevel flex shrink-0 flex-col gap-1.5 px-2 py-1.5 normal-case tracking-normal md:max-h-[48%] md:overflow-auto"></section>
       </div>
       <aside data-ref="soldier" class="bevel flex w-full shrink-0 flex-col gap-2 px-3 py-2 normal-case tracking-normal md:w-96 md:overflow-auto"></aside>
     </section>
@@ -244,7 +250,9 @@ export class BaseScreen {
   private soldierId: number | null = null;
   /** The place in the selected operative's kit that is being chosen for, as "hand:0", "belt:2", "pack:5". */
   private slot: string | null = null;
-  /** The place in the transport's hold that is being chosen for. */
+  /** The transport picked on the Squad tab: the ◆ on a row puts someone in it, and the hold being loaded is its. */
+  private transportId: number | null = null;
+  /** The place in that transport's hold that is being chosen for. */
   private holdSlot: number | null = null;
   /** The part of the workshop's list on show. */
   private shopTab = 'gear';
@@ -654,18 +662,37 @@ export class BaseScreen {
         if (this.done(setKitSlot(world, this.soldierId, place, entry))) this.slot = null;
         break;
       }
-      case 'holdSlot':
+      case 'transport':
+        // the transport the ◆ puts people in, and whose hold is loaded
         this.sfx.click();
-        this.holdSlot = this.holdSlot === id ? null : id;
+        if (this.transportId !== id) this.holdSlot = null;
+        this.transportId = id;
+        break;
+      case 'squadOf':
+        // from the Hangar: to the Squad tab, with this transport picked
+        this.sfx.click();
+        this.transportId = id;
+        this.holdSlot = null;
+        this.tab = 'Squad';
+        break;
+      case 'holdSlot': {
+        // "craft:place": a place in a transport's hold, which picks that transport too
+        const [craftId, n] = arg.split(':').map(Number) as [number, number];
+        this.sfx.click();
+        const same = this.transportId === craftId && this.holdSlot === n;
+        this.transportId = craftId;
+        this.holdSlot = same ? null : n;
         this.slot = null;
         break;
+      }
       case 'holdPut': {
         // what goes in the place picked in the hold: the thing there comes out first, and goes back in if the new one cannot
         if (this.holdSlot === null) break;
-        const old = holdEntries(world)[this.holdSlot];
+        const craft = this.transport(world);
+        const old = holdEntries(world, craft)[this.holdSlot];
         // a thing, or a platform ("platform:cannon"), put in or taken out
         const load = (entry: string, by: 1 | -1): string | null => entry.startsWith('platform:')
-          ? setPlatforms(world, entry.slice(9) as PlatformKind, by) : setHold(world, entry as ItemKind, by);
+          ? setPlatforms(world, entry.slice(9) as PlatformKind, by, craft) : setHold(world, entry as ItemKind, by, craft);
         if (arg === 'empty') {
           if (old) load(old, -1);
           if (this.done(null, old ? `Taken out of the hold: ${holdName(old).toLowerCase()}.` : '')) this.holdSlot = null;
@@ -683,9 +710,24 @@ export class BaseScreen {
         break;
       }
       case 'squad': {
+        // the ◆ on a row: in the transport picked, or out of it; someone in another transport moves to this one
         const soldier = world.soldiers.find((s) => s.id === id);
-        if (soldier) this.done(setSquad(world, id, !soldier.squad));
+        const craft = this.transport(world);
+        if (soldier) {
+          const aboard = isAboard(world, soldier, craft);
+          this.done(setSquad(world, id, !aboard, craft), aboard ? '' : craft ? `${soldier.name} flies in the ${craft.name}.` : '');
+        }
         this.soldierId = id;
+        break;
+      }
+      case 'squadIn': {
+        // "soldier:craft": in that transport; with no craft, stood down
+        const [soldierId, craftId] = arg.split(':').map(Number) as [number, number];
+        const craft = transportsAt(world).find((c) => c.id === craftId);
+        const soldier = world.soldiers.find((s) => s.id === soldierId);
+        if (!soldier) break;
+        this.done(setSquad(world, soldierId, craftId > 0, craft), craft ? `${soldier.name} flies in the ${craft.name}.` : `${soldier.name} stands down.`);
+        if (craft) this.transportId = craft.id;
         break;
       }
       case 'psiTrain': {
@@ -1005,13 +1047,75 @@ export class BaseScreen {
     }
   }
 
+  /** The transport picked on the Squad tab: the one chosen, if it is still in a hangar here, else the largest. */
+  private transport(world: World): Craft | undefined {
+    const list = transportsAt(world);
+    return list.find((c) => c.id === this.transportId) ?? list[0];
+  }
+
+  /** A transport seen from above and cut open: the seats in the cabin, two by two behind the cockpit, the platforms loaded
+   *  first (four seats each), then those who fly in it, then the seats still empty; the hold behind a bulkhead, place by
+   *  place. On the Squad tab (`edit`) a seat picks who is in it and a place in the hold is loaded from the panel on the
+   *  right; elsewhere it is only a picture. With no transport at the base, a Heron's, made up for whichever comes. */
+  private cabin(world: World, craft: Craft | undefined, edit: boolean): string {
+    const room = roomIn(world, craft);
+    const load = loadOf(world, craft);
+    const going = squadFor(world, craft);
+    const picked = soldiersAt(world).filter((s) => isAboard(world, s, craft)).length;
+    const seatsAll = room.seats + PLATFORM_SEATS * load.platforms.length;
+    const seatsTaken = PLATFORM_SEATS * load.platforms.length + going.length;
+    const seats = [
+      ...load.platforms.map((p) => {
+        const pic = this.pictures.thumb(`platform:${p}`, 28);
+        return `<span class="kit-cell platform !flex-col gap-0.5 normal-case tracking-normal" title="${holdName(`platform:${p}`)}: four seats, and a place in the hold">
+          ${pic ? `<img src="${pic.src}" alt="">` : ''}<span class="text-[8px] text-phos-dim">${p === 'cannon' ? 'cannon' : 'rockets'}</span></span>`;
+      }),
+      ...going.map((g) => {
+        const face = this.pictures.head(g.color ?? g.id, figureOf(g));
+        const colour = ACCENTS[(g.color ?? g.id) % ACCENTS.length]!;
+        const tag = edit ? 'button' : 'span';
+        return `<${tag} class="kit-cell seat ${picked === 0 ? 'opacity-60' : ''}" ${edit ? `data-act="soldier" data-arg="${g.id}" aria-pressed="${g.id === this.soldierId}"` : ''}
+          title="${g.rank} ${g.name}${g.investigator ? ', investigator' : ''}${picked === 0 ? ': goes, with nobody picked' : ''}" style="border-bottom:2px solid ${colour};${accentEdge(colour) ? 'box-shadow:0 1px 0 #9aa8a1' : ''}">
+          <img src="${face.src}" alt="" class="${face.smooth ? '' : 'pixelated'}" style="width:${face.width / 3}px;height:${face.height / 3}px"></${tag}>`;
+      }),
+      ...Array.from({ length: Math.max(0, seatsAll - seatsTaken) }, () =>
+        `<span class="kit-cell seat empty" title="An empty seat${edit ? ': put someone in it with the ◆ on their row' : ''}"></span>`),
+    ].join('');
+    const entries = holdEntries(world, craft);
+    const places = Array.from({ length: Math.max(room.hold, entries.length) }, (_, n) => {
+      const k = entries[n];
+      const over = n >= room.hold;
+      const pic = k ? this.holdPicture(k) : null;
+      const what = k ? `${holdName(k)}${over ? ': no room for it in this transport' : ''}` : 'Empty';
+      return edit
+        ? `<button class="kit-cell ${k ? '' : 'empty'} ${over ? 'short' : ''}" data-act="holdSlot" data-arg="${craft?.id ?? 0}:${n}"
+            aria-pressed="${this.holdSlot === n && (craft?.id ?? null) === (this.transport(world)?.id ?? null)}"
+            title="${what}: press to ${k ? 'change it' : 'load something'}">${pic ? `<img src="${pic.src}" alt="">` : ''}</button>`
+        : `<span class="kit-cell ${k ? '' : 'empty'} ${over ? 'short' : ''}" title="${what}">${pic ? `<img src="${pic.src}" alt="">` : ''}</span>`;
+    }).join('');
+    const count = (taken: number, all: number): string => `<span class="tabular-nums ${taken > all ? 'text-alert' : taken === all ? 'text-amber' : 'text-phos'}">${taken}/${all}</span>`;
+    return `<div class="overflow-x-auto pb-0.5"><div class="fuselage" role="group" aria-label="${craft?.name ?? 'The transport'}, seen from above">
+      <div class="flex flex-col gap-1">
+        <span class="flex justify-between gap-3 text-[10px] uppercase tracking-widest text-phos-dim"><span>Seats</span>${count(seatsTaken, seatsAll)}</span>
+        <div class="cabin-seats">${seats}</div>
+      </div>
+      <span class="bulkhead"></span>
+      <div class="flex flex-col gap-1">
+        <span class="flex justify-between gap-3 text-[10px] uppercase tracking-widest text-phos-dim"><span>Hold</span>${count(entries.length, room.hold)}</span>
+        <div class="cabin-hold">${places}</div>
+      </div>
+    </div></div>`;
+  }
+
   private showSquad(world: World): void {
     const alive = soldiersAt(world);
     if (!alive.some((s) => s.id === this.soldierId)) {
       this.soldierId = alive[0]?.id ?? null;
       this.slot = null;
     }
-    const picked = alive.filter((s) => s.squad).length;
+    const transports = transportsAt(world);
+    const chosen = this.transport(world);
+    this.transportId = chosen?.id ?? null;
     const shortAll = shortages(world);
     // every place in a kit, as a small box with what is in it: the hands, the belt, the pack, then the vest
     const cell = (label: string, entry: KitSlot | null, short: boolean): string => {
@@ -1034,81 +1138,35 @@ export class BaseScreen {
       </span>`;
     };
     const presets = world.presets ?? [];
-    this.fill('rosterHead', head(`Operatives · ${alive.length}`, `<span class="${picked === 0 ? 'text-alert' : 'text-amber'}">Squad ${picked}/${roomIn(world).seats}</span>`));
+    const investigators = alive.filter((s) => s.investigator).length;
+    // how full each transport is, in the roster's head
+    const fill = (c: Craft | undefined): string => {
+      const n = alive.filter((s) => isAboard(world, s, c)).length;
+      return `<span class="${n === 0 ? 'text-alert' : 'text-amber'}">${c ? c.name : 'Squad'} ${n}/${roomIn(world, c).seats}</span>`;
+    };
+    this.fill('rosterHead', head(`${plural(alive.length - investigators, 'operative')}${investigators ? ` · ${plural(investigators, 'investigator')}` : ''}`,
+      `<span class="flex flex-wrap justify-end gap-x-3">${(transports.length ? transports : [undefined]).map(fill).join('')}</span>`));
 
-    // what those who would go (those picked, or with nobody picked the fittest) would be short of, if they went now
-    const goingNow = squadFor(world);
-    const needs = squadNeeds(world, goingNow);
-    const short = (Object.entries(needs) as [ItemKind, number][])
-      .filter(([kind, n]) => !GEAR[kind].issue && n > stockOf(world, kind))
-      .map(([kind, n]) => `${n - stockOf(world, kind)} × ${GEAR[kind].name.toLowerCase()}`);
-    for (const vest of ['alloy', 'flight'] as const) {
-      const lacking = goingNow.filter((s) => s.vest === vest).length - stockOf(world, VEST_ITEM[vest]);
-      if (lacking > 0) short.push(`${lacking} × ${VEST_NAMES[vest].toLowerCase()}`);
-    }
-
-    const holdTotal = holdEntries(world).length;
-    const holdSize = roomIn(world).hold;
-    // the seats, one by one: the platforms first, four seats each, then whoever goes (those picked, or with nobody
-    // picked the fittest, shown fainter), then the seats still empty
-    const platformsAboard = here(world).platforms;
-    const seatsAll = roomIn(world).seats + PLATFORM_SEATS * platformsAboard.length;
-    const going = squadFor(world);
-    const seatsTaken = PLATFORM_SEATS * platformsAboard.length + going.length;
-    const seatCells = [
-      ...platformsAboard.map((p) => {
-        const pic = this.pictures.thumb(`platform:${p}`, 28);
-        return `<span class="kit-cell col-span-4 !w-auto !justify-start gap-2 px-1 normal-case tracking-normal" title="${holdName(`platform:${p}`)}: four seats, and a place in the hold">
-          ${pic ? `<img src="${pic.src}" alt="">` : ''}<span class="truncate text-[10px] text-phos">${holdName(`platform:${p}`)}</span></span>`;
-      }),
-      ...going.map((g) => {
-        const face = this.pictures.head(g.color ?? g.id);
-        const colour = ACCENTS[(g.color ?? g.id) % ACCENTS.length];
-        return `<button class="kit-cell ${picked === 0 ? 'opacity-60' : ''}" data-act="soldier" data-arg="${g.id}" aria-pressed="${g.id === this.soldierId}"
-          title="${g.rank} ${g.name}${picked === 0 ? ': goes, with nobody picked' : ''}" style="border-bottom:2px solid ${colour};${accentEdge(colour!) ? `box-shadow:0 1px 0 #9aa8a1` : ''}">
-          <img src="${face.src}" alt="" class="${face.smooth ? '' : 'pixelated'}" style="width:${face.width / 3}px;height:${face.height / 3}px"></button>`;
-      }),
-      ...Array.from({ length: Math.max(0, seatsAll - seatsTaken) }, () => '<span class="kit-cell empty" title="An empty seat: put someone on the squad with the ◆ on their row"></span>'),
-    ].join('');
-    // the hold, place by place: the platforms loaded, then the gear in the order of its list, then the places still empty
-    const holdList = holdEntries(world);
-    const transports = craftAt(world).filter((c) => CRAFT[c.kind].seats > 0);
-    if (this.holdSlot !== null && this.holdSlot >= Math.max(holdSize, holdList.length)) this.holdSlot = null;
-    let holdChooser = '';
-    if (this.holdSlot !== null) {
-      const now = holdList[this.holdSlot];
-      const kinds = ALL_KINDS.filter((k) => k !== 'body' && !cannotIssue(world, k) && (GEAR[k].issue || stockOf(world, k) > 0 || k === now));
-      // the platforms first, like anything else that goes in the hold, but with four seats each as well
-      const platforms = (['cannon', 'rockets'] as const).filter((p) => stockOf(world, PLATFORM_ITEM[p]) > 0 || now === `platform:${p}`).map((p) => {
-        const key = `platform:${p}`;
-        const spare = Math.max(0, free(world, PLATFORM_ITEM[p])) + (now === key ? 1 : 0);
-        return `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="${key}" aria-pressed="${now === key}"${spare < 1 ? ' disabled title="None free on the shelves"' : ''}>
-          ${this.holdCell(key)}<span class="flex-1">${holdName(key)} <span class="text-phos-dim">· takes four seats as well</span></span><span class="text-phos-dim">${spare} free</span></button>`;
-      }).join('');
-      holdChooser = `<div class="bevel-in mt-1.5 flex flex-col gap-1 p-2">
-        <p class="m-0 text-[10px] uppercase tracking-widest text-phos-dim">Place ${this.holdSlot + 1} in the hold: ${now ? `${holdName(now).toLowerCase()}, to change or take out` : 'what to load in it'}</p>
-        ${now ? `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="empty">${this.thumbCell(null)}<span class="flex-1">Take it out</span></button>` : ''}
-        ${platforms}
-        ${kinds.map((k) => {
-          const spare = Math.max(0, free(world, k)) + (k === now ? 1 : 0);
-          const off = !GEAR[k].issue && spare < 1;
-          return `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="${k}" aria-pressed="${k === now}"${off ? ' disabled title="None free on the shelves"' : ''}>
-            ${this.thumbCell(k)}<span class="flex-1">${GEAR[k].name}</span><span class="text-phos-dim">${GEAR[k].issue ? 'issue' : `${spare} free`}</span></button>`;
-        }).join('')}
-      </div>`;
-    }
     this.fill('roster', alive.map((s) => {
-      const face = this.pictures.head(s.color ?? s.id);
+      const face = this.pictures.head(s.color ?? s.id, figureOf(s));
       const colour = ACCENTS[(s.color ?? s.id) % ACCENTS.length];
+      const flies = transportOf(world, s);
+      const inIt = isAboard(world, s, chosen);
+      const elsewhere = s.squad && !inIt;
+      // the ◆: in the transport picked; ◈ in another one, pressed to move them to this one; ◇ on no squad
+      const title = inIt ? `In the ${chosen?.name ?? 'squad'}: press to stand them down`
+        : elsewhere ? `In the ${flies?.name ?? 'other transport'}: press to move them to the ${chosen?.name ?? 'squad'}`
+        : `Put them in the ${chosen?.name ?? 'squad'} for the next mission`;
       return `
       <div class="flex items-stretch gap-1">
-        <button class="btn !px-2" data-act="squad" data-arg="${s.id}" aria-pressed="${s.squad}" title="${s.squad ? 'On the squad for the next mission: press to stand them down' : 'Put them on the squad for the next mission'}">${s.squad ? '◆' : '◇'}</button>
+        <button class="btn !px-2" data-act="squad" data-arg="${s.id}" aria-pressed="${inIt}" title="${title}">${inIt ? '◆' : elsewhere ? '◈' : '◇'}</button>
         <button class="btn min-w-0 flex-1 !flex-wrap !justify-start !gap-x-3 !gap-y-1 !py-1 text-left" data-act="soldier" data-arg="${s.id}" aria-pressed="${s.id === this.soldierId}">
           <span class="flex w-44 shrink-0 items-center gap-2 sm:w-52">
             <img src="${face.src}" alt="" width="${face.width / 2}" height="${face.height / 2}" class="${face.smooth ? '' : 'pixelated'} shrink-0 border-b-2" style="border-color:${colour};${accentEdge(colour!) ? 'box-shadow:0 1px 0 #9aa8a1' : ''}">
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="truncate">${badge(s.rank)} ${s.name}</span>
-              <span class="truncate text-[10px] normal-case tracking-normal text-phos-dim">${s.rank}</span>
+              <span class="truncate text-[10px] normal-case tracking-normal text-phos-dim">${s.rank}${s.investigator ? ' · investigator' : ''}${
+                flies ? ` · <span class="${inIt ? 'text-amber' : 'text-ice'}">${flies.name}</span>` : ''}</span>
             </span>
           </span>
           <span class="w-12 shrink-0 sm:w-14" title="Health ${s.health}/${s.stats.health}">${meter(s.health / s.stats.health, 'bg-alert')}</span>
@@ -1122,51 +1180,102 @@ export class BaseScreen {
       </div>`;
     }).join('') || dim('Nobody. Hire someone.'));
 
-    const coming = here(world).arrivals.filter((a) => a.what === 'soldier');
+    const coming = here(world).arrivals.filter((a) => a.what === 'soldier' && a.soldierId === undefined);
     const beds = capacityOf(world).beds;
     this.fill('rosterFoot', `
-      <div class="flex w-full flex-col gap-2">
+      <div class="flex w-full flex-col gap-1">
         <div class="flex flex-wrap items-center gap-2">
           ${button(`Hire an operative · ${money(STAFF.soldier.cost)}`, 'hire', 'soldier', { cls: 'uppercase tracking-widest' })}
-          <span class="text-phos-dim">${STAFF.soldier.salary}K a month each. Beds: ${headcount(world)}/${beds}.
-            ${coming.length ? `${plural(coming.length, 'recruit')} on the way: ${span(Math.min(...coming.map((a) => a.time)) - world.time)}.` : ''}
-            ${picked === 0 && alive.length ? 'With nobody picked, the fittest go.' : ''}</span>
+          ${button(`Hire an investigator · ${money(STAFF.investigator.cost)}`, 'hire', 'investigator', { cls: 'uppercase tracking-widest' })}
+          <span class="text-phos-dim">Beds: ${headcount(world)}/${beds}.
+            ${coming.length ? `${plural(coming.length, 'recruit')} on the way: ${span(Math.min(...coming.map((a) => a.time)) - world.time)}.` : ''}</span>
         </div>
-        ${short.length ? `<p class="m-0 text-alert">Short at take-off, as things stand: ${short.join(', ')}. What is short stays behind.</p>` : ''}
-        <div>${head('The transport: seats and hold')}
-          <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <div class="flex flex-col gap-1.5">${transports.map((c) => {
-              const def = CRAFT[c.kind];
-              const pic = this.pictures.thumb(`craft:${c.kind}`, 52);
-              return `<div class="flex items-center gap-2 normal-case tracking-normal ${def.hold === holdSize ? '' : 'opacity-70'}">
-                <span class="bevel-in flex h-[60px] w-[60px] shrink-0 items-center justify-center bg-void">${pic ? `<img src="${pic.src}" alt="" width="52" height="52">` : ''}</span>
-                <span class="flex flex-col"><span class="uppercase tracking-widest text-ice">${c.name}</span>
-                  <span class="text-[10px] text-phos-dim">${def.seats} seats · a hold for ${def.hold}</span>
-                  <span class="text-[10px] ${c.status === 'ready' ? 'text-phos' : 'text-amber'}">${craftLine(world, c)}</span></span>
-              </div>`;
-            }).join('') || dim('No transport here: lease a Heron on the Hangar tab. The hold is set out for one.')}</div>
-            <div class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between text-[10px] uppercase tracking-widest text-phos-dim"><span>Seats${picked === 0 && going.length ? ': with nobody picked, the fittest' : ''}</span>
-              <span class="tabular-nums ${seatsTaken > seatsAll ? 'text-alert' : 'text-phos'}">${seatsTaken}/${seatsAll}</span></div>
-            <div class="grid grid-cols-8 gap-1" role="group" aria-label="The seats in the transport">${seatCells}</div>
-            <div class="mt-1 flex items-baseline justify-between text-[10px] uppercase tracking-widest text-phos-dim"><span>Hold</span>
-              <span class="tabular-nums ${holdTotal > holdSize ? 'text-alert' : 'text-phos'}">${holdTotal}/${holdSize}</span></div>
-            <div class="grid grid-cols-8 gap-1" role="group" aria-label="The places in the hold">${Array.from({ length: Math.max(holdSize, holdList.length) }, (_, n) => {
-              const k = holdList[n];
-              const over = n >= holdSize;
-              const pic = k ? this.holdPicture(k) : null;
-              return `<button class="kit-cell ${k ? '' : 'empty'} ${over ? 'short' : ''}" data-act="holdSlot" data-arg="${n}" aria-pressed="${this.holdSlot === n}"
-                title="${k ? `${holdName(k)}${over ? ': no room for it in this transport' : ''}: press to change it` : 'Empty: press to load something'}">${pic ? `<img src="${pic.src}" alt="">` : ''}</button>`;
-            }).join('')}</div>
-            </div>
-          </div>
-          ${holdChooser}
-          ${dim('Spare gear for the squad to pick up from the landing zone, and the heavy weapon platforms, bought in the workshop: tracked, armoured, and with no nerve to lose, each one also takes four of the transport\'s seats, and is loaded with its weapon\'s rounds from the shelves. Press a place to load something in it: it is spoken for as it is loaded, drawn from the shelves at take-off, and what is left on the landing zone comes home.')}
-        </div>
+        ${dim(`Operatives ${STAFF.soldier.salary}K a month each, here in a day. Investigators ${STAFF.investigator.salary}K a month, here in two: quicker, steadier and better shots, but frailer and weaker, and in a suit rather than armour.`)}
       </div>`);
 
+    // the transports, each with who flies in it and what is in its hold; the one picked is the one the ◆ fills
+    const card = (c: Craft | undefined): string => {
+      const def = c ? CRAFT[c.kind] : CRAFT.heron;
+      const pic = c ? this.pictures.thumb(`craft:${c.kind}`, 44) : null;
+      const on = (c?.id ?? null) === (chosen?.id ?? null);
+      const going = squadFor(world, c);
+      const picked = alive.filter((s) => isAboard(world, s, c)).length;
+      // what those who would go in it would be short of, if it went now
+      const needs = squadNeeds(world, going, c);
+      const short = (Object.entries(needs) as [ItemKind, number][])
+        .filter(([kind, n]) => !GEAR[kind].issue && n > stockOf(world, kind))
+        .map(([kind, n]) => `${n - stockOf(world, kind)} × ${GEAR[kind].name.toLowerCase()}`);
+      for (const vest of ['alloy', 'flight'] as const) {
+        const lacking = going.filter((s) => s.vest === vest).length - stockOf(world, VEST_ITEM[vest]);
+        if (lacking > 0) short.push(`${lacking} × ${VEST_NAMES[vest].toLowerCase()}`);
+      }
+      const load = loadOf(world, c);
+      const holdUsed = Object.values(load.hold).reduce((sum, n) => sum + (n ?? 0), 0) + load.platforms.length;
+      // the transport picked is drawn whole; another is a line, pressed to pick it
+      if (!on) {
+        return `<div class="flex flex-wrap items-center gap-2 border border-edge-hi/25 p-1.5">
+          <button class="btn !justify-start !gap-2 !py-0.5 !pl-1 text-left" data-act="transport" data-arg="${c!.id}" aria-pressed="false" title="Pick the ${c!.name}: its seats and hold are drawn, and the ◆ on a row puts someone in it">
+            ${pic ? `<img src="${pic.src}" alt="" width="22" height="22">` : ''}<span class="uppercase tracking-widest text-ice">${c!.name}</span></button>
+          <span class="text-[10px] text-phos-dim">seats <span class="tabular-nums text-phos">${PLATFORM_SEATS * load.platforms.length + going.length}/${def.seats}</span>${picked === 0 && going.length ? ' (the fittest of the rest)' : ''}
+            · hold <span class="tabular-nums text-phos">${holdUsed}/${def.hold}</span> · <span class="${c!.status === 'ready' ? 'text-phos' : 'text-amber'}">${craftLine(world, c!)}</span></span>
+          <span class="flex gap-0.5">${going.map((g) => {
+            const face = this.pictures.head(g.color ?? g.id, figureOf(g));
+            return `<img src="${face.src}" alt="" title="${g.name}" class="${face.smooth ? '' : 'pixelated'} ${picked === 0 ? 'opacity-60' : ''}" width="${face.width / 4}" height="${face.height / 4}">`;
+          }).join('')}</span>
+          ${short.length ? '<span class="text-[10px] text-alert">short of gear</span>' : ''}
+        </div>`;
+      }
+      return `<div class="flex flex-col gap-1 border p-1.5 ${on ? 'border-amber/70 bg-panel-hi/40' : 'border-edge-hi/25'}">
+        <div class="flex flex-wrap items-center gap-2">
+          ${c ? `<button class="btn !justify-start !gap-2 !py-0.5 !pl-1 text-left" data-act="transport" data-arg="${c.id}" aria-pressed="${on}"
+            title="${on ? 'The ◆ on a row puts someone in this one' : `Pick the ${c.name}: the ◆ on a row then puts someone in it`}">
+            ${pic ? `<img src="${pic.src}" alt="" width="22" height="22">` : ''}<span class="uppercase tracking-widest ${on ? 'text-amber' : 'text-ice'}">${c.name}</span></button>`
+            : `<span class="uppercase tracking-widest text-phos-dim">No transport here</span>`}
+          <span class="text-[10px] text-phos-dim">${def.seats} seats · a hold for ${def.hold}${c ? ` · <span class="${c.status === 'ready' ? 'text-phos' : 'text-amber'}">${craftLine(world, c)}</span>` : ''}</span>
+          <span class="ml-auto text-[10px] text-phos-dim">${picked === 0 && going.length ? 'Nobody picked: the fittest of the rest go' : ''}</span>
+        </div>
+        ${this.cabin(world, c, true)}
+        ${short.length ? `<p class="m-0 text-[10px] text-alert">Short at take-off, as things stand: ${short.join(', ')}. What is short stays behind.</p>` : ''}
+        ${c ? '' : dim('Lease a Heron on the Hangar tab. Until one comes, a squad and a hold are made up for it.')}
+      </div>`;
+    };
+    // the one picked first, then the others, a line each
+    const order = transports.length ? [chosen, ...transports.filter((c) => c !== chosen)] : [undefined];
+    this.fill('transports', `${head('Transports', `<span class="text-phos-dim">${transports.length > 1 ? 'Press a name to pick the one the ◆ fills' : ''}</span>`)}
+      <div class="flex flex-col items-start gap-1.5">${order.map(card).join('')}</div>
+      ${dim('Each transport flies its own squad. Press a place in a hold to load spare gear, which the squad finds on the landing zone, or a heavy weapon platform, which takes four seats as well. What is loaded is spoken for, drawn from the shelves at take-off, and what is left on the landing zone comes home.')}`);
+
+    // a place in the hold picked: what can go in it, at the top of the panel on the right
+    const entries = holdEntries(world, chosen);
+    const holdSize = roomIn(world, chosen).hold;
+    if (this.holdSlot !== null && this.holdSlot >= Math.max(holdSize, entries.length)) this.holdSlot = null;
+    let holdChooser = '';
+    if (this.holdSlot !== null) {
+      const now = entries[this.holdSlot];
+      const kinds = ALL_KINDS.filter((k) => k !== 'body' && !cannotIssue(world, k) && (GEAR[k].issue || stockOf(world, k) > 0 || k === now));
+      // the platforms first, like anything else that goes in the hold, but with four seats each as well
+      const platforms = (['cannon', 'rockets'] as const).filter((p) => stockOf(world, PLATFORM_ITEM[p]) > 0 || now === `platform:${p}`).map((p) => {
+        const key = `platform:${p}`;
+        const spare = Math.max(0, free(world, PLATFORM_ITEM[p])) + (now === key ? 1 : 0);
+        return `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="${key}" aria-pressed="${now === key}"${spare < 1 ? ' disabled title="None free on the shelves"' : ''}>
+          ${this.holdCell(key)}<span class="flex-1">${holdName(key)} <span class="text-phos-dim">· takes four seats as well</span></span><span class="text-phos-dim">${spare} free</span></button>`;
+      }).join('');
+      holdChooser = `<div class="bevel-in flex flex-col gap-1 p-2">
+        <div class="flex items-center gap-2"><p class="m-0 flex-1 text-[10px] uppercase tracking-widest text-phos-dim">${chosen?.name ?? 'The transport'}, place ${this.holdSlot + 1} in the hold: ${now ? `${holdName(now).toLowerCase()}, to change or take out` : 'what to load in it'}</p>
+          ${button('Done', 'holdSlot', `${chosen?.id ?? 0}:${this.holdSlot}`, { cls: '!px-2 !py-0.5' })}</div>
+        ${now ? `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="empty">${this.thumbCell(null)}<span class="flex-1">Take it out</span></button>` : ''}
+        ${platforms}
+        ${kinds.map((k) => {
+          const spare = Math.max(0, free(world, k)) + (k === now ? 1 : 0);
+          const off = !GEAR[k].issue && spare < 1;
+          return `<button class="btn !justify-start !gap-2 !py-1 text-left normal-case tracking-normal" data-act="holdPut" data-arg="${k}" aria-pressed="${k === now}"${off ? ' disabled title="None free on the shelves"' : ''}>
+            ${this.thumbCell(k)}<span class="flex-1">${GEAR[k].name}</span><span class="text-phos-dim">${GEAR[k].issue ? 'issue' : `${spare} free`}</span></button>`;
+        }).join('')}
+      </div>`;
+    }
+
     const s = alive.find((x) => x.id === this.soldierId);
-    if (!s) return this.fill('soldier', dim('Nobody is selected.'));
+    if (!s) return this.fill('soldier', holdChooser || dim('Nobody is selected.'));
     const stat = (label: string, value: number, top: number): string => `
       <div class="flex items-center gap-2"><span class="w-24 text-phos-dim">${label}</span><span class="w-7 text-right tabular-nums">${value}</span><span class="flex-1">${meter(value / top, 'bg-phos')}</span></div>`;
     const armed = this.armed === `discharge ${s.id}`;
@@ -1215,17 +1324,18 @@ export class BaseScreen {
       </div>`;
     }
 
-    const transport = craftAt(world).find((c) => CRAFT[c.kind].seats > 0);
+    const flies = transportOf(world, s);
     const fitIn = Math.ceil((s.stats.health - s.health) / 4);
     const colour = s.color ?? s.id;
-    const preview = this.pictures.operative(colour);
+    const preview = this.pictures.operative(colour, figureOf(s));
     this.fill('soldier', `
+      ${holdChooser}
       <div class="flex items-start gap-2">
         <div class="flex-1">
           ${this.renaming === String(s.id) ? renameForm(s.name, String(s.id))
             : `<p class="m-0 uppercase tracking-widest text-ice">${badge(s.rank)} ${s.rank} ${s.name}</p>`}
-          ${dim(`${plural(s.missions, 'mission')}, ${plural(s.kills, 'kill')}. ${hurt ? `Wounded: ${s.health} of ${s.stats.health}, fit in ${plural(fitIn, 'day')}. They can go, as they are.` : 'Fit.'}
-            ${s.squad && transport ? `Flies in the ${transport.name}.` : 'Not on the squad.'}`)}
+          ${dim(`${s.investigator ? 'Investigator. ' : ''}${plural(s.missions, 'mission')}, ${plural(s.kills, 'kill')}. ${hurt ? `Wounded: ${s.health} of ${s.stats.health}, fit in ${plural(fitIn, 'day')}. They can go, as they are.` : 'Fit.'}
+            ${s.squad ? `Flies in the ${flies?.name ?? 'transport, when one comes'}.` : 'Not on a squad.'}`)}
         </div>
         ${this.renaming === String(s.id) ? '' : `${button('Rename', 'renameStart', s.id, { cls: '!px-2' })}${button('‹', 'prevSoldier', '', { cls: '!px-2' })}${button('›', 'nextSoldier', '', { cls: '!px-2' })}`}
       </div>
@@ -1233,7 +1343,7 @@ export class BaseScreen {
         <div class="flex w-28 shrink-0 flex-col items-center gap-1.5">
           <div class="bevel-in flex w-full justify-center bg-void px-1 py-2"><img src="${preview.src}" width="${preview.width / 2}" height="${preview.height / 2}" alt="${s.name}, facing you" class="${preview.smooth ? '' : 'pixelated'} block h-auto max-w-full"></div>
           <div class="grid grid-cols-5 gap-1" role="group" aria-label="Their colour, on the roster and on the ground">
-            ${ACCENTS.slice(0, COLOURS).map((c, n) => `<button class="swatch" style="background:${c}" data-act="color" data-arg="${n}" aria-pressed="${n === colour % COLOURS}" title="${ACCENT_NAMES[n]}: their colour, on the roster and on the ground"></button>`).join('')}
+            ${ACCENTS.slice(0, COLOURS).map((c, n) => `<button class="swatch" style="background:${c}" data-act="color" data-arg="${n}" aria-pressed="${n === colour % COLOURS}" title="${ACCENT_NAMES[n]}: their colour, on the roster${s.investigator ? ' and the map' : ' and on the ground'}"></button>`).join('')}
           </div>
         </div>
         <div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
@@ -1263,9 +1373,15 @@ export class BaseScreen {
           ${presets.map((p) => `<span class="inline-flex items-center gap-1 border border-edge-hi/40 py-0.5 pl-2 ${p.id === s.role ? 'text-amber' : ''}">${p.name}${
             button('×', 'roleDelete', p.id, { cls: '!px-1.5 !py-0.5', tone: this.armed === `roleDelete ${p.id}` ? '!text-alert' : '' })}</span>`).join('')}</div>
           ${dim('Give a role to anyone from the list at the end of their row.')}` : ''}</div>
-      <div class="mt-auto flex flex-wrap gap-1 pt-2 uppercase tracking-widest">
-        ${button(s.squad ? 'Stand down' : 'Put on the squad', 'squad', s.id)}
-        ${button(armed ? 'Really let them go' : 'Discharge', 'discharge', s.id, { tone: armed ? '!text-alert' : '' })}
+      <div class="mt-auto flex flex-col gap-1 pt-2">
+        <span class="text-[10px] uppercase tracking-widest text-phos-dim">Flies in</span>
+        <div class="flex flex-wrap gap-1 uppercase tracking-widest">
+          ${transports.map((c) => button(c.name, 'squadIn', `${s.id}:${c.id}`, { on: s.squad && flies?.id === c.id })).join('')}
+          ${transports.length ? '' : button('The squad', 'squad', s.id, { on: s.squad })}
+          ${button('Stands down', 'squadIn', `${s.id}:0`, { on: !s.squad })}
+          <span class="flex-1"></span>
+          ${button(armed ? 'Really let them go' : 'Discharge', 'discharge', s.id, { tone: armed ? '!text-alert' : '' })}
+        </div>
       </div>`);
   }
 
@@ -1795,17 +1911,16 @@ export class BaseScreen {
         <div class="flex flex-col gap-1">${bays}</div>${chooser}
         ${dim(`The cannon reaches 12 km; the AIM-9X Sidewinder 24, further than a dart's needles; the AIM-120D AMRAAM 42, further than a barge's lances.${beam}`)}`;
     } else {
-      const squad = soldiersAt(world).filter((x) => x.squad).length;
-      const room = roomIn(world, craft);
-      const hold = holdEntries(world).length;
-      const platforms = here(world).platforms;
-      equipment = `${head('On a mission')}
-        <div class="flex flex-col gap-0.5">
-          ${stat('Squad', `${squad}/${room.seats}`, room.seats ? squad / room.seats : 0, squad > room.seats ? 'bg-alert' : 'bg-phos')}
-          ${stat('Hold', `${hold}/${room.hold}`, room.hold ? hold / room.hold : 0, hold > room.hold ? 'bg-alert' : 'bg-phos')}
-        </div>
-        ${dim(`${platforms.length ? `Platforms aboard: ${platforms.map((p) => (p === 'cannon' ? 'cannon' : 'rockets')).join(', ')}, a place in the hold and four seats each. ` : ''}Who flies, what they carry and what goes in the hold are picked on the Squad tab.`)}
-        <div>${button('To the squad', 'tab', 1, { cls: 'uppercase tracking-widest' })}</div>`;
+      // a transport: who flies in it and what is in its hold, as the Squad tab shows it, and who they are by name
+      const going = squadFor(world, craft);
+      const picked = soldiersAt(world).filter((s) => isAboard(world, s, craft)).length;
+      const platforms = loadOf(world, craft).platforms;
+      const names = going.map((s) => `<span class="whitespace-nowrap"><span style="color:${ACCENTS[(s.color ?? s.id) % ACCENTS.length]}">■</span> ${s.name.split(' ').pop()}${s.investigator ? ' <span class="text-phos-dim">(inv.)</span>' : ''}</span>`);
+      equipment = `${head('Seats and hold', home ? '' : '<span class="text-amber">away from the base</span>')}
+        ${this.cabin(world, craft, false)}
+        <p class="m-0 text-[11px] leading-relaxed">${names.length ? `${picked === 0 ? '<span class="text-phos-dim">Nobody picked: the fittest go.</span> ' : ''}${names.join(', ')}` : '<span class="text-phos-dim">Nobody to fly in it.</span>'}</p>
+        ${dim(`${platforms.length ? `${plural(platforms.length, 'platform')} aboard, a place in the hold and four seats each. ` : ''}Who flies in it, what they carry and what goes in its hold are picked on the Squad tab.`)}
+        <div>${button(`Its squad and hold`, 'squadOf', craft.id, { cls: 'uppercase tracking-widest' })}</div>`;
     }
     this.fill('armoury', `
       <div class="flex items-start gap-2">
@@ -1840,7 +1955,7 @@ export class BaseScreen {
     const to = others.find((b) => b.id === this.sendTo);
     const coming = from.arrivals.map((a) => {
       const what = a.craft ? a.craft.name : a.soldierId !== undefined ? world.soldiers.find((x) => x.id === a.soldierId)?.name ?? 'An operative'
-        : a.what === 'goods' ? `${a.count ?? 1} × ${(STORE_NAMES[a.item ?? ''] ?? a.item ?? '').toLowerCase()}` : a.what === 'soldier' ? 'A recruit'
+        : a.what === 'goods' ? `${a.count ?? 1} × ${(STORE_NAMES[a.item ?? ''] ?? a.item ?? '').toLowerCase()}` : a.what === 'soldier' ? (a.investigator ? 'An investigator' : 'A recruit')
         : a.what === 'scientist' ? 'A scientist' : a.what === 'engineer' ? 'An engineer' : `A ${CRAFT[a.what as CraftKind]?.name ?? a.what}`;
       return `<div class="flex justify-between gap-2"><span>${what}</span><span class="text-phos-dim">${span(a.time - world.time)}</span></div>`;
     }).join('');

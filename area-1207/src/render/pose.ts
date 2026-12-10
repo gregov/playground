@@ -7,7 +7,11 @@
  *   aims    for each facing, the angle at which what is held points on the screen, for every kind of thing
  *   layers  for a kind of thing that must be in front of the body, or behind it, whichever the hand says
  *
- * The right hand's only are recorded: the left hand's is the right's in a mirror. */
+ * The right hand's only are recorded: the left hand's is the right's in a mirror. The investigators have hands, aims and
+ * bodies of their own under `figures`, each taken from the operative's where theirs is not recorded; grips and layers
+ * belong to the things held, and are the same for both. */
+
+import type { Figure } from '../state/types.ts';
 
 /** In a firing grip (the arm is raised: operative-ready), or hanging at the side (the bare body). */
 export type Mode = 'ready' | 'hang';
@@ -66,6 +70,33 @@ export interface PoseTable {
   grips?: Record<string, GripPoint>;
   layers?: Record<string, Layer>;
   body?: BodyShifts;
+  /** For a figure other than the operative: its own hands, aims and bodies. */
+  figures?: Partial<Record<OtherFigure, FigureTable>>;
+}
+
+/** The figures with records of their own: every one but the operative, whose are the table's own. */
+export type OtherFigure = Exclude<Figure, 'operative'>;
+export const OTHER_FIGURES: readonly OtherFigure[] = ['investigator'];
+/** What a figure records of its own. */
+export type FigureTable = Pick<PoseTable, 'hands' | 'aims' | 'body'>;
+
+/** Where a figure's own records are written: the table itself for the operative, else the figure's part of it. */
+export function recordsOf(table: PoseTable, figure: Figure): PoseTable {
+  if (figure === 'operative') return table;
+  return ((table.figures ??= {})[figure] ??= {}) as PoseTable;
+}
+
+/** A figure's own records, if it has any (the operative's are the table's own). */
+const ownOf = (table: PoseTable, figure: Figure): PoseTable | null =>
+  figure === 'operative' ? table : ((table.figures?.[figure] ?? null) as PoseTable | null);
+
+/** A figure's part of the table with nothing left in it goes. */
+export function tidyFigures(table: PoseTable): void {
+  for (const f of OTHER_FIGURES) {
+    const own = table.figures?.[f];
+    if (own && !own.hands && !own.aims && !own.body) delete table.figures![f];
+  }
+  if (table.figures && Object.keys(table.figures).length === 0) delete table.figures;
 }
 
 export const groupOf = (row: number): Group => (row === 3 ? 'kneel' : 'stand');
@@ -117,6 +148,13 @@ export const aimOf = (table: PoseTable, mode: Mode, group: Group, facing: number
 export const setAim = (table: PoseTable, mode: Mode, group: Group, facing: number, aim: Aim | null): void => setIn(table, 'aims', mode, group, facing, aim);
 export const aimCount = (table: PoseTable, mode?: Mode): number => countIn(table.aims, mode);
 
+/** A figure's hand, or the operative's where it has none recorded. */
+export const handFor = (table: PoseTable, figure: Figure, mode: Mode, group: Group, facing: number): HandSpot | null =>
+  (figure === 'operative' ? null : getIn(ownOf(table, figure)?.hands, mode, group, facing)) ?? handOf(table, mode, group, facing);
+/** A figure's aim, or the operative's where it has none recorded. */
+export const aimFor = (table: PoseTable, figure: Figure, mode: Mode, group: Group, facing: number): Aim | null =>
+  (figure === 'operative' ? null : getIn(ownOf(table, figure)?.aims, mode, group, facing)) ?? aimOf(table, mode, group, facing);
+
 /* ---------- grips ---------- */
 
 export const gripPointOf = (table: PoseTable, kind: string): GripPoint | null => table.grips?.[kind] ?? null;
@@ -153,6 +191,10 @@ export function shiftOf(table: PoseTable, variant: Variant, row: number, facing:
   return table.body?.[variant]?.[row]?.[facing] ?? null;
 }
 
+/** A figure's shift, or the operative's where it has none recorded. */
+export const shiftFor = (table: PoseTable, figure: Figure, variant: Variant, row: number, facing: number): Shift | null =>
+  (figure === 'operative' ? null : shiftOf(ownOf(table, figure) ?? {}, variant, row, facing)) ?? shiftOf(table, variant, row, facing);
+
 /** Records how a body stands on its tile, or with null takes the record away. */
 export function setShift(table: PoseTable, variant: Variant, row: number, facing: number, shift: Shift | null): void {
   const body = (table.body ??= {});
@@ -170,7 +212,8 @@ export function shiftCount(table: PoseTable, variant?: Variant): number {
 }
 
 /** How much is recorded, all told. */
-export const poseCount = (table: PoseTable): number => handCount(table) + aimCount(table) + gripPointCount(table) + layerCount(table) + shiftCount(table);
+export const poseCount = (table: PoseTable): number => handCount(table) + aimCount(table) + gripPointCount(table) + layerCount(table) + shiftCount(table)
+  + OTHER_FIGURES.reduce((n, f) => { const own = ownOf(table, f); return n + (own ? handCount(own) + aimCount(own) + shiftCount(own) : 0); }, 0);
 
 /* ---------- from anything to a table, and a table to the text of poses.ts ---------- */
 
@@ -232,6 +275,16 @@ export function clean(raw: unknown): PoseTable {
       }
     }
   }
+  if (isObject(raw.figures)) {
+    for (const figure of OTHER_FIGURES) {
+      const own = raw.figures[figure];
+      if (!isObject(own)) continue;
+      // the figure's own records are cleaned as a table is, and only what a figure has of its own is kept
+      const { hands, aims, body } = clean({ hands: own.hands, aims: own.aims, body: own.body });
+      const kept: FigureTable = { ...(hands ? { hands } : {}), ...(aims ? { aims } : {}), ...(body ? { body } : {}) };
+      if (Object.keys(kept).length) (out.figures ??= {})[figure] = kept;
+    }
+  }
   return out;
 }
 
@@ -246,7 +299,8 @@ export function source(table: PoseTable): string {
  * hands: where the hand is in each picture of the body, and whether what it holds is behind the body;
  * grips: for each kind of thing, the point of its picture that is in the hand; aims: for each facing, the angle it points at;
  * layers: the kinds of thing that are always in front of the body, or behind it, whatever the hand says;
- * body: how far each body is moved on its tile, to stand in the middle of it.
+ * body: how far each body is moved on its tile, to stand in the middle of it;
+ * figures: the investigator's own hands, aims and bodies, where they differ from the operative's.
  * Where there is none, held.ts places it by its own rules. See pose.ts. */
 
 import type { PoseTable } from './pose.ts';

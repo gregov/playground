@@ -14,7 +14,8 @@ import { REGIONS, type RegionDef, areaOf, isLand, regionAt, regionById } from '.
 import { AIR, AIR_WEAPONS, COMES_FROM, CRAFT, INTRUDERS } from './fleet.ts';
 import { distanceKm, offset, towards } from './geo.ts';
 import { recruit } from './mission.ts';
-import { freeColour } from './roster.ts';
+import { freeColour, roomIn } from './roster.ts';
+import { isAboard, mainTransport } from './transports.ts';
 import { LAST_PROJECT, itemById, researchHour, workshopHour } from './tech.ts';
 import { levelOf } from './levels.ts';
 import { trainPsi } from './psi.ts';
@@ -853,7 +854,7 @@ function hourAt(world: World, rng: Rng, events: WorldEvent[]): void {
       events.push({ type: 'joined', what: 'soldier', soldierId: arrival.soldierId });
     } else if (arrival.what === 'soldier') {
       const taken = new Set(world.soldiers.filter((s) => s.alive).map((s) => s.name.split(' ').pop()!));
-      const soldier = recruit(rng, world.nextId++, taken, here(world).id);
+      const soldier = recruit(rng, world.nextId++, taken, here(world).id, arrival.investigator === true);
       soldier.color = freeColour(world);
       world.soldiers.push(soldier);
       events.push({ type: 'joined', what: 'soldier', soldierId: soldier.id });
@@ -956,15 +957,19 @@ export function homeOf(world: World, craft: Craft): Base {
   return baseById(world, craft.base) ?? world.bases[0]!;
 }
 
-/** Who goes on a mission: those picked for the squad at the transport's base, up to the seats it has.
- *  If nobody has been picked, the fittest go. */
+/** Who goes on a mission in a transport (the largest at the base, if none is named): those picked to fly in it, up to
+ *  the seats it has. If nobody has been picked for it, the fittest of those not picked for another transport go. */
 export function squadFor(world: World, craft?: Craft): Soldier[] {
   const base = craft ? homeOf(world, craft) : here(world);
-  const room = Math.max(0, (craft ? CRAFT[craft.kind].seats : atBase(world, base, () => seats(world)) || CRAFT.heron.seats) - 4 * base.platforms.length);
-  const alive = world.soldiers.filter((s) => s.alive && s.base === base.id);
-  const picked = alive.filter((s) => s.squad);
-  const going = picked.length > 0 ? picked : [...alive].sort((a, b) => b.health / b.stats.health - a.health / a.stats.health || a.id - b.id);
-  return going.slice(0, room).sort((a, b) => a.id - b.id);
+  return atBase(world, base, () => {
+    const transport = craft ?? mainTransport(world);
+    const room = roomIn(world, transport).seats;
+    const alive = world.soldiers.filter((s) => s.alive && s.base === base.id);
+    const picked = alive.filter((s) => isAboard(world, s, transport));
+    const going = picked.length > 0 ? picked
+      : alive.filter((s) => !s.squad).sort((a, b) => b.health / b.stats.health - a.health / a.stats.health || a.id - b.id);
+    return going.slice(0, room).sort((a, b) => a.id - b.id);
+  });
 }
 
 export { areaOf };

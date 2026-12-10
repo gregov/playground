@@ -76,6 +76,11 @@ const TEMPLATE = `
 <div class="absolute inset-0 flex flex-col gap-2 p-2 font-mono text-[11px] uppercase tracking-widest text-phos">
   <header class="bevel pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 short:py-1">
     <span class="text-amber">Area 1207</span>
+    <!-- as in the base's header: the menu, and the archive and manual, beside the title -->
+    <span class="flex items-center gap-1">
+      <button class="btn" data-act="menu" title="Pause: save, load, settings (Esc)">Menu</button>
+      <button class="btn" data-act="docs" data-ref="docs" title="Docs: the archive and the player's manual, in the base">Docs</button>
+    </span>
     <span data-ref="clock" class="text-ice tabular-nums"></span>
     <span class="hidden sm:inline">Funds <b data-ref="funds" class="font-normal text-ice tabular-nums"></b></span>
     <span class="hidden lg:inline short:hidden" title="The score so far, and this month's rating as it stands">Score <b data-ref="score" class="font-normal text-ice tabular-nums"></b></span>
@@ -87,7 +92,6 @@ const TEMPLATE = `
       <span class="mx-1 h-5 w-px bg-edge-hi"></span>
       ${SPEED_NAMES.map((name, n) => `<button class="btn" data-act="speed" data-arg="${n}" title="${n === 0 ? 'Stop the clock (Space)' : `Each second, the clock moves on by ${name} (${n})`}">${
         n === 0 ? '❚❚' : `<span class="short:hidden">${name}</span><span class="hidden short:inline">${SHORT_NAMES[n]}</span>`}</button>`).join('')}
-      <button class="btn" data-act="menu" title="Pause (Esc)">Menu</button>
       <!-- at the far right, and as wide as the base's own way back to the map in the same place: one button that
            takes you down into the base and back up to the map -->
       <button class="btn btn-go w-16" data-act="base" title="Down into the base: build, take people on, research, equip the squad (B)">Base</button>
@@ -273,7 +277,8 @@ export class WorldHud {
         <button class="btn !px-2" data-act="resume" data-arg="${f.intruderId}" title="Back to the fight">Resume</button></div>`;
     }).join(''));
 
-    const squad = new Set(squadFor(world).map((s) => s.id));
+    // those who would go, in any transport: each has its own squad
+    const squad = new Set(world.craft.filter((c) => CRAFT[c.kind].seats > 0).flatMap((c) => squadFor(world, c)).map((s) => s.id));
     this.fill('roster', world.soldiers.filter((s) => s.alive).map((s) => `
       <div class="flex items-center gap-2" title="${s.name}: health ${s.health}/${s.stats.health}, ${s.missions} mission${s.missions === 1 ? '' : 's'}, ${s.kills} kill${s.kills === 1 ? '' : 's'}">
         <span class="w-2 ${squad.has(s.id) ? 'text-amber' : 'text-phos-dim'}">${squad.has(s.id) ? '›' : ''}</span>
@@ -323,13 +328,13 @@ export class WorldHud {
     } else if (selected?.kind === 'site') {
       const site = siteById(world, selected.id);
       if (site?.known) {
-        // each transport takes the squad of its own base: one line for each base that has one
+        // each transport takes its own squad: one line for each, named by its base where there is more than one
         const transports = world.craft.filter((c) => CRAFT[c.kind].seats > 0);
-        const bases = [...new Map(transports.map((c) => [homeOf(world, c).id, c])).values()];
         const names = (craft?: Craft): string => squadFor(world, craft).map((s) => s.name.split(' ').pop()).join(', ') || 'nobody';
-        const squads = bases.length > 1
-          ? bases.map((c) => `<p class="m-0 text-phos-dim">Squad at ${homeOf(world, c).name}: ${names(c)}.</p>`).join('')
-          : `<p class="m-0 text-phos-dim">Squad: ${names(bases[0])}.</p>`;
+        const several = world.bases.length > 1;
+        const squads = transports.length > 1
+          ? transports.map((c) => `<p class="m-0 text-phos-dim">In the ${c.name}${several ? ` at ${homeOf(world, c).name}` : ''}: ${names(c)}.</p>`).join('')
+          : `<p class="m-0 text-phos-dim">Squad: ${names(transports[0])}.</p>`;
         html = `
           <p class="m-0 uppercase tracking-widest ${siteWords(site).tone}">${siteWords(site).title}</p>
           <p class="m-0 text-phos-dim">${regionById(site.region)?.name ?? 'Open country'}: ${site.cause === 'outpost' ? 'underground' : GROUND_WORDS[site.cause === 'terror' ? 'town' : terrainAt(site)]}, ${site.cause === 'outpost' || inDaylight(site, world.time) ? 'in daylight' : 'in the dark'}.

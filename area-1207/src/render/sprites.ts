@@ -3,7 +3,7 @@
  * Each function paints one thing into a Pix, in pixels relative to its cell's top corner. */
 
 import type { CivilianType } from './civilians.ts';
-import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
+import type { Dir, Figure, ItemKind, UnitKind } from '../state/types.ts';
 import { GEAR } from '../engine/items.ts';
 import { makeRng } from '../state/rng.ts';
 import { F, O, W } from '../engine/tiles.ts';
@@ -800,6 +800,8 @@ export function accentEdge(accent: string): string {
 
 /** The accent an operative is drawn in: their own colour, or without one, their place in the squad. */
 export const accentOf = (unit: { id: number; color?: number }): number => unit.color ?? unit.id;
+/** The figure someone on the roster or on the ground is drawn as. */
+export const figureOf = (who: { investigator?: boolean }): Figure => (who.investigator ? 'investigator' : 'operative');
 
 /** One operative: standing or kneeling, facing one of eight ways, in one of three walk frames. */
 function operative(accent: string, facing: Dir, kneeling: boolean, frame: number): Sprite {
@@ -1317,11 +1319,13 @@ export interface Atlas {
   walls: ({ N: Sprite; W: Sprite } | undefined)[];
   /** Indexed by object id, then by variant. */
   objects: Sprite[][];
-  unit(colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite;
+  /** One of the unit's own, in their colour: an operative, or (`figure`) an investigator, whose suit has no colour to
+   *  paint over. Where the art has no investigator, they are drawn as an operative. */
+  unit(colorIndex: number, facing: Dir, kneeling: boolean, frame: number, figure?: Figure): Sprite;
   /** An operative's portrait in their colour, facing the viewer, as the art draws it: the head and the top of the
-   *  shoulders, or the whole figure. Null where there is no art: the Squad tab and the battle's panel then blow up the
-   *  unit's own sprite. */
-  portrait(colorIndex: number, part: 'head' | 'body'): HTMLCanvasElement | null;
+   *  shoulders, or the whole figure; or an investigator's. Null where there is no art: the Squad tab and the battle's
+   *  panel then blow up the unit's own sprite. */
+  portrait(colorIndex: number, part: 'head' | 'body', figure?: Figure): HTMLCanvasElement | null;
   /** One of the wreck's crew, walking (frames 1 and 2) or standing still (frame 0). */
   hostile(kind: UnitKind, facing: Dir, frame: number): Sprite;
   /** Someone who lives in the town: the variant picks their colours, and what kind of townsperson they are, unless `type`
@@ -1346,7 +1350,7 @@ export interface Atlas {
   bareHands: boolean;
   /** An operative with the arm of one hand raised in a firing grip, holding nothing: the right hand's, or the left's
    *  (the same picture turned about). Null where the art has none. */
-  ready(colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1): Sprite | null;
+  ready(colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1, figure?: Figure): Sprite | null;
   flames: [Sprite, Sprite];
   smoke: Sprite[];
 }

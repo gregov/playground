@@ -66,7 +66,7 @@ export class App {
       save: (announce) => this.save(announce),
       openMenu: () => this.openMenu(),
       assault: (craftId) => this.assault(craftId),
-      openBase: () => this.openBase(),
+      openBase: (tab) => this.openBase(tab),
       quit: () => this.quit(),
       defend: () => this.defend(),
     });
@@ -206,10 +206,10 @@ export class App {
   }
 
   /** From the map into the base. The clock stands still while it is open. */
-  private openBase(): void {
+  private openBase(tab?: 'Archive'): void {
     const world = this.campaign?.world;
     if (!world || !world.sited || this.mode !== 'world' || this.shell.open || world.dogfights.some((f) => !f.minimised) || world.away || world.outcome) return;
-    this.base.show();
+    this.base.show(tab);
   }
 
   private closeBase(): void {

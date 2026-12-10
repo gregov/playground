@@ -16,6 +16,7 @@ import { promote } from './ranks.ts';
 import { cleanName, drawHold, drawKit, drawPlatforms, learn, putBack, starterKits } from './roster.ts';
 import { edgeFrom } from './tech.ts';
 import { craftById, makeCraft, monthOf, note, siteById, squadFor, sway, tallyActivity } from './world.ts';
+import { unload } from './transports.ts';
 import { atBase, baseById, here, soldiersAt } from './here.ts';
 
 const HOUR = 3_600_000;
@@ -167,7 +168,7 @@ function assaultFrom(campaign: Campaign, world: World, craftId: number): Mission
   const short = [...new Set(loads.flatMap((l) => l.short))];
   if (short.length > 0) note(world, `Short at take-off: ${short.join(', ').toLowerCase()}.`, 'warn');
   const hold = drawHold(world, craft);
-  const platforms = drawPlatforms(world);
+  const platforms = drawPlatforms(world, craft);
   const kind: MissionKind = site.cause === 'terror' ? 'terror' : site.cause === 'outpost' ? 'outpost' : 'wreck';
   const alloys = site.cause === 'outpost' ? 60 : INTRUDERS[site.kind].alloys * (site.cause === 'crash' ? 1 : 2);
   const { mission } = missionFor(site.seed, loads, crewAt(site, world.level, monthsIn(world)), {
@@ -315,6 +316,7 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
       // whatever they carried stays where they fell
       (unit.health > 0 ? report.left : report.lost).push(soldier.name);
       soldier.squad = false;
+      delete soldier.craft;
       continue;
     }
     // wounds that were never treated are treated now: they heal with the rest
@@ -428,7 +430,10 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
   }
 
   if (craft && mission.kind !== 'defence') {
-    if (report.transportLost) world.craft = world.craft.filter((c) => c !== craft);
+    if (report.transportLost) {
+      unload(world, craft);
+      world.craft = world.craft.filter((c) => c !== craft);
+    }
     else {
       craft.target = null;
       craft.status = 'returning';

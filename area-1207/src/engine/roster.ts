@@ -13,23 +13,18 @@ import type { Rng } from '../state/rng.ts';
 import { capacityOf, free, shelved } from './base.ts';
 import { CRAFT } from './fleet.ts';
 import { BELT_SIZE, GEAR, PACK_SIZE, isGun } from './items.ts';
-import { atBase, baseById, craftAt, here, soldiersAt } from './here.ts';
+import { atBase, baseById, here, soldiersAt } from './here.ts';
+import { PLATFORM_SEATS, isAboard, loadOf, mainTransport, transportOf } from './transports.ts';
 
 export { VESTS } from './items.ts';
+export { PLATFORM_SEATS } from './transports.ts';
 
-/** The room in a transport: seats and hold. Without a craft, the largest transport in the hangars
- *  (a squad and a hold are made up for whichever flies); with none in the hangars, a Heron's. */
-export function roomIn(world: World, craft?: Craft): { seats: number; hold: number } {
-  // each platform loaded takes four seats
-  const taken = PLATFORM_SEATS * here(world).platforms.length;
-  if (craft) return { seats: Math.max(0, CRAFT[craft.kind].seats - taken), hold: CRAFT[craft.kind].hold };
-  const transports = craftAt(world).map((c) => CRAFT[c.kind]).filter((def) => def.seats > 0);
-  if (transports.length === 0) return { seats: Math.max(0, CRAFT.heron.seats - taken), hold: CRAFT.heron.hold };
-  return { seats: Math.max(0, Math.max(...transports.map((d) => d.seats)) - taken), hold: Math.max(...transports.map((d) => d.hold)) };
+/** The room in a transport: seats (less four for each platform loaded) and hold. Without a craft named, the largest
+ *  transport in the hangars; with none in the hangars, a Heron's, for whichever comes. */
+export function roomIn(world: World, craft: Craft | undefined = mainTransport(world)): { seats: number; hold: number } {
+  const def = craft ? CRAFT[craft.kind] : CRAFT.heron;
+  return { seats: Math.max(0, def.seats - PLATFORM_SEATS * loadOf(world, craft).platforms.length), hold: def.hold };
 }
-
-/** Seats a heavy weapon platform takes in the transport. */
-export const PLATFORM_SEATS = 4;
 /** What each platform is on the shelves, and what goes into its weapon. */
 export const PLATFORM_ITEM: Record<PlatformKind, string> = { cannon: 'cannonPlatform', rockets: 'rocketPlatform' };
 export const PLATFORM_ARMS: Record<PlatformKind, { gun: 'platformCannon' | 'platformLauncher'; clip: 'platformShell' | 'platformRocket' }> = {
@@ -37,30 +32,34 @@ export const PLATFORM_ARMS: Record<PlatformKind, { gun: 'platformCannon' | 'plat
   rockets: { gun: 'platformLauncher', clip: 'platformRocket' },
 };
 
-/** Loads one more platform on the transport, or takes one off. There have to be enough of them on the shelves, a
- *  place in the hold, and four seats for each. */
-export function setPlatforms(world: World, kind: PlatformKind, by: 1 | -1): string | null {
-  const list = here(world).platforms;
+/** Loads one more platform on a transport (the largest, if none is named), or takes one off. There have to be enough of
+ *  them on the shelves, a place in the hold, and four seats for each. */
+export function setPlatforms(world: World, kind: PlatformKind, by: 1 | -1, craft: Craft | undefined = mainTransport(world)): string | null {
+  const list = loadOf(world, craft).platforms;
   if (by < 0) {
     const at = list.lastIndexOf(kind);
     if (at >= 0) list.splice(at, 1);
     return null;
   }
   if (free(world, PLATFORM_ITEM[kind]) < 1) return 'No more of them on the shelves: buy one';
-  if (holdTotal(world) >= roomIn(world).hold) return `The hold takes ${roomIn(world).hold} things`;
-  if (roomIn(world).seats < PLATFORM_SEATS) return 'No room in the transport for it';
+  if (holdTotal(world, craft) >= roomIn(world, craft).hold) return `The hold takes ${roomIn(world, craft).hold} things`;
+  if (roomIn(world, craft).seats < PLATFORM_SEATS) return `No room in the ${craft?.name ?? 'transport'} for it`;
   list.push(kind);
-  // whoever no longer has a seat stands down (roomIn already counts the platform just loaded)
-  const { seats } = roomIn(world);
-  const picked = soldiersAt(world).filter((s) => s.squad);
-  for (const s of picked.slice(Math.max(0, seats))) s.squad = false;
+  // whoever no longer has a seat in it stands down (roomIn already counts the platform just loaded)
+  const { seats } = roomIn(world, craft);
+  const picked = soldiersAt(world).filter((s) => isAboard(world, s, craft));
+  for (const s of picked.slice(Math.max(0, seats))) {
+    s.squad = false;
+    delete s.craft;
+  }
   return null;
 }
 
-/** Draws the platforms to be loaded from the shelves, each with a load for its weapon and a spare if there is one. */
-export function drawPlatforms(world: World): { kind: PlatformKind; clips: number }[] {
+/** Draws the platforms loaded on a transport from the shelves, each with a load for its weapon and a spare if there is
+ *  one. */
+export function drawPlatforms(world: World, craft: Craft | undefined = mainTransport(world)): { kind: PlatformKind; clips: number }[] {
   const drawn: { kind: PlatformKind; clips: number }[] = [];
-  for (const kind of here(world).platforms) {
+  for (const kind of loadOf(world, craft).platforms) {
     const item = PLATFORM_ITEM[kind];
     if (stock(world, item) <= 0) continue;
     here(world).stores[item] = stock(world, item) - 1;
@@ -72,9 +71,11 @@ export function drawPlatforms(world: World): { kind: PlatformKind; clips: number
   return drawn;
 }
 
-/** The places taken in the hold: the spare gear, and a place for each platform loaded. */
-export const holdTotal = (world: World): number =>
-  Object.values(here(world).hold).reduce((sum, n) => sum + (n ?? 0), 0) + here(world).platforms.length;
+/** The places taken in a transport's hold: the spare gear, and a place for each platform loaded. */
+export function holdTotal(world: World, craft: Craft | undefined = mainTransport(world)): number {
+  const load = loadOf(world, craft);
+  return Object.values(load.hold).reduce((sum, n) => sum + (n ?? 0), 0) + load.platforms.length;
+}
 
 const find = (world: World, id: number): Soldier | undefined => world.soldiers.find((s) => s.id === id && s.alive);
 export const stock = (world: World, item: string): number => here(world).stores[item] ?? 0;
@@ -101,10 +102,13 @@ export function kitNeeds(kit: Kit): Partial<Record<ItemKind, number>> {
   return needs;
 }
 
-/** What those going on the next mission would ask of the stores, all together, the hold included: by default those
- *  picked for the squad. */
-export function squadNeeds(world: World, going: readonly Soldier[] = soldiersAt(world).filter((x) => x.squad)): Partial<Record<ItemKind, number>> {
-  const total: Partial<Record<ItemKind, number>> = { ...here(world).hold };
+/** What those going on a transport's next mission would ask of the stores, all together, its hold included: by default
+ *  those picked to fly in it (the largest transport, if none is named). */
+export function squadNeeds(
+  world: World, going?: readonly Soldier[], craft: Craft | undefined = mainTransport(world),
+): Partial<Record<ItemKind, number>> {
+  going ??= soldiersAt(world).filter((x) => isAboard(world, x, craft));
+  const total: Partial<Record<ItemKind, number>> = { ...loadOf(world, craft).hold };
   for (const s of going) {
     for (const [kind, n] of Object.entries(kitNeeds(s.kit)) as [ItemKind, number][]) total[kind] = (total[kind] ?? 0) + n;
   }
@@ -189,32 +193,47 @@ export function setPsiTraining(world: World, soldierId: number, on: boolean): st
   return null;
 }
 
-export function setSquad(world: World, soldierId: number, on: boolean): string | null {
+/** Puts someone on a squad or stands them down. On, they fly in the transport named; without one, in the one they
+ *  were in, or the largest. Someone in another transport moves to this one, if it has a seat for them. */
+export function setSquad(world: World, soldierId: number, on: boolean, craft?: Craft): string | null {
   const soldier = find(world, soldierId);
   if (!soldier) return 'Nobody of that name';
-  const { seats } = roomIn(world);
-  if (on && !soldier.squad && soldiersAt(world, baseById(world, soldier.base)).filter((s) => s.squad).length >= seats) {
-    return `The transport seats ${seats}: take someone off first`;
+  if (!on) {
+    soldier.squad = false;
+    delete soldier.craft;
+    return null;
   }
-  soldier.squad = on;
-  return null;
+  const base = baseById(world, soldier.base) ?? here(world);
+  return atBase(world, base, () => {
+    const target = craft ?? transportOf(world, soldier) ?? mainTransport(world);
+    if (isAboard(world, soldier, target)) return null;
+    const { seats } = roomIn(world, target);
+    if (soldiersAt(world).filter((s) => s !== soldier && isAboard(world, s, target)).length >= seats) {
+      return `The ${target?.name ?? 'transport'} seats ${seats}: take someone off first`;
+    }
+    soldier.squad = true;
+    if (target) soldier.craft = target.id;
+    else delete soldier.craft;
+    return null;
+  });
 }
 
-/** Loads one more of a thing on the transport, or takes one off. */
-export function setHold(world: World, kind: ItemKind, by: 1 | -1): string | null {
-  const now = here(world).hold[kind] ?? 0;
+/** Loads one more of a thing on a transport (the largest, if none is named), or takes one off. */
+export function setHold(world: World, kind: ItemKind, by: 1 | -1, craft: Craft | undefined = mainTransport(world)): string | null {
+  const load = loadOf(world, craft).hold;
+  const now = load[kind] ?? 0;
   if (by < 0) {
     if (now <= 0) return null;
-    if (now === 1) delete here(world).hold[kind];
-    else here(world).hold[kind] = now - 1;
+    if (now === 1) delete load[kind];
+    else load[kind] = now - 1;
     return null;
   }
   const refused = cannotIssue(world, kind);
   if (refused) return refused;
   if (!GEAR[kind].issue && free(world, kind) < 1) return `No ${GEAR[kind].name.toLowerCase()} free on the shelves`;
-  const { hold } = roomIn(world);
-  if (holdTotal(world) >= hold) return `The hold takes ${hold} things`;
-  here(world).hold[kind] = now + 1;
+  const { hold } = roomIn(world, craft);
+  if (holdTotal(world, craft) >= hold) return `The hold takes ${hold} things`;
+  load[kind] = now + 1;
   return null;
 }
 
@@ -299,13 +318,13 @@ export function shortages(world: World): Map<number, Set<string>> {
   return out;
 }
 
-/** Draws the hold's spare gear from the stores: what is there goes aboard, as far as the hold of the
- *  transport that flies takes it besides the platforms loaded (a smaller one than the list was made up for leaves
- *  the rest behind). */
-export function drawHold(world: World, craft?: Craft): ItemKind[] {
-  const room = Math.max(0, roomIn(world, craft).hold - here(world).platforms.length);
+/** Draws a transport's spare gear from the stores: what is there goes aboard, as far as its hold takes it besides the
+ *  platforms loaded. */
+export function drawHold(world: World, craft: Craft | undefined = mainTransport(world)): ItemKind[] {
+  const load = loadOf(world, craft);
+  const room = Math.max(0, roomIn(world, craft).hold - load.platforms.length);
   const aboard: ItemKind[] = [];
-  for (const [kind, n] of Object.entries(here(world).hold) as [ItemKind, number][]) {
+  for (const [kind, n] of Object.entries(load.hold) as [ItemKind, number][]) {
     for (let k = 0; k < n && aboard.length < room; k++) if (!cannotIssue(world, kind) && take(world, kind)) aboard.push(kind);
   }
   return aboard;

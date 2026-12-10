@@ -5,7 +5,7 @@
  * room it has made possible. The aircraft weapons, and the rounds they are loaded with, are shown as the art has them
  * (and have no picture without it: nothing draws them). */
 
-import type { CraftKind, Dir, FacilityKind, IntruderKind, ItemKind } from '../state/types.ts';
+import type { CraftKind, Dir, FacilityKind, Figure, IntruderKind, ItemKind } from '../state/types.ts';
 import type { Atlas } from '../render/sprites.ts';
 import type { BaseView } from '../render/baseView.ts';
 import { beside, craftOnGround, patch, row, scaled, trimmed } from '../render/pictures.ts';
@@ -73,12 +73,12 @@ export class ArchivePictures {
   }
 
   /** An operative in their colour, facing the viewer, drawn at twice the size it is shown at: their portrait as the
-   *  art draws it, or without it, their sprite six times life size. */
-  operative(color: number): Picture {
-    const memo = `operative:${color}`;
+   *  art draws it, or without it, their sprite six times life size. An investigator's, with `figure`. */
+  operative(color: number, figure: Figure = 'operative'): Picture {
+    const memo = `${figure}:${color}`;
     if (!this.made.has(memo)) {
-      const art = this.atlas.portrait(color, 'body');
-      this.made.set(memo, art ? { ...picture(art), smooth: true } : picture(scaled(trimmed(this.atlas.unit(color, S, false, 0).lit, 1), 6)));
+      const art = this.atlas.portrait(color, 'body', figure);
+      this.made.set(memo, art ? { ...picture(art), smooth: true } : picture(scaled(trimmed(this.atlas.unit(color, S, false, 0, figure).lit, 1), 6)));
     }
     return this.made.get(memo)!;
   }
@@ -86,15 +86,15 @@ export class ArchivePictures {
   /** An operative's head in their colour, facing the viewer, in a square: the art's portrait, the head and the top of
    *  the shoulders; or without it, cut from their sprite, the rows from the top down to where the shoulders begin
    *  (where the sprite suddenly widens), six times life size. Either is shown at a half or a third of its size. */
-  head(color: number): Picture {
-    const memo = `head:${color}`;
+  head(color: number, figure: Figure = 'operative'): Picture {
+    const memo = `head:${figure}:${color}`;
     if (!this.made.has(memo)) {
-      const art = this.atlas.portrait(color, 'head');
+      const art = this.atlas.portrait(color, 'head', figure);
       if (art) {
         this.made.set(memo, { ...picture(art), smooth: true });
         return this.made.get(memo)!;
       }
-      const body = trimmed(this.atlas.unit(color, S, false, 0).lit, 0);
+      const body = trimmed(this.atlas.unit(color, S, false, 0, figure).lit, 0);
       const data = body.getContext('2d')!.getImageData(0, 0, body.width, body.height).data;
       let x0 = body.width;
       let x1 = -1;

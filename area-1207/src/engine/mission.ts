@@ -27,7 +27,20 @@ export const LAST_NAMES = [
 const CODE_FIRST = ['Quiet', 'Amber', 'Hollow', 'Paper', 'Winter', 'Glass', 'Low', 'Copper', 'Second', 'Pale', 'Long', 'Blind'];
 const CODE_SECOND = ['Harrow', 'Lantern', 'Orchard', 'Kestrel', 'Furrow', 'Signal', 'Tide', 'Sparrow', 'Meadow', 'Anvil', 'Ledger', 'Thistle'];
 
-function rollStats(rng: Rng): SoldierStats {
+function rollStats(rng: Rng, investigator = false): SoldierStats {
+  // an investigator is quicker, steadier and a better shot, and frailer: trained to watch and to talk, not to carry
+  if (investigator) {
+    return {
+      timeUnits: rng.int(56, 70),
+      stamina: rng.int(40, 62),
+      health: rng.int(26, 36),
+      bravery: rng.int(4, 8) * 10,
+      reactions: rng.int(50, 75),
+      accuracy: rng.int(50, 78),
+      strength: rng.int(16, 32),
+      throwing: rng.int(45, 75),
+    };
+  }
   return {
     timeUnits: rng.int(52, 66),
     stamina: rng.int(44, 70),
@@ -45,9 +58,9 @@ export function issueKit(): Kit {
   return { hands: [{ kind: 'carbine', clip: 'carbineClip' }, null], belt: [{ kind: 'carbineClip' }], pack: [] };
 }
 
-/** Someone new for the roster, posted to a base. `taken` holds the surnames already in use: no two alike, since lists
- *  show surnames only. */
-export function recruit(rng: Rng, id: number, taken: Set<string>, base = 1): Soldier {
+/** Someone new for the roster, posted to a base: an operative, or an investigator. `taken` holds the surnames already in
+ *  use: no two alike, since lists show surnames only. */
+export function recruit(rng: Rng, id: number, taken: Set<string>, base = 1, investigator = false): Soldier {
   let surname = '';
   for (let tries = 0; tries < 60; tries++) {
     surname = rng.pick(LAST_NAMES);
@@ -55,11 +68,12 @@ export function recruit(rng: Rng, id: number, taken: Set<string>, base = 1): Sol
   }
   taken.add(surname);
   // psi strength comes from who they are, not from the dice: it is there from birth, unknown until tested
-  const stats = { ...rollStats(rng), psiStrength: 10 + (Math.imul(id + 1, 2654435761) >>> 0) % 81, psiSkill: 0 };
+  const stats = { ...rollStats(rng, investigator), psiStrength: 10 + (Math.imul(id + 1, 2654435761) >>> 0) % 81, psiSkill: 0 };
   return {
     id, name: `${rng.pick(FIRST_NAMES)} ${surname}`, rank: RANKS[0],
     stats, health: stats.health, kills: 0, missions: 0, alive: true,
     squad: false, kit: issueKit(), vest: 'field', base, color: id % COLOURS,
+    ...(investigator ? { investigator: true } : {}),
   };
 }
 
@@ -83,6 +97,7 @@ function operative(mission: Pick<Mission, 'nextItem'>, load: Loadout, id: number
     id, name: soldier.name, rank: soldier.rank, faction: 'squad', kind: 'operative', ...at, facing, kneeling: false,
     stats: { ...soldier.stats }, tu: soldier.stats.timeUnits, energy: soldier.stats.stamina, health: soldier.health, morale: 100,
     reserve: 'none', kills: 0, post: null, goal: null, soldierId: soldier.id, ...(soldier.color === undefined ? {} : { color: soldier.color }),
+    ...(soldier.investigator ? { investigator: true } : {}),
     armor: { ...VESTS[load.vest] }, vest: load.vest,
     hands: [kit.hands[0] ? itemFrom(mission, kit.hands[0]) : null, kit.hands[1] ? itemFrom(mission, kit.hands[1]) : null],
     belt: kit.belt.map((slot) => itemFrom(mission, slot)),

@@ -10,6 +10,10 @@ export type Faction = 'squad' | 'hostile' | 'civilian';
 /** What a unit is. The numbers that go with each kind are in engine/tiles.ts. */
 export type UnitKind = 'operative' | 'skitter' | 'warder' | 'drifter' | 'civilian' | 'platform';
 
+/** How one of the unit's own people looks, on the ground and in the portraits: an operative in armour, or an
+ *  investigator in a suit. They fight by the same rules; investigators are hired as such (engine/mission.ts). */
+export type Figure = 'operative' | 'investigator';
+
 export type FireMode = 'snap' | 'aimed' | 'auto';
 
 /** What a unit shoots with. The numbers are in engine/items.ts. */
@@ -147,6 +151,8 @@ export interface Unit {
   /** For an operative: their colour, an index into the accents the sprites are drawn in. Without it, the place they
    *  had in the squad. */
   color?: number;
+  /** One of the unit's investigators, drawn in a suit rather than armour. */
+  investigator?: boolean;
   /** Damage taken off a hit, by the side it comes from. */
   armor: Record<ArmorSide, number>;
   /** What an operative wears: it goes back to the stores with them. */
@@ -249,12 +255,17 @@ export interface Soldier {
   alive: boolean;
   /** Picked to go on the next mission, as many as the transport seats. */
   squad: boolean;
+  /** The transport they are picked to fly in, by id. Without it, or if it is no longer at their base, the largest
+   *  transport there (engine/transports.ts). */
+  craft?: number;
   /** What they take on a mission: spoken for on the shelves as it is put in, drawn from the stores at take-off, and
    *  what comes back goes back there. Standard issue (the carbine, its clips, the field vest) is never short. */
   kit: Kit;
   vest: VestId;
   /** Their colour, on the roster and on the ground: an index into the accents the sprites are drawn in. */
   color?: number;
+  /** An investigator, hired as one: quicker and a better shot, frailer, and drawn in a suit (engine/mission.ts). */
+  investigator?: boolean;
   /** The role whose kit they were last given (a preset's id), until their kit or vest is changed by hand. */
   role?: number;
   /** Sent to the psi lab, to be trained there at the end of each month. */
@@ -318,6 +329,8 @@ export interface Arrival {
   count?: number;
   /** For an operative moving from another base: who. Without it, a soldier arriving is a new recruit. */
   soldierId?: number;
+  /** For a new recruit: hired as an investigator. */
+  investigator?: boolean;
   /** For an operative moving from another base: the gear of their kit that travels with them, by item. */
   gear?: Record<string, number>;
   /** For a scientist or an engineer moving from another base: who, and that they are moving, not newly hired (they
@@ -354,7 +367,8 @@ export interface Base extends LonLat {
   staff: { scientists: number; engineers: number };
   /** What is on the shelves, by item: gear, salvage, the dead for the laboratories and the living for containment. */
   stores: Record<string, number>;
-  /** Spare gear loaded on its transport: it lies on the landing zone when the squad goes down. */
+  /** Spare gear loaded for a transport, kept by the base while it has none (and in saves from before each transport
+   *  had a hold of its own): it goes into the largest transport (engine/transports.ts). */
   hold: Partial<Record<ItemKind, number>>;
   arrivals: Arrival[];
   /** The projects its laboratories have in hand, each with the scientists on it and the scientist-hours put in. */
@@ -362,7 +376,7 @@ export interface Base extends LonLat {
   jobs: Job[];
   /** How much the others know of where it is. Past a point, they come for it. */
   exposure: number;
-  /** Heavy weapon platforms to load on its transport, from its shelves: each takes four seats. */
+  /** Heavy weapon platforms to load on a transport, kept as `hold` is. */
   platforms: PlatformKind[];
   /** The scientists and engineers by name, and what each is on: kept in step with the numbers in `staff` and on the
    *  projects and jobs, which are what the rules go by (see engine/staff.ts). Missing until first asked for. */
@@ -408,6 +422,9 @@ export interface Craft extends LonLat {
   readyAt: number;
   /** Where the contact it was after was last seen, once the radar has lost it. */
   lastSeen: LonLat | null;
+  /** For a transport: what is loaded for its next mission, spare gear in the hold and heavy weapon platforms
+   *  (engine/transports.ts). Made when first asked for. */
+  load?: { hold: Partial<Record<ItemKind, number>>; platforms: PlatformKind[] };
 }
 
 /** One of the others' craft, somewhere over the Earth. */

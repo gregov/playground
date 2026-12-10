@@ -5,7 +5,7 @@
  *
  * The names below say which sprite serves which part of the game: they are shared with the import. */
 
-import type { Dir, ItemKind, UnitKind } from '../state/types.ts';
+import type { Dir, Figure, ItemKind, UnitKind } from '../state/types.ts';
 import { F, O, W } from '../engine/tiles.ts';
 import { ART } from '../art/index.ts';
 import { type Sprite, spriteOf } from './pix.ts';
@@ -67,7 +67,8 @@ export const ITEM_ART: readonly (readonly [name: string, kinds: readonly ItemKin
  * drifter; psi:0 empty, 1 training, 2 a strong mind, 3 away; station:kind:0 quiet and :1 at work, for the three
  * radars and the missile defence. The laboratories' projects have a card each, tech:project, and tech:unknown is the card
  * of one that cannot be started yet. An operative's portraits, facing the viewer, are portrait:head, the head and the top
- * of the shoulders, and portrait:body, the whole figure. */
+ * of the shoulders, and portrait:body, the whole figure. The investigators have the operative's sheets in a suit:
+ * investigator:row:facing, investigator-ready:row:facing, portrait-investigator:head and :body. */
 
 let sheet: { data: Uint8ClampedArray; width: number } | null = null;
 
@@ -247,26 +248,36 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
     items: pile ? { ...atlas.items, pile } : atlas.items,
     lying: (kind: ItemKind): Sprite => lying.get(kind) ?? atlas.lying(kind),
     bareHands: artSprite('operative:0:0') !== null,
-    ready: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1): Sprite | null => {
-      const c = colorIndex % palette.accents.length;
+    ready: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number, hand: 0 | 1, figure: Figure = 'operative'): Sprite | null => {
+      // an investigator's suit has none of the operative's orange: they are drawn as they are, whatever their colour
+      const c = figure === 'investigator' ? 0 : colorIndex % palette.accents.length;
       const row = kneeling ? 3 : frame;
       const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
       // the left hand's is the right's seen in a mirror: turned about, it faces the way the mirror puts it (0 and 6, 1 and 5,
       // 2 and 4 change places; 3 and 7 stay)
       const seen = hand === 0 ? facing : (((6 - facing) % 8) + 8) % 8;
-      return once(`ready:${c}:${row}:${hand}:${facing}`, () => artSprite(`operative-ready:${row}:${seen}`, hand === 1, swaps));
+      return once(`${figure}-ready:${c}:${row}:${hand}:${facing}`, () => artSprite(`${figure}-ready:${row}:${seen}`, hand === 1, swaps))
+        ?? (figure === 'operative' ? null : once(`operative-ready:0:${row}:${hand}:${facing}`, () => artSprite(`operative-ready:${row}:${seen}`, hand === 1, [])));
     },
     flames: flames[0] && flames[1] ? [flames[0], flames[1]] : atlas.flames,
     smoke: smoke.every((s) => s) ? (smoke as Sprite[]) : atlas.smoke,
-    unit: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number): Sprite => {
-      const c = colorIndex % palette.accents.length;
+    unit: (colorIndex: number, facing: Dir, kneeling: boolean, frame: number, figure: Figure = 'operative'): Sprite => {
       const row = kneeling ? 3 : frame;
+      if (figure === 'investigator') {
+        const suit = once(`investigator:${row}:${facing}`, () => artSprite(`investigator:${row}:${facing}`));
+        if (suit) return suit;
+      }
+      const c = colorIndex % palette.accents.length;
       // the art's accent is the first colour, so the first needs no painting over
       const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
       return once(`operative:${c}:${row}:${facing}`, () => artSprite(`operative:${row}:${facing}`, false, swaps))
         ?? coded.unit(colorIndex, facing, kneeling, frame);
     },
-    portrait: (colorIndex: number, part: 'head' | 'body'): HTMLCanvasElement | null => {
+    portrait: (colorIndex: number, part: 'head' | 'body', figure: Figure = 'operative'): HTMLCanvasElement | null => {
+      if (figure === 'investigator') {
+        const suit = once(`portrait-investigator:${part}`, () => artSprite(`portrait-investigator:${part}`));
+        if (suit) return suit.lit;
+      }
       const c = colorIndex % palette.accents.length;
       const swaps = c === 0 ? [] : [{ ...ORANGE, to: palette.accents[c]! }];
       return once(`portrait:${part}:${c}`, () => artSprite(`portrait:${part}`, false, swaps))?.lit ?? null;

@@ -497,7 +497,7 @@ test('a base in the middle of everything saves and comes back the same', () => {
   assert.equal(deserialize(JSON.stringify({ version: 4, game: { ...campaign, world: { ...world, facilities: undefined } } })), null);
 });
 
-test('the seats and the hold are those of the largest transport in the hangars; what flies takes what fits it', () => {
+test('with no transport named, the seats and the hold are the largest transport\'s; each transport keeps its own', () => {
   const { world } = fresh();
   here(world).stores.grenade = 40;
   assert.deepEqual(roomIn(world), { seats: CRAFT.heron.seats, hold: CRAFT.heron.hold });
@@ -509,14 +509,14 @@ test('the seats and the hold are those of the largest transport in the hangars; 
   for (const id of spare.slice(0, CRAFT.heron.seats - picked)) assert.equal(setSquad(world, id, true), null);
   assert.match(setSquad(world, spare.at(-1)!, true) ?? '', /seats 8/);
 
-  // a Condor in the hangars makes room for more; a Heron that flies all the same takes only what fits it
+  // a Condor in the hangars is now the largest, with a hold of its own; the Heron keeps what was loaded in it
   world.research.done.push('engines');
   world.craft.push(makeCraft(world.nextId++, 'condor', 'Condor', here(world)));
   assert.deepEqual(roomIn(world), { seats: CRAFT.condor.seats, hold: CRAFT.condor.hold });
   assert.equal(setHold(world, 'grenade', 1), null);
   const heron = world.craft.find((c) => c.kind === 'heron')!;
   assert.equal(drawHold(world, heron).length, CRAFT.heron.hold);
-  assert.equal(here(world).stores.grenade, 40 - CRAFT.heron.hold, 'what stayed behind is still on the shelves');
+  assert.equal(here(world).stores.grenade, 40 - CRAFT.heron.hold, 'what the Condor has loaded is still on the shelves');
 });
 
 test('the archive has a picture for what the game draws, and a finding shows what it is about', () => {

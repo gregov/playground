@@ -30,7 +30,7 @@ npm run preview   # serve dist/ locally
 npm run art       # after a change to the sheets in assets/sheets/: cut them again into src/art/, then build
 npm run assets    # one example of every sprite and sound, as the game shows it, into assets/generated/
 npm run figures   # the manual's pictures, drawn with the game's sprites and renderer, into docs/images/
-npm run poses     # the pose editor, in three phases: the hands, the grip of each thing, the aim for each facing; then Save (writes src/render/poses.ts)
+npm run poses     # the pose editor, in three phases: the hands, the grip of each thing, the aim for each facing, for the operative and the investigator; then Save (writes src/render/poses.ts)
 ```
 
 `dist/` uses relative URLs, so it can be served from any folder. It has to be served over http(s):
@@ -102,6 +102,7 @@ src/
     tech.ts                research and manufacture, several at once; buying, deliveries and selling
     staff.ts               the scientists and engineers by name, kept in step with the numbers, and moved by name
     roster.ts              who goes out, with what kit, drawn from the stores; roles, colours; what they learn
+    transports.ts          each transport's own squad and load (hold, platforms); the largest when none is named
     campaign.ts            a new campaign, where its base goes and what it is called; a site on the map
                            becomes a mission, and its result comes home
     guide.ts               the guide for a first campaign: its steps, and when each is done

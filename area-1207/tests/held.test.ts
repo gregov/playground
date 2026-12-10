@@ -9,7 +9,7 @@ import type { Dir } from '../src/state/types.ts';
 import { LYING, bodyOf, bodyShift, defaultAim, defaultGrip, defaultSpot, drawSlot, hands, isLong, onPicture, raisable, readyHand, slots } from '../src/render/held.ts';
 import {
   type PoseTable, aimCount, aimOf, clean, gripPointCount, gripPointOf, handCount, handOf, mirrorAim, mirrorFacing, mirrorSpot,
-  layerCount, layerOf, poseCount, setAim, setGripPoint, setHand, setLayer, setShift, shiftCount, shiftOf, source, wrap,
+  layerCount, layerOf, poseCount, recordsOf, setAim, setGripPoint, setHand, setLayer, setShift, shiftCount, shiftOf, source, tidyFigures, wrap,
 } from '../src/render/pose.ts';
 import type { Atlas } from '../src/render/sprites.ts';
 
@@ -376,4 +376,41 @@ test('the middle of a thing\'s picture is the same point whatever its res', () =
   // a thing 10 by 4 of the game's pixels, with its outline: 12 by 6 as first drawn, 22 by 10 twice as fine
   assert.deepEqual(defaultGrip(picture(12, 6), 'medkit'), { x: 6, y: 3, angle: 0 });
   assert.deepEqual(defaultGrip(picture(22, 10, 2), 'medkit'), { x: 6, y: 3, angle: 0 });
+});
+
+/* ---------- the investigator ---------- */
+
+test('the investigator takes the operative\'s hands, aims and bodies until it has its own, and the operative never takes the investigator\'s', () => {
+  const table: PoseTable = {};
+  setHand(table, 'ready', 'stand', 2, { across: 6, up: 14, behind: false });
+  setAim(table, 'ready', 'stand', 2, { angle: 30, mirror: false, scale: 1 });
+  setShift(table, 'ready', 0, 2, [1, 1]);
+  const unit = { facing: 2 as const, kneeling: false, hand: 0 as const, hands: [carbine, null] };
+  const suit = bodyOf(atlas, unit, 0, 0, 'investigator');
+  assert.equal(suit.figure, 'investigator');
+  let [held] = slots(atlas, unit, suit, table);
+  assert.deepEqual([held!.spot.across, held!.aim.angle], [6, 30], 'the operative\'s, with none of its own');
+  assert.deepEqual(bodyShift(suit, 2, table), [1, 1]);
+
+  const own = recordsOf(table, 'investigator');
+  setHand(own, 'ready', 'stand', 2, { across: 4, up: 12, behind: true });
+  setShift(own, 'ready', 0, 2, [-2, 0]);
+  [held] = slots(atlas, unit, suit, table);
+  assert.deepEqual([held!.spot.across, held!.spot.behind, held!.aim.angle], [4, true, 30], 'its own hand, the operative\'s aim');
+  assert.deepEqual(bodyShift(suit, 2, table), [-2, 0]);
+  const [armour] = slots(atlas, unit, bodyOf(atlas, unit, 0, 0), table);
+  assert.equal(armour!.spot.across, 6, 'the operative keeps its own');
+  assert.equal(poseCount(table), 3 + 2);
+});
+
+test('the investigator\'s records are written out and read back, and taken away when nothing is left in them', () => {
+  const table: PoseTable = {};
+  setHand(recordsOf(table, 'investigator'), 'hang', 'kneel', 5, { across: -3, up: 9, behind: false });
+  const back = readBack(table);
+  assert.deepEqual(handOf(back.figures!.investigator!, 'hang', 'kneel', 5), { across: -3, up: 9, behind: false });
+  assert.equal(handOf(back, 'hang', 'kneel', 5), null, 'not the operative\'s');
+  setHand(recordsOf(table, 'investigator'), 'hang', 'kneel', 5, null);
+  tidyFigures(table);
+  assert.equal(table.figures, undefined);
+  assert.deepEqual(clean({ figures: { investigator: { hands: 'nonsense' }, someoneElse: {} } }), {});
 });

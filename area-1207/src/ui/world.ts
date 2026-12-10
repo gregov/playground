@@ -27,8 +27,8 @@ export interface WorldHost {
   openMenu(): void;
   /** Put the squad down: the transport is over a site. */
   assault(craftId: number): void;
-  /** Go down into the base. */
-  openBase(): void;
+  /** Go down into the base: on the tab it was left on, or on the archive (the Docs button). */
+  openBase(tab?: 'Archive'): void;
   /** Leave the campaign for the title screen. */
   quit(): void;
   /** Turn out everyone at the base against a raid. */
@@ -332,9 +332,12 @@ export class WorldScreen {
         case 'delivered':
           note(world, `${craftById(world, event.craftId)?.name ?? 'A craft'} has been delivered and is in its hangar.`, 'good');
           break;
-        case 'joined':
-          note(world, event.what === 'soldier' ? `${world.soldiers.find((s) => s.id === event.soldierId)?.name ?? 'A recruit'} has reported for duty.` : `${STAFF[event.what].name === 'Engineer' ? 'An engineer' : 'A scientist'} has arrived.`, 'good');
+        case 'joined': {
+          const recruit = world.soldiers.find((s) => s.id === event.soldierId);
+          const who = recruit ? `${recruit.investigator ? 'Investigator ' : ''}${recruit.name}` : 'A recruit';
+          note(world, event.what === 'soldier' ? `${who} has reported for duty.` : `${STAFF[event.what].name === 'Engineer' ? 'An engineer' : 'A scientist'} has arrived.`, 'good');
           break;
+        }
         case 'built':
           this.sfx.ping();
           break;
@@ -391,6 +394,10 @@ export class WorldScreen {
       if (arg > 0 && baseById(world, arg)) world.here = arg;
       this.setFounding(false);
       return this.openBase();
+    }
+    if (action === 'docs') {
+      this.setFounding(false);
+      return this.openBase('Archive');
     }
     if (action === 'newBase') {
       this.setFounding(!this.founding);
@@ -534,7 +541,7 @@ export class WorldScreen {
   }
 
   /** Down into the base, if nothing on the map is waiting for an answer. */
-  private openBase(): void {
+  private openBase(tab?: 'Archive'): void {
     const world = this.world;
     if (!world || !world.sited || fightOpen(world) || world.outcome) return;
     if (this.hud.dialogOpen) {
@@ -544,7 +551,7 @@ export class WorldScreen {
     }
     if (this.waiting.length > 0) return this.nextDialog();
     this.setSpeed(0);
-    this.host.openBase();
+    this.host.openBase(tab);
   }
 
   /* ---------- input ---------- */

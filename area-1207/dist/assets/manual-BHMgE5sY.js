@@ -162,9 +162,11 @@ What follows is one sensible way through the first weeks. Nothing in it is requi
 | Funding | what each region pays, and how that has changed |
 | Graphs | the months so far, as charts |
 | New base, then a click on land | dig another base there |
-| Esc | the menu |
+| Esc, or the Menu button | the menu |
+| Docs | the archive and this manual, in the base |
 
-The left of the screen lists your aircraft, with fuel and hull, and your roster. The right lists what
+**Menu** and **Docs** sit beside the title at the top left, as they do in the base. The left of the
+screen lists your aircraft, with fuel and hull, and your roster. The right lists what
 is **on the screens**: contacts, sites and interceptions that were put away. Messages scroll at the
 bottom.
 
@@ -224,8 +226,9 @@ A site is a place a squad can be sent to. It appears on the map with a marker an
 | Base under attack | a raider has landed at one of your bases | until it is dealt with: the clock stops | your own base, room for room |
 
 Send a transport to the site. When it is holding over it, the panel offers **Begin the assault**. The
-transport takes as many of the operatives picked for the squad as it seats, with their kits, and what
-was loaded in its hold. Wrecks and landed craft are lost if you wait too long.
+transport takes the operatives picked to fly in it, as many as it seats, with their kits, and what was
+loaded in its own hold. Each transport has a squad and a hold of its own (the Squad tab); a site's panel
+names who is in each. Wrecks and landed craft are lost if you wait too long.
 
 ---
 
@@ -580,10 +583,15 @@ bring, and its lease runs from then.
 | Who | To hire | A month | Where |
 | --- | --- | --- | --- |
 | Operative | 40K | 15K | Squad tab: *Hire an operative* |
+| Investigator | 60K | 20K | Squad tab: *Hire an investigator* |
 | Scientist | 60K | 25K | Research tab: *Hire one* |
 | Engineer | 50K | 20K | Workshop tab: *Hire one* |
 
-Each needs a bed and arrives a day or two after being hired. Scientists and engineers work only
+Each needs a bed and arrives a day or two after being hired. An **investigator** goes on missions as an
+operative does, with the same kit, but is drawn in a dark suit rather than armour. Investigators are
+quicker, steadier and better shots, and frailer and weaker: more time units, reactions, accuracy and
+bravery, less health, stamina and strength. Their colour marks them on the roster, the squad's list and the
+minimap, but not on their suit. Scientists and engineers work only
 while there is a bench for them. The wounded mend at the base at a point of health every six hours.
 
 Scientists and engineers are known by name. Each panel lists them one by one, with what each is on:
@@ -594,8 +602,8 @@ base, is one of the free ones, and someone sent away arrives under the same name
 
 ### The Squad tab
 
-**The roster.** Every operative at this base, a row each: their head, in their colour, their name and
-rank, their health, then their whole kit at a glance (right hand, left hand, the four places on the belt, the five
+**The roster.** Every operative and investigator at this base, a row each: their head, in their colour, their
+name and rank, the transport they fly in, their health, then their whole kit at a glance (right hand, left hand, the four places on the belt, the five
 in the pack, then the vest), each place a small picture of what is in it, red if it is short. Select
 one to see their stats, missions and kills, the days until they are fit again and the aircraft they
 would fly in. The arrows step through the roster, and any operative can be renamed.
@@ -605,8 +613,17 @@ panel: ten colours, then white, light grey, dark grey and black. It marks them e
 their bar in the squad's list and their dot on the minimap, the same on every mission. Someone new is
 given the colour fewest at the base wear.
 
-**The squad.** Pick up to as many operatives as your largest transport seats (eight in a Heron, twelve
-in a Condor). If nobody is picked, the fittest go.
+**The transports.** Below the roster, which scrolls, each transport at the base stays in view, seen from
+above and cut open: the seats two by two behind the cockpit, then a bulkhead, then the hold. Each
+transport flies a squad of its own, up to its seats (eight in a Heron, twelve in a Condor), with what is
+loaded in its own hold. One of them is picked, outlined in amber: press another's name to pick it.
+
+**The squad.** The ◆ at the start of a row puts that operative in the transport picked, or takes them out
+of it. ◇ means they are on no squad; ◈ that they fly in another transport, and pressing it moves them to
+the one picked. The buttons under *Flies in*, at the foot of the operative's panel, do the same for any
+transport, or stand them down. If nobody is picked for a transport, the fittest of those not picked for
+another one go. The roster's head says how full each transport is. With no transport at the base, a squad
+and a hold are made up for a Heron, for whichever comes.
 
 **Kits.** Each operative has a kit: one thing in each hand, up to four small things on the belt, up to
 five things in the pack, and a vest. What goes in a kit is spoken for at once: it stays on the base's
@@ -629,17 +646,20 @@ and the line at the bottom says what. An operative keeps the role's name until t
 changed by hand. Twelve roles can be kept, and they serve every base; the roles kept are listed in the
 operative's panel, where a role can be forgotten (press its × twice).
 
-**The seats.** Beside a picture of each transport at the base, its seats are shown one by one: each
-platform loaded across its four, then whoever goes, their head in their colour (with nobody picked,
-the fittest, fainter), then the seats left empty. Press someone's seat to see them.
+**The seats.** Each platform loaded takes four seats, two by two, then come those who go, their head in
+their colour (with nobody picked, the fittest, fainter), then the seats left empty. Press someone's seat
+to see them. Under a transport, a red line says what its squad would be short of if it flew now.
 
-**The hold.** More things can be loaded into the transport's hold, shown under the seats as a place for
-each thing it takes (sixteen in a Heron, twenty-four in a Condor).
-Press a place to choose what to load in it, or to change or take out what is there: what is chosen is
-spoken for on the shelves at once. The squad finds it all lying on the landing zone.
+**The hold.** Behind the bulkhead, a place for each thing the hold takes (sixteen in a Heron,
+twenty-four in a Condor). Press a place to choose what to load in it, or to change or take out what is
+there: the list opens at the top of the panel on the right, and *Done* closes it. What is chosen is spoken
+for on the shelves at once. The squad finds it all lying on the landing zone.
 
 **Heavy weapon platforms** bought in are loaded the same way, in a place of the hold, and are listed
-first. Each also takes four of the transport's seats; whoever no longer has a seat stands down.
+first. Each also takes four of that transport's seats; whoever no longer has a seat in it stands down.
+
+A transport sent to another base leaves its squad behind, on no squad, and what was loaded in its hold on
+the shelves.
 
 **Psi.** Once there is a psi lab, operatives can be put down for psi training, and their psi strength
 shows once it has been tested.
@@ -653,8 +673,9 @@ comes. Select a hangar, and the panel below it shows what stands in it, as the S
 operative: its figures (speed, fuel, hull, bays or seats and hold), then what it is equipped
 with. For a fighter, that is its two weapon bays, each with a picture of what is in it and how many rounds are left:
 press one to choose what goes in it, from the weapons on the shelves, with what each reaches and how many rounds
-there are, and buttons to buy more weapons and rounds; or leave it empty. For a transport, it is the squad and the
-hold picked for it, with a way to the Squad tab. Below the panel, hangars with room for another aircraft offer a lease.
+there are, and buttons to buy more weapons and rounds; or leave it empty. For a transport, it is the same picture as on the Squad tab: the transport cut
+open, its seats with who flies in it and its hold with what is loaded, then their names, and *Its squad and
+hold* to pick them on the Squad tab. Below the panel, hangars with room for another aircraft offer a lease.
 
 ### The Research tab
 
@@ -745,7 +766,7 @@ are shown as the art draws them.
 
 ### The Docs tab
 
-The **Docs** button, beside Menu at the top left of the base screen, opens the archive and this manual. The
+The **Docs** button, beside Menu at the top left of the base screen (and of the map), opens the archive and this manual. The
 archive fills as research is finished: what each finding said and what it made possible, your
 aircraft and their weapons, the gear and the vests, the rooms, the hostiles and their craft, each in its own
 section, which you pick at the top of the list. Most entries have a picture: the aircraft and the rooms as the
@@ -884,9 +905,9 @@ street lamp, a landing light, the glow of their consoles, or a fire. The others 
 
 Everything an operative does costs **time units** (TU). They all come back at the start of each turn.
 
-![Four operatives: standing, walking, kneeling, standing](images/squad.png)
+![Four operatives: standing, walking, kneeling, standing; and an investigator](images/squad.png)
 *Each operative wears the colour that marks them in the list down the left of the screen.
-Standing, walking, kneeling, standing.*
+Standing, walking, kneeling, standing; last, an investigator, in a suit.*
 
 | Action | Time units |
 | --- | --- |

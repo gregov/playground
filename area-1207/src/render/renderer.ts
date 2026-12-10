@@ -14,7 +14,7 @@ import type { Camera } from './camera.ts';
 import { HALF_H, HALF_W, LEVEL_H, cellToWorld, worldToCell } from './iso.ts';
 import type { Sprite } from './pix.ts';
 import { bodyOf, bodyShift, drawHeld } from './held.ts';
-import { type Atlas, accentOf } from './sprites.ts';
+import { type Atlas, accentOf, figureOf } from './sprites.ts';
 
 /** A unit on the way from one cell to the next: t runs from 0 to 1. Whoever stepped aside for it
  *  (`swapId`) goes the other way at the same time. */
@@ -454,7 +454,7 @@ export class Renderer {
   private drawUnit(p: Placed, selected: Unit | undefined, time: number): void {
     const { unit } = p;
     // an operative with a gun in the hand the orders use has that arm raised, and what they hold is drawn over them
-    const body = unit.kind === 'operative' ? bodyOf(this.atlas, unit, accentOf(unit), p.frame) : null;
+    const body = unit.kind === 'operative' ? bodyOf(this.atlas, unit, accentOf(unit), p.frame, figureOf(unit)) : null;
     const sprite =
       body ? body.sprite
         : unit.kind === 'platform' ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', unit.facing, p.frame)

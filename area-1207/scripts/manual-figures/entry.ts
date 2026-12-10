@@ -40,12 +40,13 @@ const S = 3 as Dir; // facing the viewer
 const SW = 4 as Dir;
 const SE = 2 as Dir;
 
-// the squad: four of them, each in the colour that marks them, standing, walking, kneeling
+// the squad: four of them, each in the colour that marks them, standing, walking, kneeling; and an investigator
 put('squad', patch(row(grass, [
   [atlas.unit(0, SW, false, 0)],
   [atlas.unit(1, S, false, 1)],
   [atlas.unit(2, S, true, 0)],
   [atlas.unit(3, SE, false, 0)],
+  [atlas.unit(4, SW, false, 0, 'investigator')],
 ])));
 
 // the three of them, with an operative for scale, on the deck of their craft

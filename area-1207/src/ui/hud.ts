@@ -10,7 +10,7 @@ import { VEST_NAMES, totalWounds } from '../engine/items.ts';
 import { reviveTurnsLeft } from '../engine/kit.ts';
 import { meter } from './worldHud.ts';
 import type { Summary } from '../engine/mission.ts';
-import { ACCENTS, type Atlas, accentEdge, accentOf } from '../render/sprites.ts';
+import { ACCENTS, type Atlas, accentEdge, accentOf, figureOf } from '../render/sprites.ts';
 
 /** The words for how a mission ended, by what kind of mission it was. */
 export function outcomeTitle(kind: MissionKind | undefined, outcome: 'won' | 'lost' | 'withdrawn'): string {
@@ -539,14 +539,14 @@ export class Hud {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       // drawn at twice the size it is shown at: an operative's portrait as the art draws it, the head and the top of the
       // shoulders; or the head and shoulders of the unit's own sprite, six times life size
-      const art = selected.kind === 'operative' && !selected.charmed ? this.atlas.portrait(accentOf(selected), 'head') : null;
+      const art = selected.kind === 'operative' && !selected.charmed ? this.atlas.portrait(accentOf(selected), 'head', figureOf(selected)) : null;
       ctx.imageSmoothingEnabled = art !== null;
       if (art) ctx.drawImage(art, -2, 0, 96, 96);
       else {
         const sprite = (selected.kind === 'platform'
           ? this.atlas.platform(selected.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', 3, 0)
           : selected.charmed ? this.atlas.hostile(selected.kind, 3, 0)
-          : this.atlas.unit(accentOf(selected), 3, selected.kneeling, 0)).lit;
+          : this.atlas.unit(accentOf(selected), 3, selected.kneeling, 0, figureOf(selected))).lit;
         ctx.drawImage(sprite, 8, selected.kneeling ? 21 : 15, 16, 16, -2, 0, 96, 96);
       }
     }
@@ -646,13 +646,13 @@ export class Hud {
 
   /** A picture of a unit for its card: an operative's portrait, whole, as the art draws them; else their sprite. */
   private figure(unit: Unit): string {
-    const key = unit.kind === 'operative' && !unit.charmed ? `op:${accentOf(unit)}` : `${unit.kind}:${unit.hands[0]?.kind ?? ''}`;
+    const key = unit.kind === 'operative' && !unit.charmed ? `op:${figureOf(unit)}:${accentOf(unit)}` : `${unit.kind}:${unit.hands[0]?.kind ?? ''}`;
     let src = this.figures.get(key);
     if (src === undefined) {
-      const art = unit.kind === 'operative' && !unit.charmed ? this.atlas.portrait(accentOf(unit), 'body') : null;
+      const art = unit.kind === 'operative' && !unit.charmed ? this.atlas.portrait(accentOf(unit), 'body', figureOf(unit)) : null;
       const sprite = (unit.kind === 'platform'
         ? this.atlas.platform(unit.hands[0]?.kind === 'platformLauncher' ? 'rockets' : 'cannon', 3, 0)
-        : unit.kind === 'operative' ? this.atlas.unit(accentOf(unit), 3, false, 0)
+        : unit.kind === 'operative' ? this.atlas.unit(accentOf(unit), 3, false, 0, figureOf(unit))
         : this.atlas.hostile(unit.kind, 3, 0)).lit;
       const canvas = document.createElement('canvas');
       if (art) {

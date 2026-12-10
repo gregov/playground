@@ -9,7 +9,8 @@
  *   3 Aim     for each facing, set the angle at which what is held points: the same for every kind of thing
  *
  * and a fourth, the body on its tile, to stand in the middle of it. Only the right hand is edited: the left hand's is the
- * right's in a mirror (the strips show it). Save writes src/render/poses.ts, which the game reads; where there is no record
+ * right's in a mirror (the strips show it). The operative and the investigator each have their own hands, aims and
+ * bodies (the investigator's taken from the operative's until they are placed); the grips are the things', shared. Save writes src/render/poses.ts, which the game reads; where there is no record
  * held.ts places things by its own rules. */
 
 import { ALL_KINDS, makeItem } from '../../src/engine/items.ts';
@@ -19,10 +20,10 @@ import { bodyOf, bodyShift, defaultGrip, drawHeld, isLong, onPicture, raisable, 
 import {
   type Aim, type GripPoint, type HandSpot, type Layer, type Mode, type PoseTable, type Variant,
   aimCount, aimOf, clean, groupOf, gripPointCount, gripPointOf, handCount, handOf, layerOf, mirrorAim, mirrorFacing, mirrorSpot, poseCount,
-  setAim, setGripPoint, setHand, setLayer, setShift, shiftCount, shiftOf, wrap,
+  recordsOf, setAim, setGripPoint, setHand, setLayer, setShift, shiftCount, shiftFor, shiftOf, tidyFigures, wrap,
 } from '../../src/render/pose.ts';
 import { POSES } from '../../src/render/poses.ts';
-import type { Dir, ItemKind } from '../../src/state/types.ts';
+import type { Dir, Figure, ItemKind } from '../../src/state/types.ts';
 
 /* ---------- what is being edited ---------- */
 
@@ -36,7 +37,7 @@ const PHASES: readonly { phase: Phase; name: string; title: string }[] = [
 
 /** The body drawn: 0 standing, 1 and 2 walking, 3 kneeling. Standing and walking share the hand, so share the record. */
 type View = 0 | 1 | 2 | 3;
-interface Sel { phase: Phase; mode: Mode; kind: ItemKind; facing: number; view: View }
+interface Sel { phase: Phase; mode: Mode; kind: ItemKind; facing: number; view: View; figure: Figure }
 interface Cfg extends Sel { hand: 0 | 1 }
 
 const DRAFT = 'area-1207-poses-draft-3';
@@ -71,15 +72,27 @@ const atlas: Atlas = buildAtlas();
 if (!atlas.bareHands) throw new Error('the art did not load: run npm run art');
 const { table, restored } = loadTable();
 
-const sel: Sel = { phase: 'hands', mode: 'ready', kind: 'carbine', facing: 1, view: 0 };
+const FIGURES: readonly { figure: Figure; name: string }[] = [{ figure: 'operative', name: 'Operative' }, { figure: 'investigator', name: 'Investigator' }];
+const sel: Sel = { phase: 'hands', mode: 'ready', kind: 'carbine', facing: 1, view: 0, figure: 'operative' };
 try {
   const saved = JSON.parse(localStorage.getItem(SELECTED) ?? 'null') as Partial<Sel> | null;
   if (saved && PHASES.some((p) => p.phase === saved.phase) && (saved.mode === 'ready' || saved.mode === 'hang') && KINDS.includes(saved.kind as ItemKind)) {
-    Object.assign(sel, { phase: saved.phase, mode: saved.mode, kind: saved.kind, facing: saved.facing ?? 1, view: saved.view ?? 0 });
+    Object.assign(sel, {
+      phase: saved.phase, mode: saved.mode, kind: saved.kind, facing: saved.facing ?? 1, view: saved.view ?? 0,
+      figure: FIGURES.some((f) => f.figure === saved.figure) ? saved.figure : 'operative',
+    });
   }
 } catch { /* start from the default */ }
 
-const persist = (): void => localStorage.setItem(DRAFT, JSON.stringify(table));
+const persist = (): void => {
+  tidyFigures(table);
+  localStorage.setItem(DRAFT, JSON.stringify(table));
+};
+
+/** Where the figure picked has its own hands, aims and bodies written (the operative's are the table's own). */
+const writeTo = (): PoseTable => recordsOf(table, sel.figure);
+/** The figure picked's own records, to tell what it has placed itself from what it takes from the operative. */
+const ownRecords = (): PoseTable => (sel.figure === 'operative' ? table : (table.figures?.[sel.figure] ?? {}) as PoseTable);
 
 /* ---------- drawing ---------- */
 
@@ -132,7 +145,7 @@ function paint(canvas: HTMLCanvasElement, zoom: number, cfg: Cfg, options: Optio
   ctx.closePath();
   ctx.fill();
   const { unit } = scene(cfg);
-  const body = bodyOf(atlas, unit, 0, cfg.view === 3 ? 0 : cfg.view);
+  const body = bodyOf(atlas, unit, 0, cfg.view === 3 ? 0 : cfg.view, cfg.figure);
   const [sx, sy] = bodyShift(body, cfg.facing as Dir, table);
   const x = FEET_X + body.sprite.ox + sx;
   const y = FEET_Y + body.sprite.oy + sy;
@@ -185,7 +198,7 @@ const rightCfg = (over: Partial<Sel> = {}): Cfg => ({ ...sel, ...over, hand: 0 }
 function slotAt(over: Partial<Sel> = {}): ReturnType<typeof slots>[number] {
   const cfg = rightCfg(over);
   const { unit } = scene(cfg);
-  const body = bodyOf(atlas, unit, 0, cfg.view === 3 ? 0 : cfg.view);
+  const body = bodyOf(atlas, unit, 0, cfg.view === 3 ? 0 : cfg.view, cfg.figure);
   return slots(atlas, unit, body, table)[0]!;
 }
 
@@ -195,14 +208,14 @@ const gripNow = (kind = sel.kind): GripPoint => gripPointOf(table, kind) ?? defa
 
 function putSpot(spot: HandSpot | null, over: Partial<Sel> = {}): void {
   const s = { ...sel, ...over };
-  setHand(table, realMode(s.mode, s.facing), groupOfView(s.view), s.facing, spot);
+  setHand(writeTo(), realMode(s.mode, s.facing), groupOfView(s.view), s.facing, spot);
   persist();
   refresh();
 }
 
 function putAim(aim: Aim | null, over: Partial<Sel> = {}): void {
   const s = { ...sel, ...over };
-  setAim(table, realMode(s.mode, s.facing), groupOfView(s.view), s.facing, aim);
+  setAim(writeTo(), realMode(s.mode, s.facing), groupOfView(s.view), s.facing, aim);
   persist();
   refresh();
 }
@@ -242,21 +255,21 @@ function editGrip(change: (g: GripPoint) => void): void {
 
 const isSetHand = (over: Partial<Sel> = {}): boolean => {
   const s = { ...sel, ...over };
-  return handOf(table, realMode(s.mode, s.facing), groupOfView(s.view), s.facing) !== null;
+  return handOf(ownRecords(), realMode(s.mode, s.facing), groupOfView(s.view), s.facing) !== null;
 };
 const isSetAim = (over: Partial<Sel> = {}): boolean => {
   const s = { ...sel, ...over };
-  return aimOf(table, realMode(s.mode, s.facing), groupOfView(s.view), s.facing) !== null;
+  return aimOf(ownRecords(), realMode(s.mode, s.facing), groupOfView(s.view), s.facing) !== null;
 };
 
 /* ---------- the body on its tile ---------- */
 
 /** The body the selection is drawn with: bare, or with an arm raised (a gun in a firing grip). */
 const variantOf = (facing = sel.facing): Variant => (realMode(sel.mode, facing) === 'ready' ? 'ready' : 'bare');
-const shiftHere = (): [number, number] => shiftOf(table, variantOf(), sel.view, sel.facing) ?? [0, 0];
+const shiftHere = (): [number, number] => shiftFor(table, sel.figure, variantOf(), sel.view, sel.facing) ?? [0, 0];
 
 function putShift(variant: Variant, row: number, facing: number, shift: [number, number] | null): void {
-  setShift(table, variant, row, facing, shift);
+  setShift(writeTo(), variant, row, facing, shift);
   persist();
 }
 
@@ -269,7 +282,7 @@ function moveBody(dx: number, dy: number): void {
 function bodyFor(variant: Variant, row: number, facing: number): ReturnType<typeof bodyOf> {
   const carbine = makeItem({ nextItem: 1 }, 'carbine');
   const unit = { facing: facing as Dir, kneeling: row === 3, hand: 0 as const, hands: variant === 'ready' ? [carbine, null] : [null, null] };
-  return bodyOf(atlas, unit, 0, row === 3 ? 0 : row);
+  return bodyOf(atlas, unit, 0, row === 3 ? 0 : row, sel.figure);
 }
 
 /** How far across the body must move for the middle of its head to be over the middle of the tile (the picture is placed
@@ -300,7 +313,7 @@ function centreAll(): void {
   const variant = variantOf();
   for (let row = 0; row < 4; row++) {
     for (let facing = 0; facing < 8; facing++) {
-      const [, dy] = shiftOf(table, variant, row, facing) ?? [0, 0];
+      const [, dy] = shiftFor(table, sel.figure, variant, row, facing) ?? [0, 0];
       putShift(variant, row, facing, [headShift(variant, row, facing), dy]);
     }
   }
@@ -359,6 +372,8 @@ const section = (phases: Phase[], ...children: (Node | string)[]): HTMLElement =
 
 // the phases
 const phaseButtons = PHASES.map(({ phase, name, title }) => button(name, title, () => { sel.phase = phase; refresh(); }));
+// whose body: each figure has its own hands, aims and bodies
+const figureButtons = FIGURES.map(({ figure, name }) => button(name, `Place the hands, aims and body of the ${name.toLowerCase()} (F)`, () => { sel.figure = figure; refresh(); }));
 
 // which body, which thing
 const modeButtons = (['ready', 'hang'] as const).map((mode) => button(
@@ -489,6 +504,7 @@ app.append(
     el('h1', { textContent: 'Pose editor' }),
     el('div', { className: 'row phases' }, ...phaseButtons),
     help,
+    section(['hands', 'aim', 'body'], el('h2', { textContent: 'Figure' }), el('div', { className: 'row' }, ...figureButtons)),
     section(['hands', 'aim', 'body'], el('h2', { textContent: 'Body' }), el('div', { className: 'row' }, ...modeButtons), el('div', { className: 'row' }, ...viewButtons)),
     section(['hands', 'aim', 'body'], el('h2', { textContent: 'Facing' }), el('div', { className: 'row facings' }, ...facingButtons)),
     section(['grips', 'aim'], el('h2', { textContent: 'Thing' }), el('div', { className: 'row' }, kindSelect), labelled('layer', layerSelect)),
@@ -525,10 +541,10 @@ const HELP: Record<Phase, string> = {
   body: 'Move each body on its tile so that it stands in the middle of it (the pink cross).',
 };
 const KEYS: Record<Phase, string> = {
-  hands: '<kbd>←↑↓→</kbd> move (<kbd>⇧</kbd> by 4) · <kbd>B</kbd> behind · <kbd>R</kbd> reset · <kbd>C</kbd> copy previous<br><kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>1</kbd>–<kbd>4</kbd> phase · drag to move',
+  hands: '<kbd>←↑↓→</kbd> move (<kbd>⇧</kbd> by 4) · <kbd>B</kbd> behind · <kbd>R</kbd> reset · <kbd>C</kbd> copy previous<br><kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>F</kbd> figure · <kbd>1</kbd>–<kbd>4</kbd> phase · drag to move',
   grips: '<kbd>←↑↓→</kbd> move (<kbd>⇧</kbd> by 2) · <kbd>Q</kbd> <kbd>E</kbd> muzzle angle 5° (<kbd>⇧</kbd> 1°) · <kbd>R</kbd> reset<br><kbd>N</kbd> next thing (<kbd>⇧</kbd> previous) · <kbd>1</kbd>–<kbd>4</kbd> phase · click to place the point',
-  aim: '<kbd>Q</kbd> <kbd>E</kbd> angle 5° (<kbd>⇧</kbd> 1°) · <kbd>H</kbd> turned over · <kbd>+</kbd> <kbd>−</kbd> scale · <kbd>R</kbd> reset · <kbd>C</kbd> copy previous<br><kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>N</kbd> next thing · <kbd>1</kbd>–<kbd>4</kbd> phase · drag round the hand',
-  body: '<kbd>←↑↓→</kbd> move (<kbd>⇧</kbd> by 4) · <kbd>R</kbd> reset · <kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>1</kbd>–<kbd>4</kbd> phase · drag to move',
+  aim: '<kbd>Q</kbd> <kbd>E</kbd> angle 5° (<kbd>⇧</kbd> 1°) · <kbd>H</kbd> turned over · <kbd>+</kbd> <kbd>−</kbd> scale · <kbd>R</kbd> reset · <kbd>C</kbd> copy previous<br><kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>F</kbd> figure · <kbd>N</kbd> next thing · <kbd>1</kbd>–<kbd>4</kbd> phase · drag round the hand',
+  body: '<kbd>←↑↓→</kbd> move (<kbd>⇧</kbd> by 4) · <kbd>R</kbd> reset · <kbd>[</kbd> <kbd>]</kbd> facing · <kbd>,</kbd> <kbd>.</kbd> body · <kbd>M</kbd> raised / hanging · <kbd>F</kbd> figure · <kbd>1</kbd>–<kbd>4</kbd> phase · drag to move',
 };
 
 /** What to draw in the strips, by phase. */
@@ -603,10 +619,11 @@ function refresh(): void {
   help.textContent = HELP[phase];
   keys.innerHTML = KEYS[phase];
   modeButtons.forEach((b, i) => b.classList.toggle('on', (['ready', 'hang'] as const)[i] === sel.mode));
+  figureButtons.forEach((b, i) => b.classList.toggle('on', FIGURES[i]!.figure === sel.figure));
   viewButtons.forEach((b, i) => b.classList.toggle('on', VIEWS[i]!.view === sel.view));
   facingButtons.forEach((b, i) => {
     b.classList.toggle('on', i === sel.facing);
-    b.classList.toggle('set', phase === 'aim' ? isSetAim({ facing: i }) : phase === 'body' ? shiftOf(table, variantOf(i), sel.view, i) !== null : isSetHand({ facing: i }));
+    b.classList.toggle('set', phase === 'aim' ? isSetAim({ facing: i }) : phase === 'body' ? shiftOf(ownRecords(), variantOf(i), sel.view, i) !== null : isSetHand({ facing: i }));
   });
   kindSelect.replaceChildren(...KINDS.map((kind) => el('option', {
     value: kind, selected: kind === sel.kind,
@@ -614,11 +631,14 @@ function refresh(): void {
   })));
   layerSelect.value = layerOf(table, sel.kind) ?? 'hand';
 
+  const figureName = FIGURES.find((f) => f.figure === sel.figure)!.name;
+  // what is drawn where the figure picked has no record of its own: the code's, or for the investigator the operative's
+  const inherited = sel.figure === 'operative' ? 'the code\'s own' : 'the operative\'s, or the code\'s';
   const spot = spotOf();
   spotAcross.value = String(spot.across);
   spotUp.value = String(spot.up);
   spotBehind.checked = spot.behind;
-  handCountText.textContent = `${handCount(table, 'ready')}/16 raised and ${handCount(table, 'hang')}/16 hanging placed${isSetHand() ? '' : ' (this one: the code\'s own)'}`;
+  handCountText.textContent = `${figureName}: ${handCount(ownRecords(), 'ready')}/16 raised and ${handCount(ownRecords(), 'hang')}/16 hanging placed${isSetHand() ? '' : ` (this one: ${inherited})`}`;
   const g = gripNow();
   gripX.value = String(g.x);
   gripY.value = String(g.y);
@@ -628,17 +648,17 @@ function refresh(): void {
   aimAngle.value = String(aim.angle);
   aimScale.value = String(aim.scale);
   aimMirror.checked = aim.mirror;
-  aimCountText.textContent = `${aimCount(table, 'ready')}/16 raised and ${aimCount(table, 'hang')}/16 hanging aimed${isSetAim() ? '' : ' (this one: the way the operative faces)'}`;
+  aimCountText.textContent = `${figureName}: ${aimCount(ownRecords(), 'ready')}/16 raised and ${aimCount(ownRecords(), 'hang')}/16 hanging aimed${isSetAim() ? '' : ` (this one: ${sel.figure === 'operative' ? 'the way the operative faces' : 'the operative\'s'})`}`;
   const [shiftX, shiftY] = shiftHere();
   bodyX.value = String(shiftX);
   bodyY.value = String(shiftY);
   const bodyName = variantOf() === 'ready' ? 'the body with the arm raised' : 'the bare body';
-  bodyCountText.textContent = `${bodyName}: ${shiftCount(table, variantOf())}/32 placed`;
+  bodyCountText.textContent = `${figureName}, ${bodyName}: ${shiftCount(ownRecords(), variantOf())}/32 placed`;
 
-  const where = `${sel.mode === 'ready' ? 'raised arm' : 'hanging arm'}, facing ${FACING_NAMES[sel.facing]}, ${VIEWS[sel.view]!.name.toLowerCase()}`;
+  const where = `${sel.figure}, ${sel.mode === 'ready' ? 'raised arm' : 'hanging arm'}, facing ${FACING_NAMES[sel.facing]}, ${VIEWS[sel.view]!.name.toLowerCase()}`;
   const hangs = sel.mode === 'ready' && realMode(sel.mode, sel.facing) === 'hang';
   const note = hangs ? ' — <span class="tag">the art raises the other arm here, so this is the hanging arm\'s record</span>' : '';
-  caption.innerHTML = phase === 'hands' ? `<span class="tag">hand</span>: ${where}${note} — ${isSetHand() ? 'placed' : '<span class="tag">the code\'s own, till you place it</span>'}`
+  caption.innerHTML = phase === 'hands' ? `<span class="tag">hand</span>: ${where}${note} — ${isSetHand() ? 'placed' : `<span class="tag">${inherited}, till you place it</span>`}`
     : phase === 'grips' ? `<span class="tag">${sel.kind}</span>: the point of its picture that is in the hand — ${gripPointOf(table, sel.kind) ? 'placed' : '<span class="tag">its middle, till you place it</span>'}`
     : phase === 'aim' ? `<span class="tag">aim</span> of <span class="tag">${sel.kind}</span>: ${where}${note} — ${isSetAim() ? 'set' : '<span class="tag">the way the operative faces, till you set it</span>'}${isLong(sel.kind) ? '' : ' (this thing is held upright: it has no angle)'}`
     : `<span class="tag">body</span>: ${bodyName}, ${where} — the pink cross is the middle of the tile`;
@@ -762,6 +782,7 @@ document.addEventListener('keydown', (event) => {
       case ',': sel.view = ((sel.view + 3) % 4) as View; refresh(); return true;
       case '.': sel.view = ((sel.view + 1) % 4) as View; refresh(); return true;
       case 'm': sel.mode = sel.mode === 'ready' ? 'hang' : 'ready'; refresh(); return true;
+      case 'f': sel.figure = sel.figure === 'operative' ? 'investigator' : 'operative'; refresh(); return true;
       case 'n': {
         const at = KINDS.indexOf(sel.kind);
         sel.kind = KINDS[(at + (event.shiftKey ? KINDS.length - 1 : 1)) % KINDS.length]!;

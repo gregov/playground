@@ -358,6 +358,10 @@ const KINDS: UnitKind[] = ['operative', 'skitter', 'warder', 'drifter', 'civilia
 
 await people('operative', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
 await people('operative-ready', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
+// the investigators: the operative's layout, a suit for the armour; measured against the same code-drawn operative, so
+// that they stand as tall
+await people('investigator', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
+await people('investigator-ready', 4, (r, f) => atlas.unit(0, f as Dir, r === 3, r === 3 ? 0 : r), true);
 for (const kind of ['skitter', 'warder', 'drifter'] as const) await people(kind, 3, (r, f) => atlas.hostile(kind, f as Dir, r));
 // the townspeople: every kind drawn to the scale of the first, a grown man, so that the children are smaller
 // (none has any pink or violet of its own: the skin is orange, the hair brown or grey, the trousers navy)
@@ -368,37 +372,41 @@ for (const type of ['female', 'boy', 'girl', 'old-male', 'old-female']) await pe
 await people('platform-cannon', 3, (r, f) => atlas.platform('cannon', f as Dir, r));
 await people('platform-rockets', 3, (r, f) => atlas.platform('rockets', f as Dir, r));
 
-/* ---------- the operatives' portraits ---------- */
+/* ---------- the portraits ---------- */
 
-{
-  // A bust and the whole figure, facing the viewer, for the Squad tab and the battle's panel; their orange is painted
-  // over in each operative's colour, as on the ground (art.ts). The bust is drawn on a grid of pixels of its own, ten
-  // of the sheet's to one, and is brought down to that grid. What is kept of it is the head and the top of the
-  // shoulders, a square HEAD pixels across from the top of the helmet: the transport's seats show it at a third, as
-  // large as their 28 pixels, and the roster at half, one of its pixels to one of a sharp screen's. The whole figure
-  // is drawn on no regular grid: it is brought down to BODY pixels tall, and the operative's panel shows it at half
+/** A bust and the whole figure, facing the viewer, for the Squad tab and the battle's panel; an operative's orange is
+ *  painted over in their colour, as on the ground (art.ts). The bust is drawn on a grid of pixels of its own, ten of the
+ *  sheet's to one, and is brought down to that grid. What is kept of it is the head and the top of the shoulders, a
+ *  square HEAD pixels across from the top of the head: the transport's seats show it at a third, as large as their 28
+ *  pixels, and the roster at half, one of its pixels to one of a sharp screen's. The whole figure is drawn on no
+ *  regular grid: it is brought down to BODY pixels tall, and the operative's panel shows it at half. Kept as `name`:head
+ *  and `name`:body. */
+async function portraits(key: string, name: string): Promise<void> {
   const BUST = 10;
   const HEAD = 84;
   const BODY = 256;
-  const s = await open('operative-portrait');
+  const s = await open(key);
   const [bust, body] = grid(s, 1, 2)[0]! as [Box, Box];
   const [bw, bh] = sized(bust, 1 / BUST);
-  // the key that mixed into the edges and the gaps (between the rifle, its sling and the body) is taken out: the
-  // operative has no pink or violet anywhere
+  // the key that mixed into the edges and the gaps (between the rifle, its sling and the body) is taken out: neither the
+  // operative nor the investigator has any pink or violet
   const px = shrink(s, bust, bw, bh);
   depink(px, bw, bh, true);
-  // the bust faces the viewer, the helmet in the middle of it
+  // the bust faces the viewer, the head in the middle of it
   const side = Math.min(HEAD, bw, bh);
   const left = Math.round((bw - side) / 2);
   const head = new Uint8ClampedArray(side * side * 4);
   for (let j = 0; j < side; j++) head.set(px.subarray((j * bw + left) * 4, (j * bw + left + side) * 4), j * side * 4);
-  keep('portrait:head', head, side, side, 0, 0);
+  keep(`${name}:head`, head, side, side, 0, 0);
   const [w, h] = sized(body, BODY / body.h);
   const figure = shrink(s, body, w, h);
   depink(figure, w, h, true);
-  keep('portrait:body', figure, w, h, 0, 0);
-  report.push(`operative-portrait: a bust ${bw} × ${bh}, ${side} square kept of it; the figure ${w} × ${h}`);
+  keep(`${name}:body`, figure, w, h, 0, 0);
+  report.push(`${key}: a bust ${bw} × ${bh}, ${side} square kept of it; the figure ${w} × ${h}`);
 }
+
+await portraits('operative-portrait', 'portrait');
+await portraits('investigator-portrait', 'portrait-investigator');
 
 /* ---------- the fallen ---------- */
 

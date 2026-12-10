@@ -12,6 +12,7 @@ import { isLand, regionAt } from './earth.ts';
 import { distanceKm } from './geo.ts';
 import { cleanName } from './roster.ts';
 import { sendOff } from './staff.ts';
+import { loadsAt, unload } from './transports.ts';
 
 export const GRID = 6;
 const HOUR = 3_600_000;
@@ -48,6 +49,8 @@ export const FACILITIES: Record<FacilityKind, FacilityDef> = {
 /** What it costs to take someone on, how long they take to arrive, and what they are paid a month. Thousands. */
 export const STAFF = {
   soldier: { name: 'Operative', cost: 40, hours: 24, salary: 15 },
+  // quicker, steadier and better shots than operatives, and frailer (engine/mission.ts); vetted, so slower to come
+  investigator: { name: 'Investigator', cost: 60, hours: 48, salary: 20 },
   scientist: { name: 'Scientist', cost: 60, hours: 48, salary: 25 },
   engineer: { name: 'Engineer', cost: 50, hours: 48, salary: 20 },
 } as const;
@@ -235,7 +238,7 @@ export function kitClaims(soldier: Soldier): Record<string, number> {
 }
 
 /** Gear at the base that is spoken for, by item: in the kits and on the backs of the operatives here (not of those
- *  out on a mission, whose gear left the shelves with them), loaded in the transport's hold, and the platforms
+ *  out on a mission, whose gear left the shelves with them), loaded in the transports' holds, and the platforms
  *  loaded. Standard issue is never counted. What is spoken for stays on the shelves until take-off. */
 export function claimed(world: World): Record<string, number> {
   const out: Record<string, number> = {};
@@ -246,8 +249,10 @@ export function claimed(world: World): Record<string, number> {
     if (world.away?.soldierIds.includes(soldier.id)) continue;
     for (const [item, n] of Object.entries(kitClaims(soldier))) add(item, n);
   }
-  for (const [item, n] of Object.entries(here(world).hold)) add(item, n ?? 0);
-  for (const platform of here(world).platforms) add(platform === 'cannon' ? 'cannonPlatform' : 'rocketPlatform', 1);
+  for (const load of loadsAt(world)) {
+    for (const [item, n] of Object.entries(load.hold)) add(item, n ?? 0);
+    for (const platform of load.platforms) add(platform === 'cannon' ? 'cannonPlatform' : 'rocketPlatform', 1);
+  }
   return out;
 }
 
@@ -319,7 +324,8 @@ export function hire(world: World, what: keyof typeof STAFF): string | null {
   if (world.funds < terms.cost) return 'Not enough money';
   world.funds -= terms.cost;
   world.ledger.purchases += terms.cost;
-  here(world).arrivals.push({ from: world.time, time: world.time + terms.hours * HOUR, what });
+  // an investigator arrives as any recruit does, and is made one on arriving
+  here(world).arrivals.push({ from: world.time, time: world.time + terms.hours * HOUR, ...(what === 'investigator' ? { what: 'soldier', investigator: true } : { what }) });
   return null;
 }
 
@@ -374,7 +380,8 @@ export function costBreakdown(world: World): {
   const moving = world.bases.flatMap((b) => b.arrivals);
   const onTheWay = (what: 'scientist' | 'engineer'): number => moving.filter((a) => a.what === what && a.moving).length;
   const staff = [
-    { label: 'Operatives', count: world.soldiers.filter((s) => s.alive).length, each: STAFF.soldier.salary },
+    { label: 'Operatives', count: world.soldiers.filter((s) => s.alive && !s.investigator).length, each: STAFF.soldier.salary },
+    { label: 'Investigators', count: world.soldiers.filter((s) => s.alive && s.investigator).length, each: STAFF.investigator.salary },
     { label: 'Scientists', count: world.bases.reduce((sum, b) => sum + b.staff.scientists, 0) + onTheWay('scientist'), each: STAFF.scientist.salary },
     { label: 'Engineers', count: world.bases.reduce((sum, b) => sum + b.staff.engineers, 0) + onTheWay('engineer'), each: STAFF.engineer.salary },
   ];
@@ -534,6 +541,7 @@ export function transfer(world: World, what: Transfer, toId: number): string | n
       for (const [item, n] of Object.entries(gear)) from.stores[item] = (from.stores[item] ?? 0) - n;
       soldier.base = 0; // on the way
       soldier.squad = false;
+      delete soldier.craft;
       // the psi lab they were down for is not the one where they are going
       soldier.psiTraining = false;
       to.arrivals.push({ from: world.time, time, what: 'soldier', soldierId: soldier.id, ...(Object.keys(gear).length ? { gear } : {}) });
@@ -574,6 +582,8 @@ export function transfer(world: World, what: Transfer, toId: number): string | n
   if (there(() => craftAt(world).length + craftComing(world)) >= room().hangars) return `No hangar for it at ${to.name}`;
   const refused = pay(terms.craft);
   if (refused) return refused;
+  // its squad stays, and what was loaded for it stays on the shelves
+  unload(world, craft);
   world.craft = world.craft.filter((c) => c !== craft);
   to.arrivals.push({ from: world.time, time, what: craft.kind, craft });
   return null;

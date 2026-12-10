@@ -15,14 +15,14 @@
  * the ground's own terms: to the right of the facing and a little ahead of the body. Seen from here a hand on the far
  * side is behind the body, and what it holds is drawn before the body, so that the body covers it. */
 
-import type { Dir, Item, ItemKind } from '../state/types.ts';
+import type { Dir, Figure, Item, ItemKind } from '../state/types.ts';
 import type { Atlas } from './sprites.ts';
 import type { Sprite } from './pix.ts';
 import { HALF_H, HALF_W } from './iso.ts';
 import { GRIPS } from './grips.ts';
 import {
   type Aim, type GripPoint, type HandSpot, type Mode, type PoseTable,
-  aimOf, groupOf, gripPointOf, handOf, layerOf, mirrorAim, mirrorFacing, mirrorSpot, shiftOf, wrap,
+  aimFor, groupOf, gripPointOf, handFor, layerOf, mirrorAim, mirrorFacing, mirrorSpot, shiftFor, wrap,
 } from './pose.ts';
 import { POSES } from './poses.ts';
 
@@ -155,27 +155,29 @@ export function defaultGrip(atlas: Atlas, kind: ItemKind): GripPoint {
 
 /* ---------- bodies ---------- */
 
-/** The body of an operative drawn, with the hand raised in it if there is one, and the row of the sheet it is from. */
-export interface Body { sprite: Sprite; ready: 0 | 1 | null; row: number }
+/** The body of an operative or an investigator drawn, with the hand raised in it if there is one, the row of the sheet
+ *  it is from, and which of the two it is (each has its own record of where the hands are). */
+export interface Body { sprite: Sprite; ready: 0 | 1 | null; row: number; figure: Figure }
 
 export function bodyOf(
   atlas: Atlas, unit: { facing: Dir; kneeling: boolean; hand: 0 | 1; hands: readonly (Item | null)[] }, accent: number, frameNo: number,
+  figure: Figure = 'operative',
 ): Body {
   const row = unit.kneeling ? 3 : frameNo;
   const hand = atlas.bareHands ? readyHand(unit) : null;
-  const ready = hand === null ? null : atlas.ready(accent, unit.facing, unit.kneeling, frameNo, hand);
-  if (ready) return { sprite: ready, ready: hand, row };
-  return { sprite: atlas.unit(accent, unit.facing, unit.kneeling, frameNo), ready: null, row };
+  const ready = hand === null ? null : atlas.ready(accent, unit.facing, unit.kneeling, frameNo, hand, figure);
+  if (ready) return { sprite: ready, ready: hand, row, figure };
+  return { sprite: atlas.unit(accent, unit.facing, unit.kneeling, frameNo, figure), ready: null, row, figure };
 }
 
 /** How far the body is moved on its tile, as the editor has recorded it (the left hand's raised arm being the right's in a
  *  mirror), or not at all. What is held goes with it. */
 export function bodyShift(body: Body, facing: Dir, table: PoseTable = POSES): [number, number] {
   if (body.ready === 1) {
-    const s = shiftOf(table, 'ready', body.row, mirrorFacing(facing));
+    const s = shiftFor(table, body.figure, 'ready', body.row, mirrorFacing(facing));
     return s ? [-s[0], s[1]] : [0, 0];
   }
-  return shiftOf(table, body.ready === 0 ? 'ready' : 'bare', body.row, facing) ?? [0, 0];
+  return shiftFor(table, body.figure, body.ready === 0 ? 'ready' : 'bare', body.row, facing) ?? [0, 0];
 }
 
 /* ---------- what is held ---------- */
@@ -218,8 +220,8 @@ export function slots(
     const mode: Mode = n === body.ready ? 'ready' : 'hang';
     // the left hand is the right's in a mirror: it takes what is recorded for the facing the mirror gives
     const seen = (n === 0 ? unit.facing : mirrorFacing(unit.facing)) as Dir;
-    const set = handOf(table, mode, group, seen);
-    const aimed = aimOf(table, mode, group, seen);
+    const set = handFor(table, body.figure, mode, group, seen);
+    const aimed = aimFor(table, body.figure, mode, group, seen);
     const gripped = gripPointOf(table, item.kind);
     const spot0 = set ?? defaultSpot(mode, seen, body.row, middle, h);
     const aim0 = aimed ?? defaultAim(seen);
