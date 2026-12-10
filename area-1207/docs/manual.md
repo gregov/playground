@@ -327,6 +327,8 @@ A fighter lost in combat is gone, and its hangar stands empty.
 | AIM-120D AMRAAM | 42 km | about 50 | 4 | 14 s | 40K | 15K a missile |
 | Beam cannon | 65 km | about 55 | 10 | 10 s | made in the workshop | none: charged at the base |
 
+![The cannon, the Sidewinder, the AMRAAM and the beam cannon, and under them what loads them: cannon shells, a Sidewinder and an AMRAAM](images/air-weapons.png)
+
 A hit does between 60% and 120% of the figure shown. The cannon misses more often than the missiles;
 smaller, nimbler craft are harder to hit with anything.
 
@@ -518,7 +520,7 @@ quarters, the stores, a laboratory, a workshop and a radar.*
 
 | Do this | To |
 | --- | --- |
-| 1–7, or the tabs | Rooms, Squad, Hangar, Research, Workshop, Archive, Transfers |
+| 1–7, or the tabs | Rooms, Squad, Hangar, Research, Workshop, Docs, Transfers |
 | The base names in the header | look at another of your bases |
 | Click a room | see what it does, and take it down |
 | Pick something to build, then a cell | build it there: the cells it can go in are marked |
@@ -644,14 +646,15 @@ shows once it has been tested.
 
 ### The Hangar tab
 
-Each aircraft has a row with its picture, its name and state (ready, refuelling, rearming, repairs, or
-out), then a column each for its fuel, its hull and its two weapon bays, with what is in each and how
-many rounds are left. Select one, and the panel beside shows it as the Squad tab shows an
-operative: its figures on top (speed, fuel, hull, bays or seats and hold), then what it is equipped
-with. For a fighter, that is its two weapon bays: press one to choose what goes in it, from the weapons
-on the shelves, with what each reaches and how many rounds there are, and buttons to buy more weapons
-and rounds; or leave it empty. For a transport, it is the squad and the hold picked for it, with a way
-to the Squad tab. Hangars with room for another aircraft offer a lease at the bottom of the list.
+Along the top is each hangar, seen from above as the Rooms tab shows it, with the aircraft standing in it
+(dimmed while it is away): its name, its state (ready, refuelling, rearming, repairs, or out) and two bars,
+its fuel and its hull. A hangar with nothing in it says so, and one with an aircraft on its way says when it
+comes. Select a hangar, and the panel below it shows what stands in it, as the Squad tab shows an
+operative: its figures (speed, fuel, hull, bays or seats and hold), then what it is equipped
+with. For a fighter, that is its two weapon bays, each with a picture of what is in it and how many rounds are left:
+press one to choose what goes in it, from the weapons on the shelves, with what each reaches and how many rounds
+there are, and buttons to buy more weapons and rounds; or leave it empty. For a transport, it is the squad and the
+hold picked for it, with a way to the Squad tab. Below the panel, hangars with room for another aircraft offer a lease.
 
 ### The Research tab
 
@@ -733,20 +736,29 @@ has made can be sold, as long as it is not spoken for: what is bought in sells f
 things nobody else has fetch more (see [what things fetch](#what-things-fetch)). The jobs in hand and
 the engineers, by name, are beside the list.
 
-### The Archive tab
+Select a line of the list, and a panel at the top of the right-hand side shows that thing: its picture, what it
+is, how many are in stock and on the way, what it costs to **buy** and how long it takes to arrive (a day or two),
+what it fetches if **sold**, and what it takes to **build**: the price, the engineer-hours (and so how long, with the
+engineers free to work on it) and what it uses up, then its figures: reach and damage for a weapon, armour for a
+vest, speed and seats for an aircraft. The cannon, the missiles, the beam cannon and the rounds that load them
+are shown as the art draws them.
 
-The archive fills as research is finished: what each finding said and what it made possible, your
-aircraft and their weapons, the gear and the vests, the rooms, the hostiles and their craft. Most
-entries have a picture: the aircraft and the rooms as the base shows them, the gear as it was drawn,
-each hostile standing, walking and dead, their craft landed with the roof off. A finding shows the
-hostile it is about, or what it has made possible.
+### The Docs tab
+
+The **Docs** button, beside Menu at the top left of the base screen, opens the archive and this manual. The
+archive fills as research is finished: what each finding said and what it made possible, your
+aircraft and their weapons, the gear and the vests, the rooms, the hostiles and their craft, each in its own
+section, which you pick at the top of the list. Most entries have a picture: the aircraft and the rooms as the
+base shows them, the weapons for the bays as the art draws them, the gear as it was drawn, each hostile standing,
+walking and dead, their craft landed with the roof off. A finding shows the hostile it is about, or what it has made
+possible.
 
 Under each entry is its **specification**: what it costs to buy, make or build and to keep, how long it
 takes, and what it does (speed and time in the air, reach, damage and rate of fire, the share of time
 units each shot takes, armour, what a room adds to the base, a hostile's health and stats). The
 figures are the ones the game itself goes by.
 
-The right half of the screen is this **manual**. Pick a chapter from the list at its top, or press the
+The right half of the screen is this **manual**, a chapter to a page: pick one from the tabs at its top, or press the
 link under an entry to open the manual where it tells about that thing.
 
 ### More bases

@@ -117,6 +117,11 @@ const CRAFT_WORDS: Record<IntruderKind, string> = {
   spire: 'Huge. Its battery outreaches every missile the unit has: it has to be worn down from close in, met on the ground, or fought with the beam cannon, which reaches further.',
 };
 
+/** A bay weapon in a sentence, for the archive and the workshop. */
+const airWeaponText = (w: AirWeaponId): string => (w === 'cannon' ? 'Rounds by the hundred, short-reached: for finishing what the missiles began.' : w === 'beamCannon'
+  ? 'The beam, on the scale of an aircraft: further than a spire\'s battery, and charged at the base instead of rearmed.'
+  : `A missile: ${AIR_WEAPONS[w].range} km of reach, one shot at a time.`);
+
 /** A box to type a new name in, with its OK and Cancel. */
 const renameForm = (current: string, what: string): string => `<div class="flex items-center gap-1">
   <input data-ref="renameInput" maxlength="48" value="${current}" aria-label="New name"
@@ -127,16 +132,19 @@ const TEMPLATE = `
 <div data-ref="screen" class="scanlines pointer-events-auto absolute inset-0 z-20 hidden flex-col gap-2 bg-void p-2 font-mono text-[11px] uppercase tracking-widest text-phos">
   <header class="bevel flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5">
     <span class="text-amber">Area 1207 <span class="hidden sm:inline">· <span data-ref="baseName"></span></span></span>
+    <span class="flex items-center gap-1">
+      <button class="btn" data-act="menu" title="Pause: save, load, settings">Menu</button>
+      <button class="btn" data-act="tab" data-arg="${TABS.indexOf('Archive')}" data-ref="docsBtn" title="Docs: the archive and the player's manual (${TABS.indexOf('Archive') + 1})">Docs</button>
+    </span>
     <span data-ref="bases" class="flex flex-wrap gap-1"></span>
     <span data-ref="clock" class="hidden text-ice tabular-nums lg:inline"></span>
     <span>Funds <b data-ref="funds" class="font-normal text-ice tabular-nums"></b></span>
     <span class="hidden md:inline" title="What the regions pay each month, less pay, upkeep and the aircraft">A month <b data-ref="balance" class="font-normal tabular-nums"></b></span>
     <span class="ml-auto flex flex-wrap items-center gap-1">
       <span data-ref="tabs" class="flex flex-wrap gap-1">
-        ${TABS.map((name, n) => `<button class="btn" data-act="tab" data-arg="${n}" title="${name} (${n + 1})">${name}</button>`).join('')}
+        ${TABS.map((name, n) => (name === 'Archive' ? '' : `<button class="btn" data-act="tab" data-arg="${n}" title="${name} (${n + 1})">${name}</button>`)).join('')}
       </span>
       <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      <button class="btn" data-act="menu" title="Pause: save, load, settings">Menu</button>
       <button class="btn btn-go w-16" data-act="close" title="Back to the map (Esc, or B)">Map</button>
     </span>
   </header>
@@ -165,9 +173,10 @@ const TEMPLATE = `
       <aside data-ref="soldier" class="bevel flex w-full shrink-0 flex-col gap-2 px-3 py-2 normal-case tracking-normal md:w-96 md:overflow-auto"></aside>
     </section>
 
-    <section data-pane="Hangar" class="hidden min-h-0 flex-col gap-2 md:h-full md:flex-row">
-      <div data-ref="hangars" class="flex min-h-0 flex-1 flex-col gap-2 md:overflow-auto"></div>
-      <aside data-ref="armoury" class="bevel flex w-full shrink-0 flex-col gap-2 px-3 py-2 normal-case tracking-normal md:w-96 md:overflow-auto"></aside>
+    <section data-pane="Hangar" class="hidden min-h-0 flex-col gap-2 md:h-full md:overflow-auto">
+      <div data-ref="hangars" class="flex shrink-0 flex-wrap gap-2"></div>
+      <aside data-ref="armoury" class="bevel flex w-full shrink-0 flex-col gap-2 px-3 py-2 normal-case tracking-normal"></aside>
+      <section data-ref="hangarLease" class="bevel flex shrink-0 flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
     </section>
 
     <section data-pane="Research" class="hidden min-h-0 flex-col gap-2 md:h-full md:flex-row">
@@ -188,6 +197,7 @@ const TEMPLATE = `
         <section data-ref="shopStock" class="bevel flex flex-col gap-1 px-3 py-2 normal-case tracking-normal"></section>
       </div>
       <aside class="flex w-full shrink-0 flex-col gap-2 md:w-96 md:overflow-auto">
+        <section data-ref="shopItem" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="shopQueue" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="shopStaff" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
       </aside>
@@ -199,9 +209,9 @@ const TEMPLATE = `
         <article data-ref="archiveEntry" class="bevel flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 py-3 normal-case tracking-normal md:overflow-auto"></article>
       </div>
       <section class="bevel flex min-h-0 flex-col max-md:h-[80dvh] md:w-1/2">
-        <div class="flex items-center gap-2 border-b border-edge-hi/40 px-3 py-1.5">
+        <div class="flex flex-col gap-1 border-b border-edge-hi/40 px-3 py-1.5">
           <span class="text-[10px] uppercase tracking-widest text-phos-dim">Player's manual</span>
-          <select data-ref="manualTo" aria-label="A chapter of the manual" class="bevel ml-auto min-w-0 max-w-[65%] cursor-pointer truncate bg-panel px-1 py-0.5 text-[11px] normal-case tracking-normal text-phos outline-none"></select>
+          <div data-ref="manualTabs" role="tablist" aria-label="The chapters of the manual" class="flex flex-wrap gap-1"></div>
         </div>
         <div data-ref="manual" class="manual-pane min-h-0 flex-1 overflow-auto px-4 py-3 normal-case tracking-normal select-text"></div>
       </section>
@@ -238,6 +248,8 @@ export class BaseScreen {
   private holdSlot: number | null = null;
   /** The part of the workshop's list on show. */
   private shopTab = 'gear';
+  /** The line picked in the workshop's list, whose panel is on the right. */
+  private shopItem: string | null = null;
   /** The project picked in the Research tab's tree. */
   private project: string | null = null;
   /** The project the pointer is over in the tree, whose chain is lit and the rest dimmed. */
@@ -245,8 +257,9 @@ export class BaseScreen {
   /** The aircraft picked on the Hangar tab, and the weapon bay being chosen for. */
   private craftId: number | null = null;
   private bay: number | null = null;
-  /** The entry open in the archive. */
+  /** The entry open in the archive, and the section of it on show. */
   private entry = 'craft:kestrel';
+  private docGroup = 'Aircraft';
   /** The base the transfers tab sends to. */
   private sendTo: number | null = null;
   /** What is being named: "base", an operative's id, or "role" for the kit of the selected operative kept as a role. */
@@ -587,6 +600,14 @@ export class BaseScreen {
         this.sfx.click();
         this.shopTab = arg;
         break;
+      case 'docGroup':
+        this.sfx.click();
+        this.docGroup = arg;
+        break;
+      case 'shopItem':
+        this.sfx.click();
+        this.shopItem = this.shopItem === arg ? null : arg;
+        break;
       case 'project':
         this.sfx.click();
         this.project = arg;
@@ -766,7 +787,7 @@ export class BaseScreen {
     const el = this.ref('balance');
     el.textContent = `${balance >= 0 ? '+' : ''}${money(balance)}`;
     el.className = `font-normal tabular-nums ${balance >= 0 ? 'text-ice' : 'text-alert'}`;
-    this.ref('tabs').querySelectorAll<HTMLElement>('[data-act=tab]').forEach((b, n) => b.setAttribute('aria-pressed', String(TABS[n] === this.tab)));
+    this.ref('screen').querySelectorAll<HTMLElement>('[data-act=tab]').forEach((b) => b.setAttribute('aria-pressed', String(TABS[Number(b.dataset.arg)] === this.tab)));
     for (const pane of this.panes) {
       const on = pane.dataset.pane === this.tab;
       pane.classList.toggle('hidden', !on);
@@ -1584,7 +1605,8 @@ export class BaseScreen {
       if (have <= 0 && !soon && !goods && !make) return '';
       const gear = (ALL_KINDS as readonly string[]).includes(id);
       const platform = id === 'cannonPlatform' ? 'cannon' : id === 'rocketPlatform' ? 'rockets' : null;
-      const pic = gear ? this.pictures.thumb(`gear:${id}`, 28) : make?.craft ? this.pictures.thumb(`craft:${make.craft}`, 28)
+      const roundsOf = Object.values(AIR_WEAPONS).some((w) => w.roundsItem === id);
+      const pic = gear ? this.pictures.thumb(`gear:${id}`, 28) : id in AIR_WEAPONS ? this.pictures.thumb(`air:${id}`, 28) : roundsOf ? this.pictures.thumb(`rounds:${id}`, 28) : make?.craft ? this.pictures.thumb(`craft:${make.craft}`, 28)
         : platform ? this.pictures.thumb(`platform:${platform}`, 28) : null;
       const name = STORE_NAMES[id] ?? make?.name ?? goods?.name ?? id;
       const about = make?.text ?? (gear ? GEAR[id as ItemKind].text : '');
@@ -1601,7 +1623,7 @@ export class BaseScreen {
             ${meter(soon.share, Number.isFinite(soon.left) ? 'bg-ice' : 'bg-alert')}
             <span class="flex justify-between text-[10px] tabular-nums text-phos-dim"><span>+${soon.n}</span><span>${Number.isFinite(soon.left) ? span(soon.left) : 'nobody on it'}</span></span></span>`
         : '';
-      return `<div class="grid ${COLS} items-center gap-x-2 border-b border-edge-hi/20 py-1">
+      return `<div class="shop-line grid ${COLS} cursor-pointer items-center gap-x-2 border-b border-edge-hi/20 px-1 py-1" data-act="shopItem" data-arg="${id}" aria-pressed="${id === this.shopItem}">
         <span class="kit-cell ${pic ? '' : 'empty'}">${pic ? `<img src="${pic.src}" alt="">` : ''}</span>
         <span class="min-w-0" title="${about}"><span class="block truncate">${name}</span>${madeOf ? `<span class="block truncate text-[10px] text-phos-dim">${madeOf}</span>` : ''}</span>
         <span class="text-right tabular-nums" title="${kept ? `${kept} more spoken for: in kits, in the hold or loaded` : 'On the shelves'}">${have - kept}${kept ? `<span class="text-phos-dim">+${kept}</span>` : ''}</span>
@@ -1610,7 +1632,11 @@ export class BaseScreen {
       </div>`;
     };
     const [, , ids] = tabs.find(([key]) => key === this.shopTab)!;
+    // the line picked has to be one on show; with none picked, the first
+    const shown = ids.filter((id) => line(id) !== '');
+    if (!this.shopItem || !shown.includes(this.shopItem)) this.shopItem = shown[0] ?? null;
     const lines = ids.map(line).join('');
+    this.fill('shopItem', this.shopPanel(world, this.shopItem, coming));
     this.fill('shopStock', `
       <div class="flex flex-wrap items-center gap-1">
         ${tabs.map(([key, label]) => button(label, 'shopTab', key, { on: key === this.shopTab, cls: '!px-2 !py-1.5' })).join('')}
@@ -1627,6 +1653,54 @@ export class BaseScreen {
       ${dim('Here: free on the shelves, and + what is spoken for (in kits, in the hold, loaded), which cannot be sold. Coming: bought or sent, arriving in a day or two, or still to be made; the bar is how near the next one is.')}`);
   }
 
+  /** The panel for the line picked in the workshop's list: what it looks like, what it is, its figures, and what it costs
+   *  to buy, to sell and to make, and how long that takes. */
+  private shopPanel(world: World, id: string | null, coming: (id: string) => { n: number; left: number } | null): string {
+    if (!id) return `${head('Item')}${dim('Nothing listed here yet. Pick a line of the list to see it.')}`;
+    const make = itemById(id);
+    const goods = GOODS[id];
+    const value = SALE[id];
+    const gear = (ALL_KINDS as readonly string[]).includes(id);
+    const air = id in AIR_WEAPONS;
+    const rounds = Object.entries(AIR_WEAPONS).find(([, w]) => w.roundsItem === id)?.[1];
+    const key = gear ? `gear:${id}` : air ? `air:${id}` : rounds ? `rounds:${id}` : make?.craft ? `craft:${make.craft}`
+      : id === 'alloyVest' ? 'vest:alloy' : id === 'flightSuit' ? 'vest:flight' : null;
+    const platform = id === 'cannonPlatform' ? 'cannon' : id === 'rocketPlatform' ? 'rockets' : null;
+    const big = key ? this.pictures.of(key) : null;
+    const thumb = !big && platform ? this.pictures.thumb(`platform:${platform}`, 120) : null;
+    const pic = big ?? thumb;
+    const name = STORE_NAMES[id] ?? make?.name ?? goods?.name ?? id;
+    const about = make?.text ?? (gear ? GEAR[id as ItemKind].text : air ? airWeaponText(id as AirWeaponId)
+      : rounds ? `What loads a ${rounds.short.toLowerCase()} bay: ${rounds.pack > 1 ? `a pack of ${rounds.pack} rounds fills a bay` : `a bay holds ${rounds.rounds} of them`}.`
+      : platform ? 'A heavy weapon on its own mount: it goes in the transport\'s hold, and takes four seats.' : '');
+    // what the spec says of cost is given below, for this base, so it is left out of the list
+    const spec = (key ? specOf(key) : []).filter(([label]) => !['Bought', 'Made', 'Made from', 'Sells for', 'Known after'].includes(label));
+    const have = here(world).stores[id] ?? 0;
+    const incoming = coming(id);
+    const engineers = Math.max(1, freeEngineers(world));
+    const ship = goods ? `${goods.count > 1 ? `${goods.count} in a pack, ` : ''}in the stores in 24 to 47 hours` : null;
+    const rows: [string, string][] = [
+      ['In stock', `${have}${incoming ? ` · ${incoming.n} on the way` : ''}`],
+      ...(goods ? [['Buy', `${money(goods.price)}${goods.count > 1 ? ` for ${goods.count}` : ''}`], ['Shipping', ship!]] as [string, string][] : []),
+      ...(value !== undefined ? [['Sell', `${money(value)}${packOf(id) > 1 ? ` for ${packOf(id)}` : ''}`]] as [string, string][] : []),
+      ...(make ? [
+        ['Build', `${money(make.cost)} an item`],
+        ['Work', `${make.hours.toLocaleString('en-US')} engineer-hours: ${span((make.hours / engineers) * 3_600_000)} with ${freeEngineers(world) > 0 ? `${engineers} free engineer${engineers === 1 ? '' : 's'}` : 'one engineer'}`],
+        ...(Object.keys(make.uses).length ? [['Uses up', needs(make.uses)]] as [string, string][] : []),
+      ] as [string, string][] : []),
+    ];
+    return `${head('Item')}
+      <div class="flex gap-3">
+        <div class="bevel-in flex h-28 w-32 shrink-0 items-center justify-center bg-void p-1">${pic ? `<img src="${pic.src}" alt="" class="pixelated block max-h-full max-w-full">` : ''}</div>
+        <div class="flex min-w-0 flex-1 flex-col gap-1"><p class="m-0 uppercase tracking-widest text-ice">${name}</p>${about ? dim(about) : ''}</div>
+      </div>
+      <dl class="m-0 grid grid-cols-[minmax(4.5rem,auto)_1fr] gap-x-3 gap-y-1 border-t border-edge-hi/30 pt-1.5">
+        ${rows.map(([label, value]) => `<dt class="text-phos-dim">${label}</dt><dd class="m-0">${value}</dd>`).join('')}
+      </dl>
+      ${spec.length ? `<dl class="m-0 grid grid-cols-[minmax(4.5rem,auto)_1fr] gap-x-3 gap-y-1 border-t border-edge-hi/30 pt-1.5">
+        ${spec.map(([label, value]) => `<dt class="text-phos-dim">${label}</dt><dd class="m-0">${value}</dd>`).join('')}</dl>` : ''}`;
+  }
+
   /** The hangars: a row for each aircraft, with its picture, its state and what it carries; and the one picked, as an
    *  operative is on the Squad tab: what it is, then what is in its weapon bays, or what it takes on a mission. */
   private showHangar(world: World): void {
@@ -1637,11 +1711,6 @@ export class BaseScreen {
       this.bay = null;
     }
     const capacity = capacityOf(world);
-    const coming = hangarsOf(world).filter((h) => h.coming);
-    // a column each for the fuel, the hull and the two bays, under their titles
-    const COLS = 'grid-cols-[80px_minmax(9rem,1fr)_7.5rem_7.5rem_8.5rem_8.5rem]';
-    const gauge = (label: string, share: number, tone: string, title = ''): string => `<span class="flex min-w-0 flex-col gap-1" title="${title}">
-      <span class="truncate text-right tabular-nums">${label}</span>${meter(share, tone)}</span>`;
     const hours = (seconds: number): string => `${(seconds / 3600).toFixed(seconds % 3600 ? 1 : 0)} h`;
     // a bay short of rounds, with none of them on the shelves to fill it: "no missiles", or "no rounds" for the cannon
     const bareBay = (craft: (typeof fleet)[number], n: number): string | null => {
@@ -1649,44 +1718,31 @@ export class BaseScreen {
       if (!w?.roundsItem || (craft.ammo[n] ?? 0) >= w.rounds || (here(world).stores[w.roundsItem] ?? 0) > 0) return null;
       return w.pack > 1 ? 'no rounds' : 'no missiles';
     };
-    const bayCell = (craft: (typeof fleet)[number], n: number): string => {
-      if (CRAFT[craft.kind].bays <= n) return '<span class="text-center text-phos-dim">—</span>';
-      const w = craft.weapons[n] ? AIR_WEAPONS[craft.weapons[n]!] : null;
-      if (!w) return '<span class="text-center text-phos-dim">empty</span>';
-      const bare = bareBay(craft, n);
-      return `<span class="flex min-w-0 flex-col gap-1" title="${w.name}: ${craft.ammo[n]} of ${w.rounds}${bare ? `; ${bare} on the shelves to load it with` : ''}">
-        <span class="flex justify-between gap-1"><span class="truncate">${w.short}</span><span class="tabular-nums ${bare ? 'text-amber' : 'text-phos-dim'}">${craft.ammo[n]}/${w.rounds}</span></span>
-        ${meter(w.rounds ? (craft.ammo[n] ?? 0) / w.rounds : 0, 'bg-ice')}${bare ? `<span class="truncate text-[10px] text-amber">${bare} to load</span>` : ''}</span>`;
-    };
-    this.fill('hangars', `${fleet.length ? `<div class="overflow-x-auto"><div class="flex min-w-[46rem] flex-col gap-2">
-      <div class="grid ${COLS} items-end gap-x-3 px-2.5 text-[10px] uppercase tracking-widest text-phos-dim">
-        <span></span><span>Aircraft</span><span class="text-right">Fuel</span><span class="text-right">Hull</span><span>Bay 1</span><span>Bay 2</span>
-      </div>
-      ${fleet.map((craft) => {
+    // the top: each hangar seen from above, as the plan draws it, with what is in it
+    this.fill('hangars', hangarsOf(world).map(({ craft, coming }) => {
+      if (craft) {
         const def = CRAFT[craft.kind];
-        const pic = this.pictures.thumb(`craft:${craft.kind}`, 36);
-        return `<button class="btn !grid ${COLS} !h-auto !items-center !justify-items-stretch !gap-x-3 !p-2 text-left normal-case tracking-normal" data-act="craft" data-arg="${craft.id}" aria-pressed="${craft.id === this.craftId}">
-          <span class="bevel-in flex h-[64px] w-[80px] items-center justify-center bg-void">${pic ? `<img src="${pic.src}" alt="" class="pixelated h-[60px] w-[60px]">` : ''}</span>
-          <span class="flex min-w-0 flex-col gap-1">
-            <span class="truncate uppercase tracking-widest text-ice">${craft.name}</span>
-            <span class="truncate text-[10px] text-phos-dim">${def.role}${def.seats ? ` · ${def.seats} seats, a hold for ${def.hold}` : ''}</span>
-            <span class="truncate ${craft.status === 'ready' ? 'text-phos' : 'text-amber'}">${craftLine(world, craft)}</span>
-          </span>
-          ${gauge(`${hours(craft.fuel)}`, craft.fuel / def.fuel, 'bg-amber', `Fuel: ${hours(craft.fuel)} of ${hours(def.fuel)} in the air`)}
-          ${gauge(`${Math.round(craft.hull)}/${def.hull}`, craft.hull / def.hull, 'bg-alert', `Hull: ${Math.round(craft.hull)} of ${def.hull}`)}
-          ${bayCell(craft, 0)}${bayCell(craft, 1)}
+        const home = atHome(craft.status);
+        const pic = this.pictures.hangar(craft.kind, home);
+        return `<button class="btn !flex !h-auto w-44 !flex-col !items-stretch !gap-1 !p-2 text-left normal-case tracking-normal" data-act="craft" data-arg="${craft.id}" aria-pressed="${craft.id === this.craftId}" title="${craft.name}: ${def.role}">
+          <span class="bevel-in flex items-center justify-center bg-void p-1"><img src="${pic.src}" alt="" class="pixelated block h-auto w-32"></span>
+          <span class="truncate uppercase tracking-widest text-ice">${craft.name}</span>
+          <span class="truncate ${craft.status === 'ready' ? 'text-phos' : 'text-amber'}">${craftLine(world, craft)}</span>
+          <span class="flex flex-col gap-0.5">${meter(craft.fuel / def.fuel, 'bg-amber')}${meter(craft.hull / def.hull, 'bg-alert')}</span>
         </button>`;
-      }).join('')}
-    </div></div>` : '<section class="bevel px-3 py-2">No aircraft. Lease one below, or have the workshop build one.</section>'}
-      ${coming.map((h) => `<div class="bevel flex items-center justify-between gap-2 px-3 py-2 text-phos-dim normal-case tracking-normal">
-        <span>${h.coming!.craft?.name ?? `A ${CRAFT[h.coming!.what as CraftKind]?.name ?? 'craft'}`}: on its way</span><span>${span(h.coming!.time - world.time)}</span></div>`).join('')}
-      <section class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal">
+      }
+      const pic = this.pictures.hangar(coming && coming.what in CRAFT ? (coming.what as CraftKind) : null, false);
+      return `<div class="bevel flex w-44 flex-col gap-1 p-2 text-phos-dim">
+        <span class="bevel-in flex items-center justify-center bg-void p-1"><img src="${pic.src}" alt="" class="pixelated block h-auto w-32 opacity-70"></span>
+        <span class="uppercase tracking-widest">${coming ? (coming.craft?.name ?? `A ${CRAFT[coming.what as CraftKind]?.name ?? 'craft'}`) : 'Empty'}</span>
+        <span>${coming ? `on its way · ${span(coming.time - world.time)}` : 'No aircraft'}</span></div>`;
+    }).join('') || dim('There is no hangar here. Build one on the Rooms tab.'));
+    this.fill('hangarLease', `
         ${head('Hangars', `<span class="tabular-nums ${fleet.length + craftComing(world) >= capacity.hangars ? 'text-amber' : ''}">${fleet.length + craftComing(world)}/${capacity.hangars}</span>`)}
         ${fleet.length + craftComing(world) < capacity.hangars ? `<div class="flex flex-wrap gap-1">
           ${(['kestrel', 'heron'] as const).map((kind) => button(`Lease a ${CRAFT[kind].name} · ${money(CRAFT[kind].monthly)} a month`, 'order', kind, { off: world.funds < DELIVERY ? 'Not enough money' : null })).join('')}
           </div>${dim(`A leased aircraft is here in five days, for ${money(DELIVERY)} to bring it. The workshop can build others, once it is known how.`)}`
-          : dim('Every hangar is taken. Build another on the Rooms tab to keep more aircraft here.')}
-      </section>`);
+          : dim('Every hangar is taken. Build another on the Rooms tab to keep more aircraft here.')}`);
 
     const craft = fleet.find((c) => c.id === this.craftId);
     if (!craft) return this.fill('armoury', dim('No aircraft here.'));
@@ -1697,6 +1753,10 @@ export class BaseScreen {
     // the weapons there are to choose from: those bought in, and those the workshop has learned to make
     const known = (Object.keys(AIR_WEAPONS) as AirWeaponId[]).filter((w) => !AIR_WEAPONS[w].after || world.research.done.includes(AIR_WEAPONS[w].after!));
     const home = atHome(craft.status);
+    const weaponPic = (id: string, group: 'air' | 'rounds', size: string): string => {
+      const pic = this.pictures.of(`${group}:${id}`);
+      return pic ? `<img src="${pic.src}" alt="" class="block h-auto ${size} shrink-0">` : '';
+    };
     let equipment: string;
     if (def.bays) {
       if (this.bay !== null && this.bay >= def.bays) this.bay = null;
@@ -1704,7 +1764,7 @@ export class BaseScreen {
         const w = weapon ? AIR_WEAPONS[weapon] : null;
         return `<div class="flex items-center gap-2"><span class="w-16 shrink-0 text-[10px] text-phos-dim">Bay ${bay + 1}</span>
           <button class="btn min-w-0 flex-1 !justify-between text-left normal-case tracking-normal" data-act="bay" data-arg="${bay}" aria-pressed="${this.bay === bay}">
-            <span>${w ? w.name : '<span class="text-phos-dim">empty</span>'}</span><span class="text-phos-dim">${w ? `${bareBay(craft, bay) ? `<span class="text-amber">${craft.ammo[bay]}/${w.rounds} · ${bareBay(craft, bay)}</span>` : `${craft.ammo[bay]}/${w.rounds}`} · ${w.range} km` : ''}</span></button></div>`;
+            <span class="flex items-center gap-2">${w ? weaponPic(craft.weapons[bay]!, 'air', 'w-16') : ''}<span>${w ? w.name : '<span class="text-phos-dim">empty</span>'}</span></span><span class="text-phos-dim">${w ? `${bareBay(craft, bay) ? `<span class="text-amber">${craft.ammo[bay]}/${w.rounds} · ${bareBay(craft, bay)}</span>` : `${craft.ammo[bay]}/${w.rounds}`} · ${w.range} km` : ''}</span></button></div>`;
       }).join('');
       let chooser = '';
       if (this.bay !== null) {
@@ -1717,7 +1777,7 @@ export class BaseScreen {
           const rounds = weapon.roundsItem ? `rounds ${here(world).stores[weapon.roundsItem] ?? 0}` : 'charged at the base';
           return `<div class="flex items-stretch gap-1">
             <button class="btn min-w-0 flex-1 !flex-col !items-stretch !gap-1 text-left normal-case tracking-normal" data-act="arm" data-arg="${craft.id}:${bay}:${w}" aria-pressed="${now === w}"${off && now !== w ? ` disabled title="${off}"` : ''}>
-              <span class="truncate">${weapon.name}</span>
+              <span class="flex items-center gap-2 truncate">${weaponPic(w, 'air', 'w-16')}<span class="truncate">${weapon.name}</span></span>
               <span class="truncate text-[10px] text-phos-dim">${have} on the shelves · ${rounds}</span>
               <span class="truncate text-[10px] text-phos-dim">reach ${weapon.range} km · ${weapon.rounds} a bay</span></button>
             ${weapon.roundsItem ? `<span class="flex w-28 shrink-0 flex-col justify-center gap-1">${button(`Buy · ${money(weapon.price)}`, 'buy', w, { off: world.funds < weapon.price ? 'Not enough money' : null, cls: '!px-1.5 !py-1 text-[10px]' })}${
@@ -1755,17 +1815,21 @@ export class BaseScreen {
         </div>
         ${fleet.length > 1 ? `${button('‹', 'prevCraft', '', { cls: '!px-2' })}${button('›', 'nextCraft', '', { cls: '!px-2' })}` : ''}
       </div>
-      <div class="flex gap-3">
-        <div class="bevel-in flex w-28 shrink-0 items-center justify-center bg-void p-1">${big ? `<img src="${big.src}" alt="" class="pixelated block h-auto max-w-full">` : ''}</div>
-        <div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-          ${stat('Speed', `${def.speed.toLocaleString('en-US')} km/h`, def.speed / 6000)}
-          ${stat('Fuel', `${hours(craft.fuel)} / ${hours(def.fuel)}`, craft.fuel / def.fuel, 'bg-amber')}
-          ${stat('Hull', `${Math.round(craft.hull)}/${def.hull}`, craft.hull / def.hull, 'bg-alert')}
-          ${def.bays ? stat('Bays', String(def.bays), def.bays / 2) : `${stat('Seats', String(def.seats), def.seats / 12)}${stat('Hold', String(def.hold), def.hold / 24)}`}
+      <div class="grid gap-x-6 gap-y-3 md:grid-cols-2">
+        <div class="flex flex-col gap-2">
+          <div class="flex gap-3">
+            <div class="bevel-in flex w-28 shrink-0 items-center justify-center bg-void p-1">${big ? `<img src="${big.src}" alt="" class="pixelated block h-auto max-w-full">` : ''}</div>
+            <div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+              ${stat('Speed', `${def.speed.toLocaleString('en-US')} km/h`, def.speed / 6000)}
+              ${stat('Fuel', `${hours(craft.fuel)} / ${hours(def.fuel)}`, craft.fuel / def.fuel, 'bg-amber')}
+              ${stat('Hull', `${Math.round(craft.hull)}/${def.hull}`, craft.hull / def.hull, 'bg-alert')}
+              ${def.bays ? stat('Bays', String(def.bays), def.bays / 2) : `${stat('Seats', String(def.seats), def.seats / 12)}${stat('Hold', String(def.hold), def.hold / 24)}`}
+            </div>
+          </div>
+          ${dim(def.text)}
         </div>
-      </div>
-      ${dim(def.text)}
-      <div class="flex flex-col gap-1.5">${equipment}</div>`);
+        <div class="flex flex-col gap-1.5">${equipment}</div>
+      </div>`);
   }
 
   /** Transfers: what can be sent from this base to another, and what is on its way here. */
@@ -1818,9 +1882,7 @@ export class BaseScreen {
       })),
       ...(Object.keys(AIR_WEAPONS) as AirWeaponId[]).filter((w) => !AIR_WEAPONS[w].after || done(AIR_WEAPONS[w].after!)).map((w) => ({
         key: `air:${w}`, group: 'Aircraft weapons', title: AIR_WEAPONS[w].name,
-        text: w === 'cannon' ? 'Rounds by the hundred, short-reached: for finishing what the missiles began.' : w === 'beamCannon'
-          ? 'The beam, on the scale of an aircraft: further than a spire\'s battery, and charged at the base instead of rearmed.'
-          : `A missile: ${AIR_WEAPONS[w].range} km of reach, one shot at a time.`,
+        text: airWeaponText(w),
         chapter: /^weapons for the bays$/,
       })),
       ...ALL_KINDS.filter((k) => k !== 'body' && GEAR[k].after !== 'never' && !cannotIssue(world, k)).map((k) => ({
@@ -1848,9 +1910,14 @@ export class BaseScreen {
       })),
     ];
     const groups = [...new Set(entries.map((e) => e.group))];
-    this.fill('archiveList', groups.map((g) => `${head(g)}${entries.filter((e) => e.group === g).map((e) =>
-      `<button class="btn !justify-start !whitespace-normal text-left !leading-tight normal-case tracking-normal" data-act="entry" data-arg="${e.key}" aria-pressed="${e.key === this.entry}">${e.title}</button>`).join('')}`).join(''));
-    const open = entries.find((e) => e.key === this.entry) ?? entries[0];
+    // one section at a time: the section of the entry open, unless another has been picked
+    const current = entries.find((e) => e.key === this.entry);
+    if (!groups.includes(this.docGroup)) this.docGroup = current?.group ?? groups[0] ?? '';
+    this.fill('archiveList', `<div class="flex flex-wrap gap-1">${groups.map((g) =>
+      button(g, 'docGroup', g, { on: g === this.docGroup, cls: '!px-2 !py-0.5 normal-case tracking-normal' })).join('')}</div>
+      ${entries.filter((e) => e.group === this.docGroup).map((e) =>
+      `<button class="btn !justify-start !whitespace-normal text-left !leading-tight normal-case tracking-normal" data-act="entry" data-arg="${e.key}" aria-pressed="${e.key === this.entry}">${e.title}</button>`).join('')}`);
+    const open = entries.find((e) => e.key === this.entry && e.group === this.docGroup) ?? entries.find((e) => e.group === this.docGroup) ?? entries[0];
     // what the entry is about, drawn with the game's sprites, if it has a picture (archive.ts); then its figures
     const picture = open && this.pictures.of(open.key);
     const spec = open ? specOf(open.key) : [];
@@ -1884,17 +1951,33 @@ export class BaseScreen {
       for (const a of pane.querySelectorAll<HTMLAnchorElement>('a[href^="http"]')) Object.assign(a, { target: '_blank', rel: 'noopener' });
       const text = (h: string): string => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
       this.chapters = headings.filter((h) => h.level <= 3 && h.id !== 'contents').map((h) => ({ id: h.id, text: text(h.html), level: h.level }));
-      const select = this.ref('manualTo') as HTMLSelectElement;
-      select.innerHTML = this.chapters.filter((h) => h.level === 2).map((h) => `<option value="${h.id}">${h.text}</option>`).join('');
-      // a chapter picked from the list, or a link within the manual: scroll the manual to it, not the game
-      select.addEventListener('change', () => this.toChapter(select.value));
+      // one page to a chapter: the front matter and the contents together, then each numbered chapter, one at a time
+      const sections: { id: string; title: string; el: HTMLElement }[] = [];
+      let into: HTMLElement | null = null;
+      for (const node of [...pane.childNodes]) {
+        const starts = node instanceof HTMLElement && node.tagName === 'H2' && node.id !== 'contents';
+        if (!into || starts) {
+          into = document.createElement('section');
+          into.dataset.chapter = starts ? (node as HTMLElement).id : 'intro';
+          pane.insertBefore(into, node);
+          sections.push({ id: into.dataset.chapter, title: starts ? text((node as HTMLElement).innerHTML) : 'Intro', el: into });
+        }
+        into.appendChild(node);
+      }
+      this.sections = sections;
+      this.ref('manualTabs').innerHTML = sections.map((c) =>
+        `<button class="btn !px-2 !py-0.5 normal-case tracking-normal" role="tab" data-chapter-tab="${c.id}">${c.title}</button>`).join('');
+      this.ref('manualTabs').addEventListener('click', (event) => {
+        const tab = (event.target as HTMLElement).closest<HTMLElement>('[data-chapter-tab]');
+        if (tab) this.toChapter(tab.dataset.chapterTab!);
+      });
+      this.showChapter(sections[0]?.id ?? 'intro');
       pane.addEventListener('click', (event) => {
         const a = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#"]');
         if (!a) return;
         event.preventDefault();
         this.toChapter(decodeURIComponent(a.getAttribute('href')!.slice(1)));
       });
-      pane.addEventListener('scroll', () => this.followChapter(), { passive: true });
       this.manualState = 'ready';
       this.keys.archiveEntry = '';
       this.refresh();
@@ -1904,24 +1987,23 @@ export class BaseScreen {
     }
   }
 
-  /** Scrolls the manual to a heading, by its id. */
-  private toChapter(id: string): void {
-    const pane = this.ref('manual');
-    const target = pane.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
-    if (!target) return;
-    pane.scrollTo({ top: target.offsetTop - pane.offsetTop - 6 });
-    this.followChapter();
+  /** The manual's chapters, one page each, and the one on show. */
+  private sections: { id: string; title: string; el: HTMLElement }[] = [];
+
+  /** Shows one chapter of the manual and hides the others. */
+  private showChapter(id: string): void {
+    for (const c of this.sections) c.el.classList.toggle('hidden', c.id !== id);
+    this.ref('manualTabs').querySelectorAll<HTMLElement>('[data-chapter-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.chapterTab === id)));
   }
 
-  /** Keeps the list of chapters on the one being read. */
-  private followChapter(): void {
+  /** Opens the manual at a chapter or at a heading in one, by its id. */
+  private toChapter(id: string): void {
     const pane = this.ref('manual');
-    const select = this.ref('manualTo') as HTMLSelectElement;
-    let current = '';
-    for (const h of pane.querySelectorAll<HTMLElement>('h2[id]')) {
-      if (h.offsetTop - pane.offsetTop - 12 <= pane.scrollTop) current = h.id;
-    }
-    if (current && select.value !== current) select.value = current;
+    const target = this.sections.find((c) => c.id === id)?.el ?? pane.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+    if (!target) return;
+    const page = target.closest<HTMLElement>('[data-chapter]');
+    if (page) this.showChapter(page.dataset.chapter!);
+    pane.scrollTo({ top: target === page ? 0 : target.offsetTop - pane.offsetTop - 6 });
   }
 
   /* ---------- the frame loop ---------- */

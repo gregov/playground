@@ -43,6 +43,11 @@ So `dist/` is committed, and has to be rebuilt (`npm run build`) whenever the so
 
 Add `?seed=1207` to the address to get the same campaign, or the same skirmish, every time.
 
+A hidden **developer menu** (`src/engine/dev.ts`) opens with the ` key on the title screen or the pause menu: it starts any kind
+of mission on its own (a craft that crashed or landed, a town, an outpost, a raid on the base; by day or night, at a month
+of the campaign), or a campaign taken up at a stage of its development, with the research, rooms, aircraft, people and
+stores it would have by then.
+
 The player's manual is [docs/manual.md](docs/manual.md). The build also turns it into a page of the
 site, `manual.html`, which the title screen and the pause menu link to.
 
@@ -73,6 +78,7 @@ src/
                            own base from its plan; craft by kind, landed or crashed; lit for the night
     items.ts               what can be carried: guns, clips, explosives, kit, vests; hands, belt, pack, weight
     mission.ts             a new mission: the squad and its kit, the crew; who comes home, the scorecard
+    dev.ts                 the developer menu: any mission on its own; a campaign at any stage of its development
     actions.ts             the single things a unit does: step, turn, kneel, work a door
     kit.ts                 what a unit does with what it carries: move it, reload, strike, treat, sweep
     body.ts                hits from a side, armour, wounds, stun; falling and coming round; a turn's start
@@ -121,12 +127,12 @@ src/
     music.ts               the music: one tune through all of it, each screen's piece, and what each follows
   ui/
     app.ts                 the top: which screen is showing, saving and loading
-    shell.ts               title screen, a new campaign's choices, the list of saves, the pause menu
+    shell.ts               title screen, a new campaign's choices, the list of saves, the pause menu, the hidden developer menu
     guide.ts               the guide's panel
     world.ts, worldHud.ts  the world map: its controller and its panels and dialogs
     graphs.ts              line charts, month by month, drawn as SVG
     markdown.ts            the little Markdown renderer that makes the manual's page
-    base.ts                the base screen: build, squad, hangar, research, workshop, archive, transfers
+    base.ts                the base screen: build, squad, hangar, research, workshop, docs, transfers
     archive.ts             the archive's pictures: which an entry shows, drawn once each; thumbnails, faces
     techTree.ts            the research tree's layout, and what each finding opens up
     specs.ts               each archive entry's figures, from the tables the rules use
@@ -145,6 +151,7 @@ tests/
   squad.test.ts            roles, operatives' colours, and saves from before them
   staff.test.ts            scientists and engineers by name, through hiring, moving and transfers
   tree.test.ts             the research tree, what a finding opens, the archive's figures
+  dev.test.ts              the developer menu: every mission starts, every stage of a campaign is whole
   markdown.test.ts         the manual's renderer, and every link in the manual
   sound.test.ts            what a mission sounds like: the ground, day or night, sirens in a town
 ```
@@ -305,7 +312,7 @@ their activity and the unit's by area, income by area, the accounts, funds and t
 
 | Do this | To |
 | --- | --- |
-| 1–7, or the tabs | the rooms, the squad, the hangar, research, the workshop, the archive, transfers |
+| 1–7, or the tabs | the rooms, the squad, the hangar, research, the workshop, the docs, transfers |
 | The base names in the header | look at another base |
 | Click a room | see what it does, and take it down |
 | Pick something to build, then a cell | build it there: the cells it can go in are marked |
@@ -441,12 +448,12 @@ workshop has made can be sold, for about half what it is worth, unless it is spo
 everything the base keeps in one place, a line each: how many are here and coming, and its *Make*, *Buy*
 and *Sell*.
 
-**The archive** fills as research is finished: what each finding said and what it made possible, the
+**The docs** (the *Docs* button beside *Menu*, at the top left) open the archive and the manual, each a section or a chapter to a page. **The archive** fills as research is finished: what each finding said and what it made possible, the
 aircraft and their weapons, the gear, the rooms, the hostiles and their craft. Each entry has a picture
 drawn with the game's own sprites where there is one to draw: the aircraft and rooms as the base shows
 them, the gear as it lies on the ground, the hostiles standing, walking and dead, their craft landed with
 the roof off, and for a finding the hostile it is about or what it has made possible. The aircraft
-weapons have none. Under each is its specification (`ui/specs.ts`): what it costs, how long it takes and
+weapons and their rounds are shown as the art draws them (`assets/sheets/base/aircraft-weapons.webp`). Under each is its specification (`ui/specs.ts`): what it costs, how long it takes and
 what it does, from the same tables the rules use. The other half of the screen is the player's manual,
 loaded the first time the archive is opened, with a link from each entry to its chapter.
 

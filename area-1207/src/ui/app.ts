@@ -1,7 +1,7 @@
 /* The top of the game: it owns the campaign, decides which screen is showing (the world map or a
  * mission on the ground), puts the title and the pause menu over them, and saves and loads. */
 
-import type { Campaign } from '../state/types.ts';
+import type { Campaign, MissionKind } from '../state/types.ts';
 import { type Rng, bindRng } from '../state/rng.ts';
 import { hasSave, listSaves, loadGame, loadSettings, saveGame, saveSettings } from '../state/save.ts';
 import { battleOf, beginAssault, beginDefence, endAssault, newCampaign } from '../engine/campaign.ts';
@@ -9,6 +9,7 @@ import { followGuide, guideButton } from '../engine/guide.ts';
 import { GuidePanel } from './guide.ts';
 import { clockText } from './worldHud.ts';
 import { newGame } from '../engine/mission.ts';
+import { campaignAtPhase, devMission } from '../engine/dev.ts';
 import { Sfx } from '../audio/sfx.ts';
 import { buildAtlas } from '../render/sprites.ts';
 import { BaseScreen } from './base.ts';
@@ -305,6 +306,25 @@ export class App {
       case 'skirmish':
         this.play({ ...newGame(this.newSeed()), world: null });
         break;
+      case 'dev':
+        this.shell.showDev(this.shell.open === 'menu' ? 'menu' : 'title');
+        break;
+      case 'devSet': {
+        const [key, value] = arg.split(':') as [string, string];
+        const d = this.shell.dev;
+        if (key === 'craft') d.craft = value as typeof d.craft;
+        else if (key === 'landed') d.landed = value === 'landed';
+        else if (key === 'night') d.night = value === 'night';
+        else if (key === 'months') d.months = Number(value);
+        this.shell.showDev(this.shell.backTo);
+        break;
+      }
+      case 'devMission':
+        this.play({ ...devMission(this.newSeed(), { ...this.shell.dev, kind: arg as MissionKind }), world: null });
+        break;
+      case 'devPhase':
+        this.play(campaignAtPhase(this.newSeed(), arg));
+        break;
       case 'continue': {
         const file = loadGame();
         if (file) this.play(file.game, file.view);
@@ -347,6 +367,15 @@ export class App {
   }
 
   private onKey(code: string, shift: boolean, repeat: boolean): boolean {
+    // the hidden developer menu, from the title screen or the pause menu; and the way back from it
+    if (code === 'Backquote' && !repeat && (this.shell.open === 'title' || this.shell.open === 'menu')) {
+      this.act('dev');
+      return true;
+    }
+    if (this.shell.open === 'dev') {
+      if (code === 'Escape' && !repeat) this.act('back');
+      return code === 'Escape';
+    }
     if (this.shell.open === 'title') {
       if (code === 'Enter' && !repeat) this.act(hasSave() ? 'continue' : 'campaign');
       return code === 'Enter';

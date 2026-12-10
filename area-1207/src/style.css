@@ -152,6 +152,8 @@
 
   /* One place in a kit, on a roster row: a small sunken box with what is in it, faint when it is empty, red when the
      shelves cannot fill it. */
+  .shop-line:hover { background: rgb(255 255 255 / 0.04); }
+  .shop-line[aria-pressed="true"] { background: rgb(255 178 63 / 0.12); box-shadow: inset 2px 0 0 var(--color-amber); }
   .kit-cell {
     width: 30px;
     height: 30px;
@@ -251,6 +253,7 @@
 
   .manual-pane h1 { margin: 0.25rem 0 1rem; font-size: 18px; letter-spacing: 0.12em; color: var(--color-amber); }
   .manual-pane h2 { margin: 2.5rem 0 0.9rem; padding-bottom: 0.4rem; border-bottom: 1px solid #22332a; font-size: 15px; letter-spacing: 0.12em; color: var(--color-amber); }
+  .manual-pane section > h2:first-child { margin-top: 0.4rem; }
   .manual-pane h3 { margin: 1.8rem 0 0.5rem; font-size: 12px; letter-spacing: 0.1em; color: var(--color-ice); }
   .manual-pane h4 { margin: 1.3rem 0 0.4rem; font-size: 12px; letter-spacing: 0.08em; color: var(--color-phos); }
   .manual-pane p,

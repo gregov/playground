@@ -357,7 +357,7 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
 }
 
 /** The four kits a skirmish squad goes out with: nobody had to pay for them. */
-const SKIRMISH_KITS: Kit[] = [
+export const SKIRMISH_KITS: Kit[] = [
   { hands: [{ kind: 'carbine', clip: 'carbineClip' }, null], belt: [{ kind: 'carbineClip' }, { kind: 'grenade' }, { kind: 'smoke' }], pack: [] },
   { hands: [{ kind: 'carbine', clip: 'carbineClip' }, null], belt: [{ kind: 'carbineClip' }, { kind: 'grenade' }, { kind: 'medkit' }], pack: [] },
   { hands: [{ kind: 'heavyGun', clip: 'heavyHE' }, null], belt: [{ kind: 'sidearm' }, { kind: 'sidearmClip' }], pack: [{ kind: 'heavyAP' }] },

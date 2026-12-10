@@ -2,7 +2,8 @@
  * the base's plan shows them, a hostile on the deck of its craft (standing, walking, and dead), their craft landed
  * in a field, a piece of gear as it was drawn (or, without the art, lying on the floor as the code draws it). A
  * finding shows its card, as the laboratories' tree does; without the art, the hostile it is about, or the aircraft or
- * room it has made possible. The aircraft weapons have no picture: nothing draws them. */
+ * room it has made possible. The aircraft weapons, and the rounds they are loaded with, are shown as the art has them
+ * (and have no picture without it: nothing draws them). */
 
 import type { CraftKind, Dir, FacilityKind, IntruderKind, ItemKind } from '../state/types.ts';
 import type { Atlas } from '../render/sprites.ts';
@@ -155,6 +156,27 @@ export class ArchivePictures {
     return this.made.get(memo)!;
   }
 
+  /** A hangar seen from above as the plan shows it, with the aircraft standing in it (dimmed while it is away), or
+   *  empty: for the Hangar tab. Twice the size the plan draws it at, and shown at that. */
+  hangar(craft: CraftKind | null, home: boolean): Picture {
+    const memo = `hangar:${craft ?? ''}:${home}`;
+    if (!this.made.has(memo)) {
+      const room = this.view.room('hangar');
+      const c = document.createElement('canvas');
+      c.width = room.width;
+      c.height = room.height;
+      const ctx = c.getContext('2d')!;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(room, 0, 0);
+      if (craft) {
+        ctx.globalAlpha = home ? 1 : 0.35;
+        ctx.drawImage(this.view.craft(craft), 0, 0, c.width, c.height);
+      }
+      this.made.set(memo, picture(c));
+    }
+    return this.made.get(memo)!;
+  }
+
   /** A bench of the laboratories or the workshops as drawn, `pose` 0 empty, 1 someone at it with nothing to do, 2 to
    *  4 someone at work: made twice its size and shown at its own, so that a sharp screen gives each of the drawing's
    *  pixels two of its own. Every pose is the same size, the bench in the same place. Null without the art. */
@@ -192,6 +214,11 @@ export class ArchivePictures {
         if (drawn) return scaled(trimmed(drawn, 6), 2);
         return patch([{ x: 0, y: 0, floor: atlas.floors[F.Concrete]![0]!, on: [atlas.lying(what as ItemKind)] }], 4);
       }
+      case 'air':
+      case 'rounds': {
+        const drawn = artPicture(`air:${group === 'air' ? 'weapon' : 'rounds'}:${what}`);
+        return drawn ? scaled(trimmed(drawn, 1), 2) : document.createElement('canvas');
+      }
       default:
         return craftOnGround(atlas, what as IntruderKind);
     }
@@ -221,6 +248,7 @@ function fitted(src: HTMLCanvasElement, size: number): HTMLCanvasElement {
  *  or null for nothing. */
 export function subjectOf(key: string): string | null {
   const [group, id] = key.split(':') as [string, string];
+  if (group === 'air' || group === 'rounds') return artPicture(`air:${group === 'air' ? 'weapon' : 'rounds'}:${id}`) ? key : null;
   if (group === 'craft' || group === 'room' || group === 'hostile' || group === 'intruder' || group === 'gear') return key;
   if (group !== 'finding') return null;
   const hostile = HOSTILES.find((h) => id === h || id === `${h}Live`);

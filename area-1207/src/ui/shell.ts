@@ -4,10 +4,13 @@
 import { SLOTS, type Settings, type SlotInfo } from '../state/save.ts';
 import { LEVELS } from '../engine/levels.ts';
 import { NAME_LENGTH } from '../engine/roster.ts';
+import { DEV_MISSION_NAMES, type DevMission, PHASES } from '../engine/dev.ts';
+import { INTRUDERS } from '../engine/fleet.ts';
+import type { MissionKind } from '../state/types.ts';
 
 export type ShellAction =
   | 'campaign' | 'continue' | 'skirmish' | 'resume' | 'save' | 'load' | 'withdraw' | 'quit' | 'setting'
-  | 'level' | 'guide' | 'start' | 'back' | 'saveSlot' | 'loadSlot';
+  | 'level' | 'guide' | 'start' | 'back' | 'saveSlot' | 'loadSlot' | 'dev' | 'devSet' | 'devMission' | 'devPhase';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A date in the game, as the map's clock shows it. */
@@ -100,7 +103,7 @@ const list = (rows: readonly (readonly [string, string])[]): string =>
     .join('')}</dl>`;
 
 const IN_THE_BASE: readonly (readonly [string, string])[] = [
-  ['1–7', 'the base, the squad, the hangar, research, the workshop, the archive, transfers'],
+  ['1–7', 'the base, the squad, the hangar, research, the workshop, the docs, transfers'],
   ['Click a room', 'what it does; pick something to build, then a place for it'],
   ['Esc', 'back to the map'],
 ];
@@ -165,6 +168,23 @@ const TEMPLATE = `
   </div>
 </div>
 
+<div data-ref="dev" class="pointer-events-auto absolute inset-0 z-30 hidden place-items-center overflow-auto bg-void/80 p-3 font-mono text-[11px] uppercase tracking-widest text-phos">
+  <div class="bevel flex w-full max-w-3xl flex-col gap-3 p-5">
+    <h2 class="m-0 text-center text-sm font-normal text-amber">Developer menu</h2>
+    <p class="m-0 normal-case tracking-normal text-phos-dim">Not part of the game: for troubleshooting, and for working on a stage of it. Opened with the &#96; key on the title screen or the pause menu.</p>
+    <div class="bevel-in flex flex-col gap-2 p-3">
+      <p class="m-0 text-phos-dim">A mission on its own, with a skirmish's squad</p>
+      <div data-ref="devSettings" class="flex flex-col gap-1"></div>
+      <div data-ref="devMissions" class="grid grid-cols-2 gap-1 sm:grid-cols-4"></div>
+    </div>
+    <div class="bevel-in flex flex-col gap-2 p-3">
+      <p class="m-0 text-phos-dim">A campaign taken up at a stage of its development</p>
+      <div data-ref="devPhases" class="flex flex-col gap-1"></div>
+    </div>
+    <button class="btn" data-act="back">Back</button>
+  </div>
+</div>
+
 <div data-ref="menu" class="pointer-events-auto absolute inset-0 z-30 hidden place-items-center overflow-auto bg-void/75 p-3 font-mono text-[11px] uppercase tracking-widest text-phos">
   <div class="bevel flex w-full max-w-md flex-col gap-3 p-5">
     <h2 class="m-0 text-center text-sm font-normal text-amber">Paused</h2>
@@ -211,7 +231,7 @@ function onMenuButton(root: HTMLElement, x: number, y: number): boolean {
 
 export class Shell {
   /** Which panel is on screen, if any. While one is, the game underneath stands still. */
-  open: 'title' | 'menu' | 'setup' | 'slots' | null = null;
+  open: 'title' | 'menu' | 'setup' | 'slots' | 'dev' | null = null;
   /** Where Back goes from the setup or the list of saves. */
   private from: 'title' | 'menu' = 'title';
   /** What the setup has chosen so far. */
@@ -251,16 +271,16 @@ export class Shell {
     else this.refs.home!.remove();
   }
 
-  private show(name: 'title' | 'menu' | 'setup' | 'slots', on: boolean): void {
+  private show(name: 'title' | 'menu' | 'setup' | 'slots' | 'dev', on: boolean): void {
     const el = this.refs[name]!;
     el.classList.toggle('hidden', !on);
     el.classList.toggle('grid', on);
   }
 
   /** Shows one panel and hides the others. */
-  private only(name: 'title' | 'menu' | 'setup' | 'slots'): void {
+  private only(name: 'title' | 'menu' | 'setup' | 'slots' | 'dev'): void {
     this.open = name;
-    for (const other of ['title', 'menu', 'setup', 'slots'] as const) this.show(other, other === name);
+    for (const other of ['title', 'menu', 'setup', 'slots', 'dev'] as const) this.show(other, other === name);
   }
 
   showTitle(hasSave: boolean): void {
@@ -280,6 +300,28 @@ export class Shell {
       </button>`).join('');
     this.refs.guideBtn!.setAttribute('aria-pressed', String(this.guide));
     this.refs.guideMark!.textContent = this.guide ? '■' : '□';
+  }
+
+  /** What the developer menu has chosen for a mission on its own. */
+  dev: DevMission = { kind: 'wreck', craft: 'dart', landed: false, night: false, months: 0 };
+
+  /** The hidden developer menu: any kind of mission, and a campaign at any stage. */
+  showDev(from: 'title' | 'menu'): void {
+    this.only('dev');
+    this.from = from;
+    const d = this.dev;
+    const row = (label: string, key: string, options: readonly (readonly [string, boolean])[]): string => `<div class="flex flex-wrap items-center gap-1">
+      <span class="w-24 text-phos-dim">${label}</span>${options.map(([name, on]) => `<button class="btn !px-2" data-act="devSet" data-arg="${key}:${name}" aria-pressed="${on}">${name}</button>`).join('')}</div>`;
+    this.refs.devSettings!.innerHTML = [
+      row('Craft', 'craft', (Object.keys(INTRUDERS) as DevMission['craft'][]).map((k) => [k, d.craft === k])),
+      row('Craft is', 'landed', [['crashed', !d.landed], ['landed', d.landed]]),
+      row('Hour', 'night', [['day', !d.night], ['night', d.night]]),
+      row('Months in', 'months', [0, 1, 3, 6, 9, 14].map((n) => [String(n), d.months === n] as const)),
+    ].join('');
+    this.refs.devMissions!.innerHTML = (Object.keys(DEV_MISSION_NAMES) as MissionKind[]).map((k) =>
+      `<button class="btn btn-go !whitespace-normal !leading-snug" data-act="devMission" data-arg="${k}">${DEV_MISSION_NAMES[k]}</button>`).join('');
+    this.refs.devPhases!.innerHTML = PHASES.map((p) => `<button class="btn !justify-start gap-3 !whitespace-normal !leading-snug text-left" data-act="devPhase" data-arg="${p.id}">
+      <span class="w-32 shrink-0">${p.name}</span><span class="normal-case tracking-normal text-phos-dim">${p.text}</span></button>`).join('');
   }
 
   /** The list of saves: to save in one of the player's slots, or to load any of them. */
@@ -341,6 +383,6 @@ export class Shell {
 
   close(): void {
     this.open = null;
-    for (const name of ['title', 'menu', 'setup', 'slots'] as const) this.show(name, false);
+    for (const name of ['title', 'menu', 'setup', 'slots', 'dev'] as const) this.show(name, false);
   }
 }

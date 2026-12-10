@@ -6,7 +6,7 @@
  * shrink pixel art: the scenes at the game's usual zoom, the units and things three times their size, standing on
  * the game's own floor, the base's rooms and aircraft at the size they were drawn. */
 
-import { loadArt } from '../../src/render/art.ts';
+import { artPicture, loadArt } from '../../src/render/art.ts';
 import { buildAtlas } from '../../src/render/sprites.ts';
 import { BaseView, CELL, PAD } from '../../src/render/baseView.ts';
 import { beside, patch, row, trimmed } from '../../src/render/pictures.ts';
@@ -97,6 +97,22 @@ const view = new BaseView(planCanvas);
 
 // the aircraft, as they stand in the hangar, in the order of the manual's table
 put('aircraft', beside((['kestrel', 'heron', 'merlin', 'condor'] as const).map((k) => trimmed(view.craft(k))), 24));
+
+// the weapons for a fighter's bays, in the order of the manual's table, and under them the rounds they take
+{
+  const weapons = ['cannon', 'sidewinder', 'amraam', 'beamCannon'].map((id) => artPicture(`air:weapon:${id}`));
+  const rounds = ['cannonShells', 'sidewinderMissile', 'amraamMissile'].map((id) => artPicture(`air:rounds:${id}`));
+  if (weapons.some((w) => !w) || rounds.some((r) => !r)) throw new Error('the aircraft weapons are not in the art: run npm run art');
+  const top = beside(weapons as HTMLCanvasElement[], 16);
+  const bottom = beside(rounds as HTMLCanvasElement[], 16);
+  const c = document.createElement('canvas');
+  c.width = Math.max(top.width, bottom.width);
+  c.height = top.height + 16 + bottom.height;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(top, 0, 0);
+  ctx.drawImage(bottom, 0, top.height + 16);
+  put('air-weapons', c);
+}
 
 // every room: the hangar, then the others in the order of the manual's table, in two rows
 {

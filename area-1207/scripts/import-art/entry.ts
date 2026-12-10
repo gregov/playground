@@ -744,6 +744,23 @@ function outlined(px: Pixels, w: number, h: number): Pixels {
   report.push('aircraft: 4');
 }
 {
+  // 4 across above, 3 below (the beam cannon has no rounds): the four things that go in a fighter's weapon bay, then the
+  // rounds kept on the shelves for the first three. Painted, not drawn on a grid of pixels, so each is brought down by
+  // the same fraction, and keeps its size against the others: the weapon pod as long as 160 pixels or so, which is
+  // the size the Workshop's and the Hangar's panels show it at, and the archive's picture.
+  const s = await open('aircraft-weapons');
+  const found = readingOrder(pieces(s));
+  const order = ['weapon:cannon', 'weapon:sidewinder', 'weapon:amraam', 'weapon:beamCannon', 'rounds:cannonShells', 'rounds:sidewinderMissile', 'rounds:amraamMissile'];
+  if (found.length !== order.length) throw new Error(`aircraft-weapons: ${found.length} found where there should be ${order.length}`);
+  found.forEach((b, n) => {
+    const [w, h] = sized(b, 1 / 4);
+    const px = shrink(s, b, w, h);
+    depink(px, w, h);
+    keep(`air:${order[n]}`, px, w, h, 0, 0);
+  });
+  report.push('aircraft-weapons: 7');
+}
+{
   // The places in the base's rooms, as the Rooms, Research and Workshop tabs show them, each empty or with what is in
   // it: the benches, the beds, the racks of shelves, the cells, the psi lab's chairs, the radars and the missile
   // defence. These sheets were all drawn at one size, about 8.4 of their pixels to a pixel of the game's, and are

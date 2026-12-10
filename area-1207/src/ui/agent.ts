@@ -19,7 +19,7 @@ import { SPEED_NAMES } from '../engine/world.ts';
 import type { Game, JournalEntry } from './game.ts';
 import type { HudAction } from './hud.ts';
 
-export type Screen = 'title' | 'menu' | 'setup' | 'slots' | 'map' | 'base' | 'ground';
+export type Screen = 'title' | 'menu' | 'setup' | 'slots' | 'dev' | 'map' | 'base' | 'ground';
 
 /** What the agent needs of the page: where things are, and the screen on show. */
 export interface AgentHost {
@@ -357,7 +357,7 @@ export class Agent {
       if (this.screen() !== screen) return { why: 'The screen changed', log: said };
       if (this.dialog()) return { why: 'A dialog is open', log: said };
       if (said.length) return { why: 'Something happened', log: said };
-      if (world.time - start >= hours * 3600) return { why: `${hours} hours went by`, log: said };
+      if (world.time - start >= hours * 3_600_000) return { why: `${hours} hours went by`, log: said };
       if (this.host.speed() === 0) return { why: 'The clock stopped', log: said };
     }
   }

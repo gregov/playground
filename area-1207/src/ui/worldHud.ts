@@ -189,22 +189,41 @@ export class WorldHud {
     this.root = root;
     root.innerHTML = TEMPLATE;
     for (const el of root.querySelectorAll<HTMLElement>('[data-ref]')) this.refs[el.dataset.ref!] = el;
-    // A button can be drawn again between the press and the release (the fight's, as the gap changes): the click then
-    // reaches neither, and goes to the one that took the place of the one pressed.
+    // A button can be drawn again between the press and the release (the fight's, as the gap changes ten times a second):
+    // the browser then sends the click to no button at all, or drops it. So a button that is gone when the pointer comes up
+    // is answered on the pointer coming up, if it comes up on the button that took its place.
     let pressed: HTMLElement | null = null;
-    root.addEventListener('pointerdown', (event) => {
-      pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
-    });
-    root.addEventListener('click', (event) => {
-      let button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
-      const was = pressed;
-      pressed = null;
-      if (!button && was && !was.isConnected) {
-        button = [...root.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.dataset.act === was.dataset.act && b.dataset.arg === was.dataset.arg) ?? null;
-      }
-      if (!button || (button as HTMLButtonElement).disabled) return;
+    let answered = false;
+    const press = (button: HTMLElement): void => {
+      if ((button as HTMLButtonElement).disabled) return;
       (button as HTMLButtonElement).blur();
       onCommand(button.dataset.act!, Number(button.dataset.arg ?? 0));
+    };
+    root.addEventListener('pointerdown', (event) => {
+      pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      answered = false;
+    });
+    root.addEventListener('pointercancel', () => {
+      pressed = null;
+    });
+    root.addEventListener('pointerup', (event) => {
+      const was = pressed;
+      if (!was || was.isConnected) return;
+      pressed = null;
+      const now = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (now && now.dataset.act === was.dataset.act && now.dataset.arg === was.dataset.arg) {
+        answered = true;
+        press(now);
+      }
+    });
+    root.addEventListener('click', (event) => {
+      if (answered) {
+        answered = false;
+        return;
+      }
+      pressed = null;
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (button) press(button);
     });
   }
 
