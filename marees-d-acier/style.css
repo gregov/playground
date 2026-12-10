@@ -32,6 +32,14 @@ button:hover:not(:disabled) { border-color: rgba(255, 220, 190, .35); }
 button:disabled { opacity: .4; cursor: default; }
 button.primary { background: var(--amber); border-color: var(--amber); color: #2a1300; font-weight: 800; }
 button.link { background: none; border: 0; color: var(--dim); text-decoration: underline; }
+a.link { color: var(--dim); text-align: center; }
+a.button {
+  display: inline-flex; align-items: center; justify-content: center; flex: 1;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);
+  padding: .5em 1em; color: inherit; text-decoration: none; font-size: .85rem;
+}
+a.button:hover { border-color: rgba(255, 220, 190, .35); }
+#rules .tag a { color: var(--amber); }
 
 kbd {
   display: inline-block; min-width: 1.6em; padding: 0 .4em;
@@ -126,8 +134,8 @@ kbd {
 #log p.p1 b { color: var(--ruby); }
 #log p.sys { color: #8fd8ff; }
 
-#side footer { display: flex; gap: 8px; }
-#side footer button { flex: 1; font-size: .85rem; }
+#side footer { display: flex; gap: 6px; }
+#side footer button, #side footer .button { flex: 1 1 auto; font-size: .82rem; padding: .5em .5em; white-space: nowrap; }
 
 /* ---------- dialogs ---------- */
 dialog {

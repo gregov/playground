@@ -1232,7 +1232,7 @@
       if (p === G.cur && G.phase === 'play') {
         h += `<div class="state">${P.turret ? 'La tourelle a tiré ce tour.' : targets(p, 'M').length ? 'Cliquez sur une cible cerclée de rouge pour tirer.' : 'Aucune cible à portée de la tourelle.'}</div>`;
       }
-      h += aboard.length ? `<p class="desc">À bord (cliquez pour faire sortir) :</p><div class="row">${aboard.map((u) => pickButton(u)).join('')}</div>` : '<p class="desc">Personne à bord.</p>';
+      h += aboard.length ? `<p class="desc">${p === G.cur && G.phase === 'play' ? 'À bord (cliquez pour faire sortir) :' : 'À bord :'}</p><div class="row">${aboard.map((u) => pickButton(u)).join('')}</div>` : '<p class="desc">Personne à bord.</p>';
       return h;
     }
     const u = U(sel.unit);
@@ -1423,5 +1423,5 @@
   });
 
   // for tests and the curious: the game's state and its rules
-  window.marees = { get G() { return G; }, act, reach, aiChoose, score, landingOK, stuck, targets, field, start, ROUNDS };
+  window.marees = { get G() { return G; }, act, reach, aiChoose, score, landingOK, stuck, targets, field, start, ROUNDS, art: { unit: drawUnitBody, module: drawModule } };
 })();

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Marées d'Acier — Manuel du joueur</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d0b0a; --panel: #1a1513; --panel2: #241d19; --line: rgba(255, 220, 190, .13);
+  --ink: #f5ebe1; --text: #e2d6cb; --dim: #b3a194;
+  --amber: #ffad42; --ruby: #ff5a7a; --gem: #7ff3ff; --sea: #8fd8ff;
+  --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: radial-gradient(120% 60% at 50% -10%, #3a2417 0%, var(--bg) 55%) fixed, var(--bg);
+  color: var(--text); font: 16px/1.62 var(--font); -webkit-font-smoothing: antialiased;
+}
+.wrap { width: min(100% - 32px, 860px); margin: 0 auto; padding: 32px 0 64px; }
+a { color: var(--amber); }
+.top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .9rem; margin-bottom: 28px; }
+.top a { color: var(--dim); text-decoration: none; border: 1px solid var(--line); border-radius: 99px; padding: .3em .9em; }
+.top a:hover { color: var(--ink); border-color: rgba(255, 220, 190, .35); }
+.top a.play { background: var(--amber); color: #2a1300; border-color: var(--amber); font-weight: 800; }
+header .kicker { color: var(--dim); font-size: .78rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+h1 { margin: .15em 0 .3em; color: var(--ink); font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1.05; letter-spacing: -.01em; }
+h1 span { color: var(--amber); }
+.lede { font-size: 1.12rem; color: var(--text); max-width: 60ch; }
+h2 { margin: 2.4em 0 .5em; color: var(--ink); font-size: 1.6rem; line-height: 1.2; padding-top: .6em; border-top: 1px solid var(--line); }
+h2 .n { color: var(--amber); margin-right: .35em; }
+h3 { margin: 1.6em 0 .3em; color: var(--amber); font-size: 1.12rem; }
+p, li { max-width: 70ch; }
+b, strong { color: var(--ink); }
+.ambre { color: var(--amber); font-weight: 700; }
+.rubis { color: var(--ruby); font-weight: 700; }
+.gem { color: var(--gem); }
+kbd {
+  display: inline-block; min-width: 1.7em; padding: 0 .45em;
+  border: 1px solid rgba(255, 255, 255, .25); border-bottom-width: 2px; border-radius: 5px;
+  font: 700 .82em/1.6 var(--font); text-align: center; color: var(--ink); background: var(--panel2);
+}
+nav.toc { margin: 28px 0 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+nav.toc ol { margin: 0; padding-left: 1.4em; columns: 2 260px; column-gap: 32px; }
+nav.toc li { margin: 2px 0; }
+nav.toc a { color: var(--text); text-decoration: none; }
+nav.toc a:hover { color: var(--amber); }
+table { border-collapse: collapse; margin: 12px 0 8px; font-size: .95rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 14px 6px 0; text-align: left; vertical-align: top; }
+th { color: var(--ink); }
+.scroll { overflow-x: auto; }
+.box { margin: 16px 0; padding: 14px 18px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.box.tip { border-left: 4px solid var(--gem); }
+.box.warn { border-left: 4px solid var(--ruby); }
+.box p { margin: .3em 0; }
+.box .t { font-weight: 800; color: var(--ink); }
+figure { margin: 18px 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+figcaption { color: var(--dim); font-size: .9rem; margin-top: 8px; }
+.shot { position: relative; }
+.shot .pin {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #ffe066; color: #1a1200; font: 800 13px/1 var(--font);
+  box-shadow: 0 0 0 2px #1a1200, 0 3px 10px rgba(0, 0, 0, .6);
+}
+.shot .pin.l { background: var(--gem); }
+ol.legend { padding-left: 0; list-style: none; }
+ol.legend li { display: flex; gap: 10px; margin: 6px 0; }
+ol.legend .pin {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: #ffe066; color: #1a1200; font: 800 12px/1 var(--font); margin-top: 2px;
+}
+ol.legend .pin.l { background: var(--gem); }
+.units { display: grid; gap: 14px; }
+.unit { display: grid; grid-template-columns: 110px 1fr; gap: 16px; align-items: start; padding: 14px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.unit img { width: 110px; height: 110px; image-rendering: auto; }
+.unit h3 { margin: 0 0 4px; }
+.unit .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; padding: 0; list-style: none; }
+.unit .stats li { padding: .1em .7em; border: 1px solid var(--line); border-radius: 99px; font-size: .85rem; color: var(--ink); background: var(--panel2); }
+.unit p { margin: .35em 0; }
+.tides td, .tides th { text-align: center; padding: 6px 10px; }
+.tides td:first-child, .tides th:first-child { text-align: left; }
+.hx { width: 44px; height: 38px; display: block; margin: 0 auto; }
+.hx .g { stroke: rgba(0, 0, 0, .35); stroke-width: 1.5; }
+.hx .w { fill-opacity: .9; }
+.small { font-size: .9rem; color: var(--dim); }
+dl.faq dt { color: var(--ink); font-weight: 700; margin-top: 14px; }
+dl.faq dd { margin: 4px 0 0; max-width: 70ch; }
+footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: .9rem; }
+@media (max-width: 560px) {
+  .unit { grid-template-columns: 1fr; }
+  .unit img { width: 88px; height: 88px; }
+  .shot .pin { width: 18px; height: 18px; font-size: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <a href="../index.html">← Tous les jeux</a>
+  <a class="play" href="index.html">Jouer à Marées d'Acier</a>
+</div>
+
+<header>
+  <p class="kicker">Manuel du joueur</p>
+  <h1>Marées <span>d'Acier</span></h1>
+  <p class="lede">Sur une planète noyée deux fois par jour, deux expéditions rivales, <span class="ambre">Ambre</span> et <span class="rubis">Rubis</span>, se disputent les cristaux que la mer découvre. Ce manuel explique tout le jeu : l'écran, la marée, l'énergie, chaque machine, le combat et le décompte final, avec des conseils pour gagner.</p>
+</header>
+
+<nav class="toc" aria-label="Sommaire">
+  <ol>
+    <li><a href="#bref">Le jeu en bref</a></li>
+    <li><a href="#lancer">Lancer une partie</a></li>
+    <li><a href="#ecran">L'écran</a></li>
+    <li><a href="#deroulement">Déroulement d'une partie</a></li>
+    <li><a href="#maree">La carte et la marée</a></li>
+    <li><a href="#energie">L'énergie</a></li>
+    <li><a href="#unites">Les unités et le module</a></li>
+    <li><a href="#deplacer">Se déplacer</a></li>
+    <li><a href="#cristaux">Ramasser et rapporter les cristaux</a></li>
+    <li><a href="#combat">Le combat</a></li>
+    <li><a href="#fin">Le décollage et le score</a></li>
+    <li><a href="#annuler">Annuler</a></li>
+    <li><a href="#commandes">Les commandes</a></li>
+    <li><a href="#ordinateur">L'ordinateur</a></li>
+    <li><a href="#conseils">Conseils de stratégie</a></li>
+    <li><a href="#faq">Questions fréquentes</a></li>
+  </ol>
+</nav>
+
+<!-- ================================================================ -->
+<h2 id="bref"><span class="n">1</span>Le jeu en bref</h2>
+<p>Chaque joueur pose son <b>module</b> sur la planète. À son bord attendent sept machines. Pendant <b>15 tours</b>, il les envoie chercher les <span class="gem">cristaux ◆</span> éparpillés sur la carte, les protège, et gêne l'adversaire. À la fin du 15<sup>e</sup> tour, les deux modules décollent : ce qui est à bord compte, ce qui est resté dehors est perdu.</p>
+<ul>
+  <li>Un cristal rapporté au module vaut <b>2 points</b>, une machine revenue à bord vaut <b>1 point</b>.</li>
+  <li>La <b>marée</b> change à chaque tour : elle noie ou découvre une partie de la carte, ouvre des passages et en ferme d'autres.</li>
+  <li>Chaque tour, vous recevez de l'<b>énergie</b> que vous répartissez entre vos machines pour bouger, ramasser et tirer.</li>
+  <li>Il n'y a pas de dés : un tir touche toujours. Tout se joue sur le placement, les portées et le calendrier des marées.</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="lancer"><span class="n">2</span>Lancer une partie</h2>
+<p>Le menu s'ouvre au chargement de la page et par le bouton <b>Nouvelle partie</b>, en bas du panneau de droite.</p>
+<ul>
+  <li><b>Contre l'ordinateur</b> : vous jouez <span class="ambre">Ambre</span>, l'ordinateur joue <span class="rubis">Rubis</span>.</li>
+  <li><b>Deux joueurs (même écran)</b> : Joueur 1 joue <span class="ambre">Ambre</span>, Joueur 2 joue <span class="rubis">Rubis</span>, et l'on se passe la souris. Un message en haut de la carte annonce à qui c'est le tour.</li>
+  <li><b>Reprendre la partie</b> : la partie est enregistrée dans le navigateur après chaque action. Fermez la page quand vous voulez, vous la retrouverez telle quelle. Une seule partie est gardée : en commencer une nouvelle remplace l'ancienne.</li>
+</ul>
+<p>Chaque partie se joue sur une <b>carte nouvelle</b>, tirée au hasard. Elle est symétrique de gauche à droite, pour que les deux camps aient exactement le même terrain et les mêmes cristaux.</p>
+
+<!-- ================================================================ -->
+<h2 id="ecran"><span class="n">3</span>L'écran</h2>
+<figure>
+  <div class="shot">
+    <img src="manuel/ecran.jpg" width="1280" height="800" alt="L'écran de jeu au tour 5 : un Blindé Ambre est sélectionné, ses cases accessibles sont numérotées, une cible Rubis est cerclée de rouge.">
+    <span class="pin" style="left:2.4%;top:6.6%">1</span>
+    <span class="pin" style="left:22.3%;top:6.6%">2</span>
+    <span class="pin" style="left:38%;top:6.6%">3</span>
+    <span class="pin" style="left:57.8%;top:6.6%">4</span>
+    <span class="pin" style="left:94.4%;top:3%">5</span>
+    <span class="pin" style="left:98.2%;top:8.8%">6</span>
+    <span class="pin" style="left:98.2%;top:22.5%">7</span>
+    <span class="pin" style="left:98.2%;top:49%">8</span>
+    <span class="pin" style="left:98.2%;top:58%">9</span>
+    <span class="pin" style="left:76.3%;top:96.2%">10</span>
+    <span class="pin l" style="left:32.8%;top:39%">A</span>
+    <span class="pin l" style="left:43.8%;top:39%">B</span>
+    <span class="pin l" style="left:25.2%;top:56.5%">C</span>
+    <span class="pin l" style="left:19.2%;top:33.5%">D</span>
+    <span class="pin l" style="left:15.2%;top:49.4%">E</span>
+    <span class="pin l" style="left:40.2%;top:55.6%">F</span>
+  </div>
+  <figcaption>Au tour 5, à marée moyenne. Le Blindé Ambre sélectionné voit ses cases accessibles, le chemin vers la case survolée et sa cible.</figcaption>
+</figure>
+<h3>En haut</h3>
+<ol class="legend">
+  <li><span class="pin">1</span><span>Retour à la liste des jeux.</span></li>
+  <li><span class="pin">2</span><span>Le tour en cours sur 15 (ou « Atterrissage », puis « Partie terminée »).</span></li>
+  <li><span class="pin">3</span><span>La marée actuelle, suivie des deux suivantes. Cliquez dessus, ou appuyez sur <kbd>M</kbd>, pour voir la carte telle qu'elle sera au prochain tour ; recliquez pour revenir.</span></li>
+  <li><span class="pin">4</span><span>Les cristaux déjà déposés dans chaque module. Le camp qui joue est entouré.</span></li>
+  <li><span class="pin">5</span><span>Plein écran (touche <kbd>F</kbd>).</span></li>
+</ol>
+<h3>À droite</h3>
+<ol class="legend" start="6">
+  <li><span class="pin">6</span><span>Qui joue, et son énergie : un carré jaune par point. Le message rappelle que 5 points au plus seront gardés pour le tour suivant.</span></li>
+  <li><span class="pin">7</span><span>La sélection : nom, propriétaire, structure, portée, état (à bord, immobilisé, a tiré…), description, et les boutons utiles (<b>Ramasser</b>, la liste des passagers d'un module ou d'une Barge). Sans sélection, ce cadre décrit la case sous la souris.</span></li>
+  <li><span class="pin">8</span><span><b>Annuler</b> la dernière action du tour, et <b>Fin du tour</b> (« Fin de la partie » au tout dernier).</span></li>
+  <li><span class="pin">9</span><span>Le journal : la marée, les tirs, les cristaux ramassés et déposés, les machines immobilisées. Le plus récent est en haut.</span></li>
+  <li><span class="pin">10</span><span>Les règles en bref, ce manuel, et le menu (nouvelle partie).</span></li>
+</ol>
+<h3>Sur la carte</h3>
+<ol class="legend">
+  <li><span class="pin l">A</span><span>L'unité sélectionnée, entourée de jaune. Les cases qu'elle peut atteindre s'éclaircissent et portent leur coût en énergie. Un module ou une Barge où elle peut monter est entouré d'un pointillé.</span></li>
+  <li><span class="pin l">B</span><span>Une cible à portée, cerclée de rouge avec un viseur : cliquez dessus pour tirer.</span></li>
+  <li><span class="pin l">C</span><span>Le chemin que prendra l'unité vers la case survolée (ici une crête, qui coûte 2).</span></li>
+  <li><span class="pin l">D</span><span>Une machine immobilisée par la marée : des vagues passent sur elle. Le petit nombre bleu est le nombre de cristaux qu'elle porte.</span></li>
+  <li><span class="pin l">E</span><span>Le module Ambre. Les badges indiquent les cristaux déposés (◆) et le nombre de machines à bord.</span></li>
+  <li><span class="pin l">F</span><span>Un cristal. Un nombre à côté indique un tas de plusieurs cristaux. Un cristal sous l'eau apparaît pâli.</span></li>
+</ol>
+<p>D'autres marques : deux petites barres sous une machine à 2 points de structure (une barre éteinte par dégât reçu), et un rond barré sur une de vos machines qui a déjà tiré ce tour.</p>
+
+<!-- ================================================================ -->
+<h2 id="deroulement"><span class="n">4</span>Déroulement d'une partie</h2>
+<h3>L'atterrissage</h3>
+<figure>
+  <img src="manuel/atterrissage.jpg" width="1280" height="800" alt="L'atterrissage : les cases où le module peut se poser sont entourées, le reste de la carte est assombri.">
+  <figcaption>Les sites d'atterrissage possibles sont entourés ; le reste de la carte est assombri.</figcaption>
+</figure>
+<p><span class="ambre">Ambre</span> se pose d'abord, puis <span class="rubis">Rubis</span>. Cliquez sur une des cases entourées. Un site doit être :</p>
+<ul>
+  <li>une case de <b>plaine</b> sans cristal ;</li>
+  <li>de son côté de la carte : les colonnes 2 à 6 en partant de la gauche pour Ambre, de la droite pour Rubis, sans toucher le bord du haut ni celui du bas ;</li>
+  <li>à <b>4 cases au moins</b> du module adverse ;</li>
+  <li>bordé d'au moins <b>deux cases de plaine ou de crête</b>, toujours sèches, pour que les machines puissent sortir quelle que soit la marée.</li>
+</ul>
+<p>Le module ne bougera plus de la partie. Ses sept machines sont à bord : <b>2 Glaneurs, 2 Blindés, 1 Obusier, 1 Vedette et 1 Barge</b>.</p>
+
+<h3>Les tours</h3>
+<p>La partie compte <b>15 tours</b>. Dans chaque tour, les deux camps jouent l'un après l'autre :</p>
+<ul>
+  <li><span class="ambre">Ambre</span> ouvre les tours <b>impairs</b> (1, 3, 5…), <span class="rubis">Rubis</span> les tours <b>pairs</b> (2, 4, 6…).</li>
+  <li>Chacun joue donc deux fois de suite à son tour : Ambre à la fin du tour 2 puis au début du tour 3, Rubis à la fin du tour 3 puis au début du tour 4, et ainsi de suite. Personne n'a l'avantage de toujours répondre à l'autre.</li>
+  <li>À partir du 2<sup>e</sup> tour, la <b>marée change au début de chaque tour</b>, avant que le premier camp ne joue.</li>
+</ul>
+<p>Pendant votre partie du tour, vous faites autant d'actions que votre énergie le permet, dans l'ordre que vous voulez et avec les machines que vous voulez, puis vous cliquez sur <b>Fin du tour</b>.</p>
+<p>Le dernier tour, le 15<sup>e</sup>, est ouvert par Ambre et fermé par Rubis. Quand Rubis le termine, les modules décollent (voir <a href="#fin">le décollage</a>). Des messages vous préviennent à partir de 4 tours de la fin.</p>
+
+<!-- ================================================================ -->
+<h2 id="maree"><span class="n">5</span>La carte et la marée</h2>
+<p>La carte compte 21 cases de large sur 13 de haut. Chaque case a un terrain, qui est surtout une <b>hauteur</b> : la marée recouvre les cases les plus basses.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><polygon id="hex" points="20,0 10,17.3 -10,17.3 -20,0 -10,-17.3 10,-17.3"/></defs>
+</svg>
+<div class="scroll">
+<table class="tides">
+  <tr><th>Terrain</th><th>Marée basse</th><th>Marée moyenne</th><th>Marée haute</th><th style="text-align:left">Particularités</th></tr>
+  <tr><td><b>Mer</b></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#10345a"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#10345a"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#10345a"/></svg></td>
+    <td style="text-align:left">Toujours de l'eau.</td></tr>
+  <tr><td><b>Récif</b></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#8a7f72"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#245d78"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#1f4f73"/></svg></td>
+    <td style="text-align:left">À sec seulement à marée basse. Beaucoup de cristaux.</td></tr>
+  <tr><td><b>Marais</b></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#6b7040"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#6b7040"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#2f7682"/></svg></td>
+    <td style="text-align:left">Sous l'eau seulement à marée haute. Beaucoup de cristaux.</td></tr>
+  <tr><td><b>Plaine</b></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#b06e3c"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#b06e3c"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#b06e3c"/></svg></td>
+    <td style="text-align:left">Toujours sèche. Seul terrain où l'on peut se poser.</td></tr>
+  <tr><td><b>Crête</b></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#5e3c2b"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#5e3c2b"/></svg></td>
+    <td><svg class="hx" viewBox="-22 -19 44 38"><use href="#hex" class="g" fill="#5e3c2b"/></svg></td>
+    <td style="text-align:left">Toujours sèche. Y entrer coûte 2 ; interdite aux Glaneurs ; l'Obusier y gagne 1 de portée.</td></tr>
+</table>
+</div>
+<p class="small">Sur la carte, une case noyée laisse deviner ce qu'elle cache : un récif ou un marais sous l'eau est plus clair que la mer profonde. Une ligne d'écume marque le rivage.</p>
+
+<h3>Comment la marée évolue</h3>
+<p>La partie commence à marée <b>moyenne</b>. Au début de chaque tour suivant, elle monte ou descend <b>d'un cran au plus</b> :</p>
+<div class="scroll">
+<table>
+  <tr><th>Marée actuelle</th><th>Tour suivant</th></tr>
+  <tr><td>Basse</td><td>moyenne (6 fois sur 10) ou reste basse (4 fois sur 10)</td></tr>
+  <tr><td>Moyenne</td><td>basse (4 fois sur 10), haute (4 fois sur 10) ou reste moyenne (2 fois sur 10)</td></tr>
+  <tr><td>Haute</td><td>moyenne (6 fois sur 10) ou reste haute (4 fois sur 10)</td></tr>
+</table>
+</div>
+<p>Jamais la marée ne passe directement de basse à haute, ni de haute à basse. Les <b>deux prochaines marées</b> sont annoncées en haut de l'écran, et ces annonces sont <b>sûres</b> : elles sont tirées à l'avance et ne changent plus. Vous savez donc toujours ce qui vous attend pour les deux tours à venir, et seulement deux.</p>
+<div class="box tip"><p class="t">L'aperçu de la marée</p><p>Avant de finir votre tour, cliquez sur la marée (ou <kbd>M</kbd>) : la carte s'affiche telle qu'elle sera au tour suivant. Vérifiez qu'aucune de vos machines ne va se retrouver les pieds dans l'eau, et qu'aucun bateau ne va s'échouer.</p></div>
+
+<h3>Les machines immobilisées</h3>
+<p>Une machine <b>terrestre</b> sur une case que la marée recouvre, ou un <b>bateau</b> (Vedette, Barge) sur une case que la mer découvre, est <b>immobilisé</b>. Tant que la marée ne lui a pas rendu le bon terrain, il ne peut ni bouger, ni tirer, ni ramasser. Il reste en revanche une <b>cible</b> : l'adversaire peut le détruire sans qu'il puisse répondre.</p>
+<p>Une machine n'est jamais détruite par la marée : elle repart dès que l'eau monte ou se retire de nouveau. Le journal signale chaque machine prise par la marée. Les machines à bord d'un module ou d'une Barge ne craignent rien.</p>
+
+<h3>Les cristaux</h3>
+<p>Une partie commence avec <b>26 cristaux</b> : douze de chaque côté, en miroir, et deux au milieu. Ils se trouvent surtout sur les <b>récifs</b> et les <b>marais</b>, là où la mer va et vient. Un cristal sous l'eau reste où il est ; on ne peut le ramasser que lorsque la marée le découvre.</p>
+
+<!-- ================================================================ -->
+<h2 id="energie"><span class="n">6</span>L'énergie</h2>
+<p>Toutes vos actions coûtent de l'énergie, puisée dans une réserve commune à toutes vos machines.</p>
+<div class="scroll">
+<table>
+  <tr><th>Au début de votre partie du tour, vous recevez</th><th></th></tr>
+  <tr><td>au 1<sup>er</sup> tour</td><td><b>6</b></td></tr>
+  <tr><td>au 2<sup>e</sup> tour</td><td><b>8</b></td></tr>
+  <tr><td>à partir du 3<sup>e</sup> tour</td><td><b>10</b></td></tr>
+</table>
+<table>
+  <tr><th>Action</th><th>Coût</th></tr>
+  <tr><td>Avancer d'une case (plaine, marais, récif découvert, eau pour un bateau)</td><td><b>1</b></td></tr>
+  <tr><td>Monter sur une crête</td><td><b>2</b></td></tr>
+  <tr><td>Entrer dans son module ou dans sa Barge, en sortir</td><td><b>1</b></td></tr>
+  <tr><td>Ramasser un cristal</td><td><b>1</b></td></tr>
+  <tr><td>Tirer avec un Blindé, une Vedette ou la tourelle du module</td><td><b>2</b></td></tr>
+  <tr><td>Tirer avec l'Obusier</td><td><b>3</b></td></tr>
+  <tr><td>Déposer ses cristaux au module</td><td>gratuit (en y entrant)</td></tr>
+</table>
+</div>
+<p>À la fin de votre partie du tour, vous gardez <b>5 points au plus</b> pour la suivante ; le reste est perdu. Vous pouvez donc disposer de 15 points au plus en un tour (5 gardés et 10 reçus).</p>
+<div class="box"><p class="t">Exemple</p><p>Au tour 4, il vous reste 7 points quand vous finissez. Vous en gardez 5. Au tour 5, vous recevez 10 points : vous jouez avec 15. Si vous n'utilisez que 3 points ce tour-là, il vous en restera 12 : 5 seront gardés, 7 perdus.</p></div>
+
+<!-- ================================================================ -->
+<h2 id="unites"><span class="n">7</span>Les unités et le module</h2>
+<p>Les machines terrestres roulent sur les cases sèches, les bateaux naviguent sur les cases noyées. La <b>structure</b> est le nombre de tirs qu'une machine encaisse avant d'être détruite. La <b>portée</b> se compte en cases.</p>
+<div class="units">
+  <div class="unit">
+    <img src="manuel/glaneur.png" width="192" height="192" alt="Un Glaneur Ambre, deux cristaux dans sa benne.">
+    <div>
+      <h3>Glaneur</h3>
+      <ul class="stats"><li>terre</li><li>structure 2</li><li>sans arme</li><li>porte 2 cristaux</li></ul>
+      <p>La seule machine qui ramasse les cristaux. Elle en porte deux au plus, visibles dans sa benne, et les dépose en entrant dans le module.</p>
+      <p>Elle ne peut pas gravir les <b>crêtes</b>. Sans arme, elle compte sur ses deux points de structure pour survivre à un premier tir et rentrer.</p>
+    </div>
+  </div>
+  <div class="unit">
+    <img src="manuel/blinde.png" width="192" height="192" alt="Un Blindé Ambre, sur chenilles, canon vers la droite.">
+    <div>
+      <h3>Blindé</h3>
+      <ul class="stats"><li>terre</li><li>structure 2</li><li>portée 2</li><li>tir : 2 d'énergie</li></ul>
+      <p>Le char d'escorte : solide, il tient deux tirs. Il passe partout sur la terre ferme, crêtes comprises (2 d'énergie pour y monter).</p>
+    </div>
+  </div>
+  <div class="unit">
+    <img src="manuel/obusier.png" width="192" height="192" alt="Un Obusier Ambre, sur six roues, long tube vers la droite.">
+    <div>
+      <h3>Obusier</h3>
+      <ul class="stats"><li>terre</li><li>structure 1</li><li>portée 3, 4 sur une crête</li><li>tir : 3 d'énergie</li></ul>
+      <p>La plus longue portée du jeu, et la plus chère à tirer. Posé sur une crête, il tire à 4 cases et tient en respect toute une zone. Un seul tir suffit à le détruire : gardez-le derrière vos Blindés.</p>
+    </div>
+  </div>
+  <div class="unit">
+    <img src="manuel/vedette.png" width="192" height="192" alt="Une Vedette Ambre, coque effilée, canon à l'avant.">
+    <div>
+      <h3>Vedette</h3>
+      <ul class="stats"><li>eau</li><li>structure 1</li><li>portée 2</li><li>tir : 2 d'énergie</li></ul>
+      <p>Un bateau armé, le seul à pouvoir tirer depuis l'eau. Elle chasse les Glaneurs qui ramassent au bord de la mer et les Barges ennemies. Quand la mer se retire, elle peut s'échouer : surveillez la marée.</p>
+    </div>
+  </div>
+  <div class="unit">
+    <img src="manuel/barge.png" width="192" height="192" alt="Une Barge Ambre portant un Blindé et un Glaneur.">
+    <div>
+      <h3>Barge</h3>
+      <ul class="stats"><li>eau</li><li>structure 2</li><li>sans arme</li><li>2 passagers</li></ul>
+      <p>Transporte deux machines terrestres (Glaneurs, Blindés, Obusier) sur l'eau. Les lettres sur le pont indiquent ses passagers. Elle permet d'atteindre des îlots ou de traverser un bras de mer que la marée ne découvrira pas à temps.</p>
+      <p>Si la Barge est détruite, ses passagers le sont aussi, et les cristaux qu'ils portaient tombent sur sa case. Quand elle entre dans le module, ses passagers y entrent avec elle et y déposent leurs cristaux.</p>
+    </div>
+  </div>
+  <div class="unit">
+    <img src="manuel/module-ambre.png" width="216" height="216" alt="Le module Ambre vu du dessus : plateforme hexagonale, dôme et tourelle.">
+    <div>
+      <h3>Le module</h3>
+      <ul class="stats"><li>fixe</li><li>indestructible</li><li>tourelle : portée 2</li><li>tir : 2 d'énergie</li></ul>
+      <p>Votre base, et votre seul moyen de quitter la planète. Les machines à bord ne peuvent pas être prises pour cible. Aucune machine adverse ne peut entrer sur sa case.</p>
+      <p>Sa <b>tourelle</b> tire une fois par tour sur une machine ennemie à 2 cases au plus. Sélectionnez le module pour voir les cibles à portée, ce qu'il contient et faire sortir vos machines.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="deplacer"><span class="n">8</span>Se déplacer</h2>
+<ol>
+  <li><b>Sélectionnez</b> une machine en cliquant dessus. Pour une machine à bord du module ou d'une Barge, cliquez sur le transporteur puis sur son nom dans la liste du panneau.</li>
+  <li>Les cases qu'elle peut atteindre avec votre énergie s'éclaircissent et portent leur <b>coût total</b>. Survolez une case pour voir le chemin.</li>
+  <li><b>Cliquez sur la case d'arrivée</b> : la machine y va par le chemin le moins cher, et le coût est retiré de votre énergie. Elle reste sélectionnée : vous pouvez la déplacer encore, tirer ou ramasser.</li>
+</ol>
+<h3>Les règles de mouvement</h3>
+<ul>
+  <li>Une machine terrestre ne va que sur des cases sèches, un bateau que sur des cases noyées, <b>à la marée du moment</b>.</li>
+  <li>Une case ne porte qu'une machine. On peut <b>traverser ses propres machines</b>, mais pas s'arrêter sur elles.</li>
+  <li>Les machines adverses et les modules <b>bloquent le passage</b>. On contourne.</li>
+  <li>Une machine peut bouger <b>plusieurs fois</b> dans le même tour, et entre deux déplacements faire autre chose, tant qu'il reste de l'énergie.</li>
+  <li>Une machine <b>immobilisée</b> par la marée ne peut pas bouger du tout.</li>
+</ul>
+<h3>Monter à bord et débarquer</h3>
+<ul>
+  <li><b>Le module</b> : toute machine voisine de son module peut y entrer pour 1 d'énergie ; la case du module est entourée d'un pointillé. Un bateau y entre depuis une case d'eau voisine.</li>
+  <li><b>La Barge</b> : une machine terrestre voisine d'une de vos Barges peut y monter pour 1 d'énergie, s'il reste une place. Les bateaux ne montent pas dans la Barge.</li>
+  <li><b>Débarquer</b> : sélectionnez la machine dans la liste du transporteur. Ses premières cases possibles sont les cases voisines du transporteur qui lui conviennent : une case sèche pour une machine terrestre, de l'eau pour un bateau qui sort du module.</li>
+  <li>Une Barge échouée sur la terre ferme peut encore débarquer ses passagers.</li>
+</ul>
+<div class="box warn"><p class="t">Attention aux bateaux dans le module</p><p>Le module est posé sur une plaine. Si aucune case d'eau ne le borde à la marée du moment, la Vedette et la Barge ne peuvent pas en sortir. Attendez que la marée monte.</p></div>
+
+<!-- ================================================================ -->
+<h2 id="cristaux"><span class="n">9</span>Ramasser et rapporter les cristaux</h2>
+<ul>
+  <li>Amenez un Glaneur <b>sur</b> la case d'un cristal, à sec, puis cliquez sur <b>Ramasser (1)</b> dans le panneau ou appuyez sur <kbd>R</kbd>. Un cristal passe dans sa benne pour 1 d'énergie.</li>
+  <li>Sur un tas de plusieurs cristaux, on ramasse un cristal à la fois.</li>
+  <li>Un Glaneur porte <b>deux cristaux au plus</b>.</li>
+  <li>Pour les déposer, faites-le <b>entrer dans le module</b> : tout ce qu'il porte s'ajoute au compteur ◆ du module, sans coût supplémentaire. Il peut ensuite ressortir.</li>
+  <li>Un Glaneur peut aussi monter dans une Barge avec ses cristaux ; ils seront déposés quand la Barge entrera dans le module.</li>
+</ul>
+<p>Les cristaux déposés sont <b>définitivement acquis</b> : l'adversaire ne peut plus les reprendre. Ceux qui sont encore dans une benne peuvent tomber si le Glaneur est détruit, et l'adversaire peut alors les ramasser à son tour.</p>
+
+<!-- ================================================================ -->
+<h2 id="combat"><span class="n">10</span>Le combat</h2>
+<ul>
+  <li>Le <b>Blindé</b>, l'<b>Obusier</b>, la <b>Vedette</b> et la <b>tourelle du module</b> peuvent tirer, chacun <b>une fois par tour</b>.</li>
+  <li>Sélectionnez le tireur : les machines ennemies à portée sont <b>cerclées de rouge</b>. Cliquez sur l'une d'elles pour tirer. Le tir coûte 2 d'énergie (3 pour l'Obusier).</li>
+  <li>La portée se compte en cases, à vol d'oiseau. Rien ne bloque un tir : ni les crêtes, ni les autres machines, ni l'eau. Une machine terrestre peut tirer sur un bateau, et l'inverse.</li>
+  <li>Un tir <b>touche toujours</b> et retire 1 point de structure. À 0, la machine est détruite.</li>
+  <li>On peut tirer avant ou après avoir bougé, et bouger après avoir tiré.</li>
+  <li>Une machine <b>immobilisée</b> ou <b>à bord</b> d'un transporteur ne tire pas.</li>
+  <li>On ne peut viser que des machines posées sur la carte, immobilisées comprises. Celles qui sont à bord d'un module ou d'une Barge sont à l'abri ; mais la Barge, elle, peut être visée.</li>
+</ul>
+<h3>Quand une machine est détruite</h3>
+<ul>
+  <li>Elle disparaît. Les cristaux qu'elle portait <b>tombent sur sa case</b>, même si la case est sous l'eau.</li>
+  <li>Si c'est une Barge, ses passagers sont détruits avec elle et leurs cristaux tombent aussi.</li>
+  <li>Une machine détruite ne rapporte rien au décompte final.</li>
+</ul>
+<div class="box"><p class="t">Exemple</p><p>Un Glaneur Rubis chargé de deux cristaux passe à 2 cases de votre Blindé. Vous tirez (2 d'énergie) : il perd un point de structure. Votre Obusier, à 3 cases, tire à son tour (3 d'énergie) : le Glaneur est détruit et ses deux cristaux restent sur la case. Votre propre Glaneur peut aller les ramasser.</p></div>
+
+<!-- ================================================================ -->
+<h2 id="fin"><span class="n">11</span>Le décollage et le score</h2>
+<p>Quand le second camp termine le 15<sup>e</sup> tour, les deux modules décollent. Le score de chaque camp est :</p>
+<div class="scroll">
+<table>
+  <tr><th>Ce qui compte</th><th>Points</th></tr>
+  <tr><td>chaque cristal déposé dans le module, ou porté par un Glaneur à bord du module</td><td><b>2</b></td></tr>
+  <tr><td>chaque machine à bord du module (y compris la Barge et ses passagers)</td><td><b>1</b></td></tr>
+  <tr><td>une machine restée dehors, même dans une Barge dehors, et ce qu'elle porte</td><td>0, perdue</td></tr>
+</table>
+</div>
+<p>Le plus haut score gagne. En cas d'égalité de points, le camp qui a rapporté le <b>plus de cristaux</b> l'emporte ; s'il y a encore égalité, la partie est nulle.</p>
+<div class="box"><p class="t">Exemple</p><p>Ambre a déposé 8 cristaux et ramène 5 machines : 8 × 2 + 5 = <b>21 points</b>. Rubis a déposé 9 cristaux mais n'a ramené que 2 machines : 9 × 2 + 2 = <b>20 points</b>. Ambre gagne, alors que Rubis a plus de cristaux.</p></div>
+<p>Un tableau résume la partie : cristaux et machines à bord, machines perdues, points. <b>Revoir la carte</b> le ferme pour regarder la planète au moment du décollage ; <b>Nouvelle partie</b> ouvre le menu.</p>
+
+<!-- ================================================================ -->
+<h2 id="annuler"><span class="n">12</span>Annuler</h2>
+<p>Le bouton <b>Annuler</b> (ou <kbd>Z</kbd>) défait votre dernière action : un déplacement, un tir, un cristal ramassé. Vous pouvez annuler plusieurs fois de suite, jusqu'au début de votre partie du tour. Comme il n'y a pas de hasard, annuler ne permet pas de « retenter sa chance » : c'est simplement le droit de changer d'avis.</p>
+<p>Une fois <b>Fin du tour</b> cliqué, plus rien ne s'annule. L'atterrissage ne s'annule pas non plus.</p>
+
+<!-- ================================================================ -->
+<h2 id="commandes"><span class="n">13</span>Les commandes</h2>
+<div class="scroll">
+<table>
+  <tr><th>Souris ou doigt</th><th></th></tr>
+  <tr><td>Clic sur une de vos machines, ou sur votre module</td><td>la sélectionner (un second clic la désélectionne)</td></tr>
+  <tr><td>Clic sur une case éclaircie</td><td>y aller</td></tr>
+  <tr><td>Clic sur votre module ou votre Barge entouré d'un pointillé</td><td>monter à bord</td></tr>
+  <tr><td>Clic sur une cible cerclée de rouge</td><td>tirer</td></tr>
+  <tr><td>Clic sur une machine ou un module adverse</td><td>voir ses caractéristiques</td></tr>
+  <tr><td>Survol d'une case (souris)</td><td>voir le chemin, ou le terrain quand rien n'est sélectionné</td></tr>
+  <tr><td>Clic droit, ou clic sur une case vide</td><td>désélectionner</td></tr>
+</table>
+<table>
+  <tr><th>Clavier</th><th></th></tr>
+  <tr><td><kbd>Échap</kbd></td><td>désélectionner</td></tr>
+  <tr><td><kbd>Z</kbd> (ou <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd>)</td><td>annuler la dernière action</td></tr>
+  <tr><td><kbd>R</kbd></td><td>ramasser un cristal avec le Glaneur sélectionné</td></tr>
+  <tr><td><kbd>M</kbd></td><td>afficher ou cacher la carte à la prochaine marée</td></tr>
+  <tr><td><kbd>F</kbd></td><td>plein écran</td></tr>
+</table>
+</div>
+<p class="small">Sur un téléphone, la carte occupe la largeur de l'écran et le panneau passe en dessous. Il n'y a pas de survol : un toucher sur une case éclaircie déplace directement la machine, et <b>Annuler</b> rattrape une erreur.</p>
+
+<!-- ================================================================ -->
+<h2 id="ordinateur"><span class="n">14</span>L'ordinateur</h2>
+<p>Contre l'ordinateur, Rubis joue seul, une action à la fois, assez lentement pour que vous suiviez ses mouvements sur la carte et dans le journal. À chaque action, il choisit dans cet ordre :</p>
+<ol>
+  <li><b>tirer</b> s'il le peut, de préférence sur ce qu'il peut détruire d'un coup et sur les Glaneurs chargés ;</li>
+  <li><b>ramasser</b> si un de ses Glaneurs est sur un cristal ;</li>
+  <li><b>avancer</b> : ses Glaneurs vers le cristal le plus proche en évitant les zones dangereuses, puis vers le module quand leur benne est pleine ; ses machines armées vers vos Glaneurs et vos Barges, ou à défaut vers vos autres machines, ou près de ses propres Glaneurs pour les escorter.</li>
+</ol>
+<p>Il calcule le chemin du retour et rappelle ses machines au module quand la fin approche. Il garde sa Barge à bord. Il connaît les règles aussi bien que vous, mais pas l'avenir : il ne prévoit pas les marées, et ses bateaux s'échouent parfois.</p>
+
+<!-- ================================================================ -->
+<h2 id="conseils"><span class="n">15</span>Conseils de stratégie</h2>
+<ul>
+  <li><b>L'atterrissage décide beaucoup.</b> Posez-vous près d'un groupe de cristaux, et si possible au bord d'une case de mer ou de récif pour que vos bateaux puissent sortir.</li>
+  <li><b>Lisez la marée.</b> Les cristaux des récifs ne se ramassent qu'à marée basse : quand elle est annoncée, ayez un Glaneur prêt à côté. Avant chaque fin de tour, regardez l'aperçu (<kbd>M</kbd>).</li>
+  <li><b>Comptez les portées.</b> Une machine ennemie peut bouger puis tirer : une Vedette avec 10 d'énergie menace bien plus loin que ses 2 cases. Restez hors d'atteinte, ou à portée de votre propre tourelle (2 cases autour du module).</li>
+  <li><b>Tirez le premier.</b> Les tirs sont sûrs : celui qui entre à portée sans tirer offre un tir gratuit à l'adversaire. Approchez et tirez dans le même tour.</li>
+  <li><b>Deux tirs pour un Blindé.</b> Contre une machine à 2 points de structure, prévoyez deux tireurs ou deux tours. Un Blindé abîmé reste aussi dangereux qu'un neuf.</li>
+  <li><b>L'Obusier sur une crête</b> tire à 4 cases. Bien placé, il interdit un passage entier.</li>
+  <li><b>Déposez souvent.</b> Un cristal dans une benne peut tomber ; un cristal dans le module est acquis. Deux allers-retours courts valent mieux qu'un long.</li>
+  <li><b>Gardez de l'énergie pour vos doubles tours.</b> Juste avant de jouer deux fois de suite, terminer avec 5 points en réserve vous donne 15 points pour frapper fort.</li>
+  <li><b>Rentrez à temps.</b> Une machine dehors au décollage ne rapporte rien. Comptez le chemin du retour, la marée des derniers tours et l'énergie qu'il faudra pour tout le monde : commencez à rentrer trois ou quatre tours avant la fin.</li>
+  <li><b>Une machine perdue coûte un point, un cristal en vaut deux.</b> Risquer un Blindé pour sauver un Glaneur chargé peut valoir le coup.</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="faq"><span class="n">16</span>Questions fréquentes</h2>
+<dl class="faq">
+  <dt>Ma machine ne bouge plus.</dt>
+  <dd>Elle est peut-être immobilisée par la marée (des vagues passent sur elle), ou bloquée par des machines ennemies. Ou vous n'avez plus d'énergie : regardez les carrés jaunes en haut du panneau.</dd>
+  <dt>Le bouton Ramasser est grisé, ou n'apparaît pas.</dt>
+  <dd>Seul un Glaneur ramasse, posé sur le cristal, à sec, avec moins de deux cristaux dans sa benne et au moins 1 d'énergie. Un cristal sous l'eau attend la marée basse.</dd>
+  <dt>Je ne vois aucune cible alors qu'un ennemi est tout près.</dt>
+  <dd>Votre tireur a peut-être déjà tiré ce tour (rond barré), est immobilisé, est à bord d'un transporteur, ou vous manquez d'énergie (2, ou 3 pour l'Obusier). Et les machines à bord d'un module ou d'une Barge ne peuvent pas être visées.</dd>
+  <dt>Ma Vedette ne peut pas sortir du module.</dt>
+  <dd>Aucune case d'eau ne borde le module à cette marée. Elle sortira quand la mer montera.</dd>
+  <dt>Peut-on détruire le module adverse ?</dt>
+  <dd>Non. Le module est indestructible, et ce qui est à bord est à l'abri.</dd>
+  <dt>Peut-on annuler un tir ?</dt>
+  <dd>Oui, comme toute action, tant que vous n'avez pas fini votre tour.</dd>
+  <dt>Les prévisions de marée peuvent-elles se tromper ?</dt>
+  <dd>Non. Les deux marées annoncées arriveront. Seule la suivante, au-delà, reste inconnue.</dd>
+  <dt>Où est enregistrée ma partie ?</dt>
+  <dd>Dans votre navigateur, sur cet appareil. Elle n'est envoyée nulle part. Effacer les données du site l'efface aussi.</dd>
+  <dt>Pourquoi l'autre camp joue-t-il deux fois de suite ?</dt>
+  <dd>Le camp qui ouvre le tour change à chaque tour. Chacun a ses doubles tours, à tour de rôle (voir <a href="#deroulement">les tours</a>).</dd>
+</dl>
+
+<footer>
+  <p>Marées d'Acier est un jeu original du <a href="../index.html">Playground</a>, jouable dans le navigateur. <a href="index.html">Retour au jeu</a>.</p>
+</footer>
+
+</div>
+</body>
+</html>
