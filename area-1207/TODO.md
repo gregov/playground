@@ -1,5 +1,5 @@
 # Role & Objective
-You are a senior game developer and software architect. Your task is to build a faithful, web-based recreation of **X-COM: UFO Defense (1994)** using **TypeScript, Vite, HTML5 Canvas (or PixiJS), and Tailwind CSS** (for menus/HUDs). 
+You are a senior game developer and software architect. Your task is to build a game using **TypeScript, Vite, HTML5 Canvas (or PixiJS), and Tailwind CSS** (for menus/HUDs). 
 
 Do not use external image or audio assets. Generate all visuals procedurally (crisp isometric canvas sprites, vector/pixel silhouettes, and procedural Web Audio API sound effects) so the game runs out of the box with zero broken assets.
 
