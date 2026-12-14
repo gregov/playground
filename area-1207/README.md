@@ -8,7 +8,7 @@ there, what the laboratories are finding out from what the squads bring home, an
 makes of it. The campaign is won when the laboratories find out where the others come from, and lost
 when the regions stop paying.
 
-It is an original game in the tradition of the 1990s games of that shape: the rules are of that family
+It is a game in the tradition of the 1990s games of that shape: the rules are of that family
 (a world clock, interceptions, time units, facing, fog of war), while the name, setting, units, craft
 and art are its own.
 
