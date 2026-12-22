@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Signal Decay</title>
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Signal Decay game: arrows to choose, Enter to act, Backspace to go back"></canvas>
+  <a id="home-btn" href="../index.html" aria-label="All games" title="All games" draggable="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 4.5 12l6.5 6.5M5 12h14.5"/></svg></a>
+  <button id="full-btn" type="button" data-fullscreen></button>
+</main>
+<!-- the keys, for a touch screen: shown on phones and tablets, labelled as the hints name them -->
+<div id="touch" aria-hidden="true">
+  <button type="button" data-btn="up" class="up">&#9650;</button>
+  <button type="button" data-btn="down" class="down">&#9660;</button>
+  <button type="button" data-btn="left" class="left">&#9664;</button>
+  <button type="button" data-btn="right" class="right">&#9654;</button>
+  <button type="button" data-btn="a" class="a">Enter</button>
+  <button type="button" data-btn="b" class="b">Back</button>
+  <button type="button" data-btn="x" class="x">L</button>
+  <button type="button" data-btn="y" class="y">E</button>
+  <button type="button" data-btn="l1" class="small l1">[</button>
+  <button type="button" data-btn="r1" class="small r1">]</button>
+  <button type="button" data-btn="start" class="small start">Esc</button>
+  <button type="button" data-btn="select" class="small select">M</button>
+</div>
+<script src="../fullscreen.js"></script>
+<script src="js/app.js"></script>
+<script src="js/decay.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/mapgen.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/artdata.js"></script>
+<script src="js/art.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/battleui.js"></script>
+<script src="js/shipui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

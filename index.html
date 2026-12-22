@@ -88,13 +88,13 @@ h1 {
 
 .cover { aspect-ratio: 16 / 9; overflow: hidden; background: #0a0a24; }
 
-.cover svg {
-  display: block; width: 100%; height: 100%;
+.cover svg, .cover img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
   transition: transform .6s cubic-bezier(.2, .8, .2, 1);
 }
 
-.card:hover .cover svg,
-.card:focus-visible .cover svg { transform: scale(1.045); }
+.card:hover .cover svg, .card:hover .cover img,
+.card:focus-visible .cover svg, .card:focus-visible .cover img { transform: scale(1.045); }
 
 .body {
   display: flex; flex-direction: column; flex: 1; gap: 10px;
@@ -175,6 +175,9 @@ kbd {
 .tides { --accent: #ffad42; }
 .tides h2 span { color: #7ff3ff; text-shadow: 0 0 16px rgba(127, 243, 255, .45); }
 
+.decay { --accent: #ffb23f; }
+.decay h2 span { color: #ff7a2f; }
+
 /* ---------- Keyboard hint ---------- */
 .hint {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px;
@@ -188,9 +191,10 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .cover svg { transition: none; }
+  .card, .cover svg, .cover img { transition: none; }
   .card:hover, .card:focus-visible,
-  .card:hover .cover svg, .card:focus-visible .cover svg { transform: none; }
+  .card:hover .cover svg, .card:focus-visible .cover svg,
+  .card:hover .cover img, .card:focus-visible .cover img { transform: none; }
 }
 </style>
 </head>
@@ -199,7 +203,7 @@ kbd {
   <header>
     <p class="kicker">Playground</p>
     <h1>Pick a game</h1>
-    <p class="lede">Eight games, ready to play in the browser.</p>
+    <p class="lede">Nine games, ready to play in the browser.</p>
   </header>
 
   <main>
@@ -1236,6 +1240,31 @@ kbd {
         </a>
       </li>
 
+      <!-- ============ Signal Decay ============ -->
+      <li>
+        <a class="card decay" href="signal-decay/index.html" aria-labelledby="sd-title" aria-describedby="sd-desc">
+          <div class="cover">
+            <!-- the game's own title picture -->
+            <img src="signal-decay/art/title.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
+          </div>
+          <div class="body">
+            <p class="genre">Tactics · deck-building</p>
+            <h2 id="sd-title">Signal <span>Decay</span></h2>
+            <p class="desc" id="sd-desc">A salvage crew of three boards a dying colony ship. Fight through its sectors a card at a time, keep the ship's modules powered between missions, and get the distress signal home before the cycles run out.</p>
+            <ul class="chips">
+              <li>1 player</li>
+              <li>Turn-based</li>
+              <li>Keyboard or gamepad</li>
+              <li class="saved" id="sd-cycle" hidden></li>
+            </ul>
+            <div class="go">
+              <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
+              <kbd aria-hidden="true">9</kbd>
+            </div>
+          </div>
+        </a>
+      </li>
+
     </ul>
   </main>
 
@@ -1267,15 +1296,16 @@ kbd {
     cards[next].focus();
   });
 
-  // Six games keep progress in localStorage; show it on their cards when there is some.
+  // Seven games keep progress in localStorage; show it on their cards when there is some.
   const best = document.getElementById('nw-best');
   const built = document.getElementById('mt-built');
   const run = document.getElementById('rk-best');
   const season = document.getElementById('ts-season');
   const mission = document.getElementById('ar-turn');
   const tides = document.getElementById('ma-round');
+  const decay = document.getElementById('sd-cycle');
   const showSaved = () => {
-    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0;
+    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0;
     try {
       score = +localStorage.getItem('neon-whiskers-best') || 0;
       chase = +localStorage.getItem('run-kitty-run-best') || 0;
@@ -1292,6 +1322,12 @@ kbd {
       // a game of Marées d'Acier under way: the round it has got to, of 15
       const tide = JSON.parse(localStorage.getItem('marees-d-acier.save.v1') || 'null');
       if (tide && tide.phase === 'play' && Number.isInteger(tide.round) && tide.round >= 1 && tide.round <= 15) round = tide.round;
+      // a Signal Decay campaign under way: the cycle it has got to, of how many the comms hold for
+      const camp = JSON.parse(localStorage.getItem('signal-decay.save') || 'null');
+      if (camp && !camp.over && Number.isInteger(camp.cycle) && Number.isInteger(camp.cycles_max) && camp.cycle >= 1 && camp.cycle <= camp.cycles_max) {
+        cycle = camp.cycle;
+        cycles = camp.cycles_max;
+      }
     } catch (e) { /* storage unavailable, or a broken save */ }
     best.hidden = !score;
     if (score) best.textContent = `Best ${score.toLocaleString('en-US')}`;
@@ -1305,6 +1341,8 @@ kbd {
     if (day) mission.textContent = `Day ${day}`;
     tides.hidden = !round;
     if (round) tides.textContent = `Round ${round} of 15`;
+    decay.hidden = !cycle;
+    if (cycle) decay.textContent = `Cycle ${cycle} of ${cycles}`;
   };
   showSaved();
   addEventListener('pageshow', showSaved); // refresh after coming back from a game

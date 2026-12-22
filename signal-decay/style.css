@@ -1,0 +1,72 @@
+/* Signal Decay: the page around the canvas. The game draws everything on the canvas, in 16:9, as large as fits. */
+@font-face { font-family: Nunito; font-weight: 600; src: url("fonts/Nunito-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: Nunito; font-weight: 800; src: url("fonts/Nunito-ExtraBold.ttf") format("truetype"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #07090d;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body { display: grid; place-items: center; }
+
+#stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #07090d;
+}
+
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* back to the list of games, and full screen: small, in the bottom corners, on the line of controls */
+#home-btn, #full-btn {
+  position: absolute; z-index: 1; bottom: 0.4%; left: 0.4%;
+  display: grid; place-items: center;
+  width: max(2.4%, 26px); aspect-ratio: 1; border-radius: 50%;
+  color: rgba(201, 207, 214, .8);
+  background: rgba(20, 26, 33, .7); border: 1px solid rgba(54, 64, 76, .9);
+  cursor: pointer;
+}
+#full-btn { left: auto; right: 0.4%; }
+#full-btn[hidden] { display: none; }
+#home-btn svg, #full-btn svg { width: 60%; height: 60%; }
+#home-btn:hover, #home-btn:focus-visible, #full-btn:hover, #full-btn:focus-visible { border-color: #ffb23f; color: #fff; outline: none; }
+
+/* the keys for a touch screen: arrows in the bottom left corner of the screen, the actions in the bottom right, see-through
+ * where they cover the game (on a wide phone, part of them sits beside it). --s: a key's size. */
+#touch { position: fixed; inset: 0; pointer-events: none; display: none; --s: 14vmin; }
+body.touch #touch { display: block; }
+#touch button {
+  position: absolute; width: var(--s); aspect-ratio: 1; border-radius: 50%;
+  pointer-events: auto; touch-action: none; -webkit-touch-callout: none;
+  background: rgba(20, 26, 33, .45); border: 1px solid rgba(201, 207, 214, .35);
+  color: rgba(201, 207, 214, .9); font: 600 4vmin Nunito, sans-serif;
+}
+#touch button.held { background: rgba(255, 178, 63, .4); border-color: #ffb23f; color: #fff; }
+#touch .up, #touch .down { left: calc(var(--s) + 2vmin); }
+#touch .left { left: 1vmin; }
+#touch .right { left: calc(2 * var(--s) + 3vmin); }
+#touch .a { right: 1vmin; }
+#touch .b, #touch .x { right: calc(var(--s) + 2vmin); }
+#touch .y { right: calc(2 * var(--s) + 3vmin); }
+#touch .up, #touch .x { bottom: calc(2 * var(--s) + 3vmin); }
+#touch .left, #touch .right, #touch .a, #touch .y { bottom: calc(var(--s) + 2vmin); }
+#touch .down, #touch .b { bottom: 1vmin; }
+#touch .small { width: calc(var(--s) * .7); font-size: 3.4vmin; bottom: calc(3 * var(--s) + 5vmin); }
+#touch .l1 { left: 1vmin; }
+#touch .r1 { left: calc(3 * var(--s) + 3vmin - var(--s) * .7); }
+#touch .start { right: calc(3 * var(--s) + 3vmin - var(--s) * .7); }
+#touch .select { right: 1vmin; }
+/* with the keys on the screen, the home and full screen buttons go to the top corners of the screen, out of their way */
+body.touch #home-btn, body.touch #full-btn { position: fixed; top: 1vmin; bottom: auto; width: 9vmin; }
+body.touch #home-btn { left: 1vmin; }
+body.touch #full-btn { right: 1vmin; }
