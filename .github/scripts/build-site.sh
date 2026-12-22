@@ -20,7 +20,7 @@ fi
 mkdir -p "$out"
 
 # the front page, and what the games load from the root (a new shared file goes here too)
-cp index.html fullscreen.js favicon.svg favicon.png apple-touch-icon.png "$out/"
+cp index.html fullscreen.js gamepad.js favicon.svg favicon.png apple-touch-icon.png "$out/"
 
 for dir in */; do
   dir=${dir%/}

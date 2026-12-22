@@ -244,6 +244,7 @@ kbd {
   .thumbs { display: block; }
   .for-touch { display: inline; }
   #stage[data-screen="play"] #touch { display: flex; }
+  .gamepad #stage[data-screen="play"] #touch { display: none; }  /* a controller in use */
 }
 
 @media (max-height: 480px) {

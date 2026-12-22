@@ -200,6 +200,7 @@ kbd {
 /* ---------- Touch controls ---------- */
 #touch { display: none; position: absolute; left: 0; right: 0; bottom: 0; padding: calc(14 * var(--u)); justify-content: space-between; align-items: flex-end; pointer-events: none; }
 body.touch #touch { display: flex; }
+.gamepad body.touch #touch { display: none; }  /* a controller in use: no thumb buttons */
 .pad { display: flex; gap: calc(10 * var(--u)); align-items: flex-end; pointer-events: auto; }
 .pad button {
   width: calc(64 * var(--u)); height: calc(64 * var(--u)); border-radius: 50%;
