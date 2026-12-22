@@ -14,6 +14,7 @@ const IRIS = 0.45, FADE = 0.2;                        // seconds: the forest clo
 function enterMini(door) {
   mini = { door, game: MINIS[door.mini], s: null, phase: 'in', t: 0, gave: 0 };
   hush();
+  Sound.door();
   Input.fire = Input.pressed = false;
   Input.taps.length = 0;
 }
@@ -29,7 +30,7 @@ function stepMini(dt) {
   if (m.phase === 'in') {
     if (m.t >= IRIS) { m.phase = 'intro'; m.t = 0; m.s = m.game.start(); }
   } else if (m.phase === 'intro') {
-    if (m.t > 0.4 && go) { m.phase = 'play'; m.t = 0; }
+    if (m.t > 0.4 && go) { m.phase = 'play'; m.t = 0; Sound.click(); }
   } else if (m.phase === 'play') {
     const f = fieldAt();
     m.game.step(m.s, {
@@ -39,6 +40,7 @@ function stepMini(dt) {
     }, dt);
     if (m.s.result) {
       m.phase = m.s.result; m.t = 0;
+      if (m.phase === 'won') Sound.miniWon(); else Sound.miniLost();
       if (m.phase === 'won') {              // the prize: every life back, and a handful of hazelnuts
         m.gave = 3 - game.lives;
         game.lives = 3; game.nuts += 10;
@@ -46,7 +48,7 @@ function stepMini(dt) {
       }
     }
   } else if (m.phase === 'won' || m.phase === 'lost') {
-    if (m.t > 4 || (m.t > 1 && go)) { m.phase = 'out'; m.t = 0; }
+    if (m.t > 4 || (m.t > 1 && go)) { m.phase = 'out'; m.t = 0; Sound.away(); }
   } else if (m.t >= FADE + IRIS) {
     mini = null;
   }
@@ -143,8 +145,8 @@ MINIS.memory = {
       s.wait -= dt;
       if (s.wait > 0) return;
       const [a, b] = s.picked;
-      if (a.kind === b.kind) { a.done = b.done = true; s.pairs++; s.joy = 0.7; }
-      else { a.open = b.open = false; s.misses--; }
+      if (a.kind === b.kind) { a.done = b.done = true; s.pairs++; s.joy = 0.7; Sound.pair(); }
+      else { a.open = b.open = false; s.misses--; Sound.miss(); }
       s.picked = [];
       if (s.pairs === 6) s.result = 'won'; else if (s.misses <= 0) s.result = 'lost';
       return;
@@ -162,6 +164,7 @@ MINIS.memory = {
     if (!c || c.open || c.done) return;
     c.open = true;
     s.picked.push(c);
+    Sound.flip();
     if (s.picked.length === 2) s.wait = s.picked[0].kind === c.kind ? 0.55 : 1;
   },
 
@@ -288,8 +291,8 @@ MINIS.maze = {
     if (p.dc) p.face = p.dc;
     if (p.dc || p.dr) p.phase += dt * 15;
     const here = Math.round(p.r + p.dr * p.t) * MAZE_W + Math.round(p.c + p.dc * p.t);
-    s.nuts.delete(here);
-    if (s.golds.delete(here)) s.big = 6;
+    if (s.nuts.delete(here)) Sound.pip();
+    if (s.golds.delete(here)) { s.big = 6; Sound.gold(); }
 
     // the beetles make for Pico at every corner, one more surely than the other; when he is big they make off
     const from = (c, r) => Math.hypot(c - p.c, r - p.r);
@@ -306,9 +309,9 @@ MINIS.maze = {
       if (b.dc) b.face = b.dc;
       const P1 = spot(p), B1 = spot(b);
       if (Math.hypot(P1.x - B1.x, P1.y - B1.y) > CELL * 0.62) continue;
-      if (s.big > 0) b.out = 4;
+      if (s.big > 0) { b.out = 4; Sound.bowl(); }
       else if (--s.tries <= 0) s.result = 'lost';
-      else s.pause = 1.1;
+      else { s.pause = 1.1; Sound.caught(); }
     }
     if (!s.nuts.size) s.result = 'won';
   },
@@ -378,18 +381,19 @@ MINIS.bricks = {
     }
     if (b.stuck) {                          // waiting on the leaf to be sent off
       b.x = s.x; b.y = LEAF_Y - NUT_R;
-      if (key.go) { b.stuck = false; aim(s.face * 0.35); }
+      if (key.go) { b.stuck = false; aim(s.face * 0.35); Sound.bounce(); }
       return;
     }
 
     b.x += b.vx * dt; b.y += b.vy * dt; b.spin += dt * 9;
-    if (b.x < NUT_R) { b.x = NUT_R; b.vx = Math.abs(b.vx); }
-    else if (b.x > FIELD.w - NUT_R) { b.x = FIELD.w - NUT_R; b.vx = -Math.abs(b.vx); }
-    if (b.y < FIELD.top + NUT_R) { b.y = FIELD.top + NUT_R; b.vy = Math.abs(b.vy); }
+    if (b.x < NUT_R) { b.x = NUT_R; b.vx = Math.abs(b.vx); Sound.wall(); }
+    else if (b.x > FIELD.w - NUT_R) { b.x = FIELD.w - NUT_R; b.vx = -Math.abs(b.vx); Sound.wall(); }
+    if (b.y < FIELD.top + NUT_R) { b.y = FIELD.top + NUT_R; b.vy = Math.abs(b.vy); Sound.wall(); }
     // off the leaf: the further from its middle, the flatter it flies
     if (b.vy > 0 && b.y + NUT_R >= LEAF_Y && b.y + NUT_R <= LEAF_Y + 14 && Math.abs(b.x - s.x) < LEAF_HALF + NUT_R) {
       b.y = LEAF_Y - NUT_R;
       aim(clamp((b.x - s.x) / LEAF_HALF, -1, 1) * 1.05);
+      Sound.bounce();
     }
     for (const k of s.blocks) {
       if (k.hp <= 0) continue;
@@ -398,6 +402,7 @@ MINIS.bricks = {
       if (ox <= 0 || oy <= 0) continue;
       if (ox < oy) b.vx = Math.sign(b.x - mx) * Math.abs(b.vx); else b.vy = Math.sign(b.y - my) * Math.abs(b.vy);
       k.hp--; k.flash = 1;
+      Sound.brick(k.hp <= 0);
       if (k.hp <= 0) {
         for (let i = 0; i < 5; i++) s.chips.push({ x: mx + rand(-20, 20), y: my, vx: rand(-90, 90), vy: rand(-160, -20), age: 0, color: BLOCKS[k.row][i % 2] });
         s.speed = Math.min(360, s.speed + 5);         // it gets a little quicker with every block
@@ -407,6 +412,7 @@ MINIS.bricks = {
       break;
     }
     if (b.y > FIELD.h + 24) {               // missed it
+      Sound.drop();
       if (--s.balls <= 0) s.result = 'lost'; else b.stuck = true;
     }
     if (s.blocks.every((k) => k.hp <= 0)) s.result = 'won';

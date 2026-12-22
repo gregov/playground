@@ -116,11 +116,13 @@ function act(what) {
     if (mode === 'play') { setMode('paused'); Input.release(); }
     else if (mode === 'paused') setMode('play');
   } else if (mode === 'title') {
+    Sound.click();
     play();
   } else if (mode === 'paused') {
     Input.pressed = false;
     setMode('play');
   } else if (mode !== 'play' && shownFor > 0.8) {
+    Sound.click();
     if (mode === 'clear') startLevel(game.level + 1);
     else if (mode === 'over') startLevel(game.level);
     else { game.banked = 0; startLevel(0); }            // won: once more from the top
@@ -138,8 +140,12 @@ function finish(how) {
     el('clear-kicker').textContent = `Level ${game.level + 1} done · ${eaten}`;
     el('clear-title').textContent = level.after.title;
     el('clear-story').textContent = level.after.story;
+    Sound.cleared();
   } else if (how === 'win') {
     el('win-story').textContent = `Pico ate ${eaten} on the way, and now the biggest and brightest of them all is his.`;
+    Sound.won();
+  } else {
+    Sound.over();
   }
   setMode(how);
 }
@@ -150,9 +156,12 @@ function leave() {
   if (level.exit === 'fall') {
     kick(pico.ground, pico.x, 620);
     word(pico.x, pico.y - 62, 'WHOOPS!');
+    Sound.whoops();
   } else {
     pico.carried = 'rise';
     word(GOAL.x, pico.y - 44, 'WHOOSH!');
+    Sound.whoosh();
+    shake(3);
   }
 }
 
@@ -238,8 +247,8 @@ function draw() {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   theme.back();
 
-  // the world itself, with the camera snapped to whole pixels so edges stay crisp
-  const cx = Math.round(cam.x * k) / k, cy = Math.round(cam.y * k) / k;
+  // the world itself, with the camera snapped to whole pixels so edges stay crisp, and thrown about by any knock
+  const q = shaken(), cx = Math.round((cam.x + q.x) * k) / k, cy = Math.round((cam.y + q.y) * k) / k;
   const x0 = cam.x, x1 = cam.x + view.ww;
   ctx.translate(-cx, -cy);
   theme.world(x0, x1);
@@ -251,7 +260,14 @@ function draw() {
   ctx.translate(cx, cy);
 
   theme.front();
+  drawFlash();
   if (mini) drawIris();
+}
+
+/** The tune for what is on the screen: the level's own, the one inside the trees, or none. */
+function song() {
+  if (mini) return mini.phase === 'intro' || mini.phase === 'play' ? 'tree' : null;
+  return mode === 'play' && !pico.out ? level.theme : null;
 }
 
 let last = 0, owed = 0;
@@ -274,6 +290,8 @@ function frame(now) {
   }
   showHud();
   draw();
+  Sound.play(song());
+  Sound.tick();
 }
 
 /* ------------------------------------------------------------------ start */
@@ -286,6 +304,8 @@ function frame(now) {
   const press = (id, what) => el(id).addEventListener('click', (e) => { e.currentTarget.blur(); Input.menu.push(what); });
   for (const id of ['start-btn', 'resume-btn', 'next-btn', 'retry-btn', 'again-btn']) press(id, 'go');
   press('pause-btn', 'pause');
+  el('mute-btn').addEventListener('click', (e) => { e.currentTarget.blur(); Sound.unlock(); Sound.toggle(); });
+  Sound.show();
   document.querySelectorAll('#levels button').forEach((b, i) => b.addEventListener('click', () => {
     b.blur();
     if (mode !== 'title') return;

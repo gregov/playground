@@ -86,15 +86,19 @@ body {
   #toast { top: calc(max(14px, env(safe-area-inset-top)) + 98px); }
 }
 
-#pause-btn, #full-btn, #home-btn {
+#corner { display: flex; gap: 8px; }
+#pause-btn, #mute-btn, #full-btn, #home-btn {
   display: grid; place-items: center; grid-auto-flow: column; gap: 4px;
   width: 42px; height: 42px;
   border: 0; border-radius: 50%;
   background: rgb(18 53 39 / .6); color: var(--ink);
   cursor: pointer;
 }
-#stage[data-screen="play"] #pause-btn { pointer-events: auto; }
-#pause-btn:focus-visible, #full-btn:focus-visible, #home-btn:focus-visible { outline: 3px solid var(--nut); outline-offset: 2px; }
+#stage[data-screen="play"] #pause-btn, #stage[data-screen="play"] #mute-btn { pointer-events: auto; }
+#mute-btn svg { width: 22px; height: 22px; }
+#mute-btn .cross, #mute-btn[aria-pressed="true"] .waves { display: none; }
+#mute-btn[aria-pressed="true"] .cross { display: inline; }
+#pause-btn:focus-visible, #mute-btn:focus-visible, #full-btn:focus-visible, #home-btn:focus-visible { outline: 3px solid var(--nut); outline-offset: 2px; }
 #pause-btn i { width: 5px; height: 15px; border-radius: 2px; background: currentColor; }
 
 /* full screen keeps the corner on every screen, menus included; the pause button makes room for it */

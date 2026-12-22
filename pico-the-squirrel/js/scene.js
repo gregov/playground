@@ -478,8 +478,34 @@ function word(x, y, text, color = '#fff') {
   bits.push({ kind: 'word', x, y, vx: 0, vy: -44, age: 0, life: 1.1, text, color });
 }
 
+/** A ring of light spreading out from a spot. size: how far it gets. */
+function ring(x, y, color, size = 30, life = 0.4) {
+  bits.push({ kind: 'ring', x, y, vx: 0, vy: 0, age: 0, life, size, color });
+}
+
+/* Knocks that shake the whole picture, and flashes of colour over all of it. Shaking is left out for those who ask for less motion. */
+const jolt = { power: 0, flash: 0, color: '255,255,255' };
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function shake(power) { if (!STILL) jolt.power = Math.max(jolt.power, power); }
+function flash(rgb, strength) { jolt.color = rgb; jolt.flash = Math.max(jolt.flash, strength); }
+
+/** How far the picture is thrown this frame. */
+function shaken() {
+  const k = jolt.power;
+  return k > 0.2 ? { x: rand(-k, k), y: rand(-k, k) } : { x: 0, y: 0 };
+}
+
+function drawFlash() {
+  if (jolt.flash <= 0.01) return;
+  ctx.fillStyle = `rgba(${jolt.color},${jolt.flash})`;
+  ctx.fillRect(0, 0, view.ww, view.wh);
+}
+
 function animateScene(dt) {
   THEMES[level.theme].animate(dt);
+  jolt.power = Math.max(0, jolt.power - dt * (8 + jolt.power * 6));
+  jolt.flash = Math.max(0, jolt.flash - dt * 1.8);
   for (let i = drifting.length - 1; i >= 0; i--) {
     const l = drifting[i];
     l.sway += dt * 2.6;
@@ -532,6 +558,9 @@ function drawLoose() {
     } else if (b.kind === 'drop') {
       ctx.globalAlpha = 0.9; ctx.fillStyle = '#e4f8fb';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.size, 0, TAU); ctx.fill();
+    } else if (b.kind === 'ring') {
+      ctx.globalAlpha = (1 - u) * 0.9; ctx.strokeStyle = b.color; ctx.lineWidth = 3 * (1 - u) + 0.5;
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4 + b.size * ease(u), 0, TAU); ctx.stroke();
     } else if (b.kind === 'feather') {
       ctx.globalAlpha = 1 - u ** 3; ctx.fillStyle = '#e9edf3';
       ctx.beginPath(); ctx.ellipse(b.x, b.y, b.size, b.size * 0.3, b.rot, 0, TAU); ctx.fill();

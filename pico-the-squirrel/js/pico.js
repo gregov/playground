@@ -95,6 +95,7 @@ function landStep(dt, ctl) {
     p.sq = 0.16; p.sqV = 0;
     puff(p.x, p.y, high ? 7 : 3);
     if (high) spark(p.x, p.y - 4, 7, `rgb(${NUT.jump.rgb})`, 110);
+    if (mode === 'play') Sound.jump(high);
   }
 
   p.x += p.vx * dt;
@@ -116,6 +117,8 @@ function landStep(dt, ctl) {
       if (hit) {
         kick(hit, p.x, p.vy * 0.08);
         p.sqV = -2.2 - p.vy / 320;
+        if (mode === 'play') Sound.land(hit.kind, p.vy > 650);
+        if (p.size > 1.3 && p.vy > 400) shake(3);           // a golden Pico lands with a thump
         if (hit.kind === 'pad' || hit.kind === 'log' || hit.kind === 'sand') splash(p.x, WATER.top, hit.kind === 'sand' ? 12 : 5, 0.6);
         else puff(p.x, hit.y, hit.kind === 'cloud' ? 7 : 4);
         if (hit.kind === 'branch' && p.vy > 420) shed(p.x, hit.y + 16, 2, 26);
@@ -133,6 +136,7 @@ function landStep(dt, ctl) {
 function plunge() {
   const p = pico;
   splash(p.x, WATER.top, 12, clamp(p.vy / 450, 0.5, 1.3));
+  Sound.splash(true);
   if (p.pow.swim > 0) {
     p.swim = true; p.rising = p.duck = false;
     p.vy *= 0.35; p.vx *= 0.7;
@@ -153,6 +157,7 @@ function swimStep(dt, ctl) {
     p.vy = Math.min(p.vy, -P.stroke);
     p.sq = 0.1;
     bubble(p.x - p.face * 8, p.y - 8); bubble(p.x - p.face * 4, p.y - 16);
+    Sound.stroke();
   }
   p.x += p.vx * dt;
   if (p.x < 14 || p.x > WORLD.w - 14) { p.x = clamp(p.x, 14, WORLD.w - 14); p.vx = 0; }
@@ -162,6 +167,7 @@ function swimStep(dt, ctl) {
     if (ctl.jump && p.vy < -120) {          // still pushing up at the surface: he leaps out
       p.swim = false; p.vy = -P.leap; p.rising = true; p.coyote = 0;
       splash(p.x, WATER.top, 8, 0.8);
+      Sound.splash(false);
     } else {
       p.y = top; p.vy = Math.max(p.vy, 0);
     }
@@ -204,7 +210,11 @@ function carry(dt) {
 function harm() {
   const p = pico;
   game.lives--;
+  flash('255,60,70', 0.35);
+  shake(6);
   if (game.lives > 0) return true;
+  Sound.lost();
+  shake(9);
   p.out = STEP;
   p.ground = null; p.swim = p.duck = false;
   p.vy = Math.min(p.vy, -420);
@@ -216,7 +226,11 @@ function hurtPico(fromX) {
   const p = pico;
   if (p.hurt > 0 || p.out || p.carried) return false;
   if (p.pow.shield > 0) {                   // his bubble takes it
-    if (!p.ping) { spark(p.x, p.y - 14 * p.size, 6, `rgb(${NUT.shield.rgb})`, 120); p.ping = 0.4; }
+    if (!p.ping) {
+      spark(p.x, p.y - 14 * p.size, 6, `rgb(${NUT.shield.rgb})`, 120); p.ping = 0.4;
+      ring(p.x, p.y - (p.swim ? 13 : 21) * p.size, `rgb(${NUT.shield.rgb})`, 34 * p.size, 0.3);
+      Sound.shield();
+    }
     return false;
   }
   const away = Math.sign(p.x - fromX) || -p.face;
@@ -226,6 +240,7 @@ function hurtPico(fromX) {
   if (!p.swim) { p.ground = null; p.rising = p.duck = false; }
   p.sq = 0.2;
   spark(p.x, p.y - 14 * p.size, 9, '#fff', 130);
+  Sound.hurt();
   harm();
   return true;
 }
@@ -243,6 +258,7 @@ function rescue() {
   p.x = p.safe.x; p.y = p.safe.l.y; p.vx = p.vy = 0;
   p.ground = p.safe.l; p.swim = false; p.hurt = P.safe;
   puff(p.x, p.y, 7);
+  Sound.poof();
   if (lost.length) word(p.x, p.y - 46, 'POOF!');
 }
 
