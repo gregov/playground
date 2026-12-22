@@ -10,10 +10,14 @@ Every push to `main` publishes the site on GitHub Pages. [`.github/workflows/pag
 tests and builds the Vite games, and [`.github/scripts/build-site.sh`](.github/scripts/build-site.sh) picks what
 goes on the site: the playable files only, without READMEs, TODOs or sources.
 
-Neon Whiskers, Run Kitty Run, Pico the Squirrel and Maple's Treehouse also play with a game controller, for
-example one clipped to a phone. [`gamepad.js`](gamepad.js) turns its buttons into the keys the games know: D-pad
-or left stick for the arrows, A for Space, B for Enter, X for Escape, Y for Backspace, Start to pause, Select for
-sound.
+Every game but Aurora Volley and Signal Decay also plays with a game controller, for example one clipped to a
+phone, through [`gamepad.js`](gamepad.js) (Signal Decay reads controllers itself):
+
+- Neon Whiskers, Run Kitty Run, Pico the Squirrel and Maple's Treehouse get the keys they know: D-pad or left
+  stick for the arrows, A for Space, B for Enter, X for Escape, Y for Backspace, Start to pause, Select for sound.
+- Team Spirit, Area 1207 and Marées d'acier, played with a mouse, get a pointer: the left stick moves it, A is the
+  left button (hold it to drag), B the right one, LB and RB the wheel; the D-pad and right stick are the arrows,
+  X is Escape, Y Space, Start Enter and Select Tab.
 
 ## License
 
