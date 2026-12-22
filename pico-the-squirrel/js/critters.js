@@ -29,7 +29,10 @@ function knock(c, bonus) {
   game.nuts += bonus;
   word(c.x, c.y - 44, '+' + bonus, '#ffe27a');
   spark(c.x, c.y - 14, 12, '#fff', 160);
+  ring(c.x, c.y - 14, '#fff', 44, 0.35);
   if (c.kind === 'falcon') feathers(c.x, c.y, 10);
+  Sound.knock();
+  shake(4);
 }
 
 /** Pico and a creature of the river have met. hw, hh: half its width and height.
@@ -42,6 +45,8 @@ function meet(c, hw, hh) {
     p.vy = p.swim ? -P.stroke : -480;
     p.rising = false; p.sq = -0.2;
     spark(p.x, b.y1, 6, '#fff', 110);
+    ring(p.x, b.y1, '#fff', 22, 0.25);
+    Sound.bonk();
     return 1;
   }
   return hurtPico(c.x) ? -1 : 0;
@@ -54,6 +59,7 @@ const MIND = {
     const p = pico, dx = p.x - m.x;
     const near = live && Math.abs(dx) < 240 && p.y > m.y - 300 && p.y < m.y + 120;
     if (near && !p.ground && Math.abs(dx) < 115 && p.y < m.y + 6 && p.y > m.y - 140) {     // within its reach
+      if (m.state !== 'leap') Sound.snap();
       m.state = 'leap'; m.vy = 0;
       m.h = approach(m.h, clamp(m.y - p.y - 16, 0, 87), 520 * dt);
     } else if (m.h > 0) {                               // nothing to catch any more: it drops back on to the bough
@@ -98,7 +104,7 @@ const MIND = {
     } else {
       const was = f.y;
       f.vy += 1500 * dt; f.y += f.vy * dt;
-      if ((was - WATER.top) * (f.y - WATER.top) <= 0) splash(f.x, WATER.top, 6, 0.7);
+      if ((was - WATER.top) * (f.y - WATER.top) <= 0) { splash(f.x, WATER.top, 6, 0.7); Sound.leap(f.x); }
       if (f.vy > 0 && f.y > WATER.top + 46) { f.state = 'wait'; f.t = 0; f.vy = 0; }
     }
     if (live && meet(f, 12, 13) > 0) knock(f, 1);
@@ -115,11 +121,12 @@ const MIND = {
       s.y = damp(s.y, s.y0, 1.2, dt);
       if (live && p.swim && s.rest <= 0 && Math.abs(dx) < 280 && Math.abs(dy) < 120 && p.x > s.x0 - 70 && p.x < s.x1 + 70) {
         s.state = 'aim'; s.t = 0;
+        Sound.jaws(s.x);
         tell('shark', 'A shark! Drop on to its back three times to see it off.');
       }
     } else if (s.state === 'aim') {
       s.face = Math.sign(dx) || s.face;
-      if (s.t > 0.6) { s.state = 'charge'; s.t = 0; s.vy = clamp(dy / 0.9, -90, 90); }
+      if (s.t > 0.6) { s.state = 'charge'; s.t = 0; s.vy = clamp(dy / 0.9, -90, 90); Sound.rush(s.x); }
     } else if (s.state === 'charge') {
       s.x += s.face * 290 * dt;
       s.y = clamp(s.y + s.vy * dt, WATER.top + 50, WATER.bed - 40);
@@ -147,6 +154,7 @@ const MIND = {
       if (!here) f.state = 'away';
       else if (f.t > f.wait) {
         f.state = 'cry'; f.t = 0;
+        Sound.cry(f.x);
         tell('falcon', 'A falcon! When it dives, hold ↓ to duck under it.');
       }
     } else if (f.state === 'cry') {
@@ -157,6 +165,7 @@ const MIND = {
         f.fx = f.x; f.fy = f.y;
         f.ax = p.x - f.dir * 250; f.bx = p.x + f.dir * 250;
         f.state = 'dive'; f.t = 0;
+        Sound.dive(f.x);
       }
     } else if (f.state === 'dive') {
       const u = Math.min(1, f.t / 0.55);

@@ -27,7 +27,7 @@ function stepNuts(dt) {
   for (const n of nuts) {
     if (n.gone > 0) {
       n.gone -= dt;
-      if (n.gone <= 0) spark(n.x, n.y, 6, '#fff', 70);            // a special one has grown back
+      if (n.gone <= 0) { spark(n.x, n.y, 6, '#fff', 70); if (near(n.x)) Sound.regrow(); }     // a special one has grown back
       continue;
     }
     const reach = 13 * p.size + NUT[n.kind].r + 4;
@@ -37,17 +37,28 @@ function stepNuts(dt) {
 
 function eat(n) {
   const k = NUT[n.kind], p = pico;
-  if (n.kind === 'prize') { game.won = true; return; }
+  if (n.kind === 'prize') {
+    game.won = true;
+    for (const c of RAINBOW) spark(n.x, n.y, 8, c, 260);
+    ring(n.x, n.y, '#fff', 160, 0.9);
+    flash('255,250,220', 0.6);
+    return;
+  }
   if (n.kind === 'nut') {
     n.gone = Infinity;
     game.nuts++;
     spark(n.x, n.y, 4, '#ffe9a8', 60);
+    ring(n.x, n.y, '#ffe9a8', 16, 0.3);
+    Sound.nut();
     return;
   }
   p.pow[n.kind] = k.lasts;
   n.gone = k.lasts + 1.5;                   // it grows back once its power has worn off
   p.sq = 0.18;
   spark(n.x, n.y, 14, `rgb(${k.rgb})`, 140);
+  ring(n.x, n.y, `rgb(${k.rgb})`, 60, 0.55);
+  flash(k.rgb, 0.22);
+  Sound.power(n.kind);
   word(p.x, p.y - 44 * p.size, k.shout, `rgb(${k.rgb})`);
   tell(n.kind, k.says);
 }
