@@ -266,7 +266,9 @@
     netSway: 0,
     netVel: 0,
     shake: 0,
+    players: 1, // 1: Red against the computer, 2: two players at one keyboard, 0: the computer against itself
   };
+  const computer = (side) => game.players === 0 || (game.players === 1 && side === 1);
 
   const setScreen = (name) => {
     stage.dataset.screen = name;
@@ -355,7 +357,7 @@
 
   function endMatch() {
     game.phase = 'over';
-    el.overTitle.textContent = `${NAMES[game.winner]} wins!`;
+    el.overTitle.textContent = game.players === 2 ? `${NAMES[game.winner]} wins!` : game.winner === 0 ? 'You win!' : 'The computer wins!';
     el.overTitle.dataset.side = game.winner;
     el.overScore.textContent = `${game.scores[0]} – ${game.scores[1]}`;
     setScreen('over');
@@ -369,9 +371,12 @@
   }
 
   // Space / Enter / the on-screen buttons: start, rematch or resume, whichever applies.
-  function proceed() {
+  function proceed(players = game.players) {
     if (game.paused) setPaused(false);
-    else if (game.phase === 'idle' || game.phase === 'over') startMatch();
+    else if (game.phase === 'idle' || game.phase === 'over') {
+      game.players = players;
+      startMatch();
+    }
   }
 
   // ───────────────────────── Input ─────────────────────────
@@ -386,6 +391,8 @@
     keys.add(e.code); // e.code is the physical key, so the layout works on any keyboard language
 
     if (e.code === 'Space' || e.code === 'Enter') proceed();
+    else if (e.code === 'Digit1' || e.code === 'Numpad1') proceed(1);
+    else if (e.code === 'Digit2' || e.code === 'Numpad2') proceed(2);
     else if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!game.paused);
     else if (e.code === 'KeyM') {
       audio.toggle();
@@ -404,19 +411,132 @@
     if (document.hidden) loseFocus();
   });
 
-  for (const id of ['play', 'resume', 'again']) {
+  for (const id of ['play', 'play2', 'resume', 'again']) {
     document.getElementById(id).addEventListener('click', (e) => {
       audio.unlock();
       e.currentTarget.blur();
-      proceed();
+      proceed(id === 'play' ? 1 : id === 'play2' ? 2 : game.players);
     });
   }
 
+  // ───────────────────────── The computer ─────────────────────────
+  // It plays Blue with the same moves as a player: left, right and jump, at the same speed.
+  // It works out where the ball will come down and stands a little behind that spot, so the ball comes
+  // off its head towards the net. Near the net it sometimes jumps to smash. It sees the ball a moment
+  // late and never stands quite where it means to, which is what makes it beatable.
+  const AI_LOOK = 0.14; // how often it looks at the ball again, in seconds: its reaction time
+  const AI_MISS = 16; // how far, at most, from where it means to stand
+  const AI_PACE = 0.88; // its top speed, as a share of a player's
+  const AI_AHEAD = 2.5; // how far ahead it follows the ball, in seconds
+  const AI_LEAP = 0.3; // a jump meets the ball this long after take-off, near the top of the leap
+  const HEAD = P_H - P_R; // from the feet to the centre of the head
+
+  const brains = [0, 1].map(() => ({ look: 0, targetX: 0, daring: 0.7, smash: false, rally: '', hold: 0 }));
+
+  // How far behind the ball to stand, so that it comes off the head on a line that clears the net.
+  // Of the lines that do, a daring one is flat and fast, a careful one high and slow. When none does
+  // (too far back, or too close under the net), it lobs the ball to a spot it can attack from.
+  const AI_SET = 150; // that spot: this far from the net
+  function aimFrom(meet, daring) {
+    const d = Math.abs(NET_X - meet.x);
+    const h0 = GROUND - meet.y;
+    const speed = clamp(HIT_BASE + HIT_GAIN * meet.vy, HIT_BASE, HIT_MAX);
+    const clear = [];
+    for (let deg = 4; deg <= 56; deg += 3) {
+      const a = (deg * Math.PI) / 180;
+      const t = d / (speed * Math.sin(a));
+      const h = h0 + speed * Math.cos(a) * t - 0.5 * BALL_GRAV * t * t;
+      if (h - BALL_R > GROUND - NET_TOP + NET_R + 14) clear.push(a);
+    }
+    // the angle from straight up, a lob comes back to the same height this far on: speed² · sin 2a / g
+    const lob = 0.5 * Math.asin(clamp((BALL_GRAV * (d - AI_SET)) / (speed * speed), -0.9, 0.9));
+    const a = clear.length ? clear[Math.min(clear.length - 1, Math.floor(daring * clear.length))] : lob;
+    return (BALL_R + P_R) * Math.sin(a);
+  }
+
+  // Where the ball goes from now on, if nobody touches it: a list of points a step apart.
+  function foresee() {
+    let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy, t = 0;
+    if (game.phase === 'serve') {
+      x = players[game.server].homeX;
+      y = SERVE_Y;
+      vx = vy = 0;
+      t = Math.max(0, SERVE_FLY + SERVE_HOLD - game.phaseTime);
+    } else if (game.phase !== 'rally') return [];
+    const path = [];
+    for (; t < AI_AHEAD; t += STEP) {
+      vy += BALL_GRAV * STEP;
+      x += vx * STEP;
+      y += vy * STEP;
+      if (x < BALL_R || x > W - BALL_R) {
+        x = clamp(x, BALL_R, W - BALL_R);
+        vx *= -0.9;
+      }
+      // the net, roughly: a ball below its top bounces back off it
+      if (y > NET_TOP && Math.abs(x - NET_X) < BALL_R + NET_R) {
+        x = NET_X + Math.sign(x - vx * STEP - NET_X) * (BALL_R + NET_R);
+        vx *= -0.7;
+      }
+      path.push({ t, x, y, vy });
+      if (y >= GROUND - BALL_R) break;
+    }
+    return path;
+  }
+
+  function think(p, dt) {
+    const ai = brains[p.side];
+    const mine = (x) => (p.side === 0 ? x < NET_X : x > NET_X);
+
+    // Each new touch is a new ball to play: how to take it is decided once, with a little chance in it.
+    const rally = `${game.scores}|${game.touchSide}|${game.touchCount}`;
+    if (rally !== ai.rally) {
+      ai.rally = rally;
+      ai.daring = rand(0.35, 1);
+      ai.smash = Math.random() < 0.55;
+    }
+
+    ai.look -= dt;
+    if (ai.look <= 0) {
+      ai.look = AI_LOOK * rand(0.7, 1.3);
+      // the first moment the ball is low enough to head, on this side of the net
+      const meet = foresee().find((q) => mine(q.x) && q.vy > 0 && q.y >= GROUND - HEAD - BALL_R - 40);
+      ai.targetX = meet ? meet.x - p.dir * aimFrom(meet, ai.daring) : p.homeX;
+      ai.targetX = clamp(ai.targetX + rand(-AI_MISS, AI_MISS), p.minX, p.maxX);
+    }
+
+    // run there, easing off on arrival rather than overshooting
+    const gap = ai.targetX - p.x;
+    const move = Math.abs(gap) < 4 ? 0 : clamp(gap / 40, -AI_PACE, AI_PACE);
+
+    // a smash: jump when the ball will be just above the head at the top of the leap
+    if (p.onGround && ai.smash && game.phase === 'rally') {
+      const t = AI_LEAP;
+      const bx = ball.x + ball.vx * t;
+      const by = ball.y + ball.vy * t + 0.5 * BALL_GRAV * t * t;
+      const head = GROUND - HEAD - (P_JUMP * t - 0.5 * P_GRAV * t * t);
+      const ahead = (bx - p.x) * p.dir; // how far the ball will be on its net side
+      if (mine(bx) && Math.abs(bx - NET_X) < 260 && Math.abs(by - (head - 42)) < 22 && ahead > -10 && ahead < 45) {
+        ai.hold = 0.34;
+      }
+    }
+    ai.hold = Math.max(0, ai.hold - dt);
+    return { move, jump: ai.hold > 0 };
+  }
+
   // ───────────────────────── Simulation ─────────────────────────
+  // Alone against the computer, Red answers to either set of keys, and Space jumps too (a controller's A).
+  function readKeys(side) {
+    const maps = game.players === 1 ? KEYMAP : [KEYMAP[side]];
+    const held = (name) => maps.some((map) => keys.has(map[name]));
+    return {
+      move: (held('right') ? 1 : 0) - (held('left') ? 1 : 0),
+      jump: held('jump') || (game.players === 1 && keys.has('Space')),
+    };
+  }
+
   function stepPlayer(p, dt, controllable) {
-    const map = KEYMAP[p.side];
-    const move = controllable ? (keys.has(map.right) ? 1 : 0) - (keys.has(map.left) ? 1 : 0) : 0;
-    const jump = controllable && keys.has(map.jump);
+    let move = 0, jump = false;
+    if (controllable) ({ move, jump } = computer(p.side) ? think(p, dt) : readKeys(p.side));
 
     p.vx = approach(p.vx, move * P_SPEED, (p.onGround ? P_ACCEL : P_ACCEL * 0.75) * dt);
     if (jump && p.onGround) {
@@ -1223,6 +1343,9 @@
     render(dt);
     requestAnimationFrame(frame);
   }
+
+  // for tests and the curious: the game's state, and a way to run it faster than the clock
+  window.aurora = { game, players, ball, step, startMatch, STEP };
 
   new ResizeObserver(resize).observe(stage);
   resize();

@@ -397,6 +397,20 @@ kbd {
   animation: pulse 1.8s ease-in-out infinite;
 }
 
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9em;
+}
+
+.cta.alt {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 0.12em rgba(255, 255, 255, 0.45);
+  color: var(--snow);
+  animation: none;
+}
+
 .cta:hover {
   filter: brightness(1.1);
 }

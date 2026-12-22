@@ -59,8 +59,11 @@
             <p>← / → move · ↑ jump</p>
           </div>
         </div>
-        <button class="cta" id="play" type="button">Press Space to play</button>
-        <p class="hint">Hold jump for a higher leap · <kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F</kbd> full screen</p>
+        <div class="choices">
+          <button class="cta" id="play" type="button">Press Space to play the computer</button>
+          <button class="cta alt" id="play2" type="button">Two players: press 2</button>
+        </div>
+        <p class="hint">Alone you are Red, on either keys or a controller · hold jump for a higher leap · <kbd>P</kbd> pause · <kbd>M</kbd> sound · <kbd>F</kbd> full screen</p>
       </section>
 
       <section class="panel pause">
@@ -77,6 +80,7 @@
   </main>
 
   <script src="../fullscreen.js"></script>
+  <script src="../gamepad.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
