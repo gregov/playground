@@ -459,8 +459,8 @@ const route = {
     }
     this.obs = this.obs.filter(o => o.x - this.d > -160);
     if (this.inv <= 0) for (const o of this.obs) {
-      const sx = o.x - this.d, hw = o.w * .35;
-      if (sx - hw < PX + 38 && sx + hw > PX - 34 && -this.y < o.h * .85 - 6) { this.hits++; this.inv = 1.4; this.slow = .9; sfx('bump'); break; }
+      const sx = o.x - this.d, hw = o.w * .25;   // forgiving: a graze is not a fall
+      if (sx - hw < PX + 30 && sx + hw > PX - 26 && -this.y < o.h * .7 - 6) { this.hits++; this.inv = 1.4; this.slow = .9; sfx('bump'); break; }
     }
     if (this.d >= this.len) finish(this.hits === 0 ? 3 : this.hits <= 2 ? 2 : 1, `Chutes : ${this.hits} \u00b7 Temps : ${Math.round(this.t)} s`);
   },
@@ -472,7 +472,7 @@ const route = {
     if (!(this.inv > 0 && Math.floor(this.t * 14) % 2)) {
       const y = GY + this.y;
       shadow(PX - 80, GY, 34); shadow(PX, GY, 56);
-      spr('joseph', PX - 82, y - Math.abs(Math.sin(this.ph)) * 3 + 2, 128);
+      spr('joseph', PX - 82, y - Math.abs(Math.sin(this.ph)) * 3 + 2, 128, {flip: true});   // he faces left: turned to walk on
       spr('donkey_marie', PX, y + 2 - Math.abs(Math.sin(this.ph * .5)) * 2, 136, {rot: this.y < 0 ? -.06 : Math.sin(this.ph) * .025});
     }
     panel(16, 14, W - 32, 44);
