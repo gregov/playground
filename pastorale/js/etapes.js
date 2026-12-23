@@ -65,7 +65,7 @@ function Etape(id, n, def) {
 
 // ------------------------------------------------------------------ 1. the angel wakes the village
 const annonce = {
-  bg: 'bg-titre', guide: 'ange',
+  bg: 'bg-titre', guide: 'ange', musique: 'annonce',
   intro: ['annonce-1', 'annonce-2', 'annonce-3'], fin: ['annonce-fin'],
   BIG: [1030, 160],
   SPOTS: [[170, 110], [330, 230], [480, 100], [620, 200], [770, 90], [880, 260], [560, 330]],
@@ -118,7 +118,7 @@ const annonce = {
 
 // ------------------------------------------------------------------ 2. the shepherd's sheep
 const berger = {
-  bg: 'bg-bergerie', guide: 'berger',
+  bg: 'bg-bergerie', guide: 'berger', musique: 'berger',
   intro: ['berger-1', 'berger-2'], fin: ['berger-fin'],
   PEN: [[1000, 505], [1070, 500], [1140, 495], [1205, 495], [1030, 527], [1110, 524]],
   init() {
@@ -183,7 +183,7 @@ const berger = {
 
 // ------------------------------------------------------------------ 3. the miller's flour
 const meunier = {
-  bg: 'bg-moulin', guide: 'meunier',
+  bg: 'bg-moulin', guide: 'meunier', musique: 'meunier',
   intro: ['meunier-1', 'meunier-2'], fin: ['meunier-fin'],
   GOAL: 8, BED: 620,
   init() {
@@ -250,7 +250,7 @@ const meunier = {
 
 // ------------------------------------------------------------------ 4. the fishwife's fish
 const poissonniere = {
-  bg: 'bg-port', guide: 'poissonniere',
+  bg: 'bg-port', guide: 'poissonniere', musique: 'port',
   intro: ['poissonniere-1', 'poissonniere-2'], fin: ['poissonniere-fin'],
   GOAL: 8, BASKET: [90, 470], G: 470,
   init() {
@@ -317,7 +317,7 @@ const poissonniere = {
 
 // ------------------------------------------------------------------ 5. hide and seek with Pistachie
 const pistachie = {
-  bg: 'bg-place', guide: 'pistachie',
+  bg: 'bg-place', guide: 'pistachie', musique: 'pistachie',
   intro: ['pistachie-1', 'pistachie-2', 'pistachie-3'], fin: ['pistachie-fin'],
   ROUNDS: 3, TALL: 240,
   init() {
@@ -480,19 +480,23 @@ const tambourinaire = {
 const PATH = [[190, 705], [430, 660], [700, 610], [640, 495], [800, 460], [930, 430], [1050, 490], [1110, 370]];
 
 const bartomieu = {
-  bg: 'bg-chemin', guide: 'bartomieu',
+  bg: 'bg-chemin', guide: 'bartomieu', musique: 'bartomieu',
   intro: ['bartomieu-1', 'bartomieu-2', 'bartomieu-3'], fin: ['bartomieu-fin'],
   init() {
     this.lamps = PATH.slice(0, 7).map(([x, y]) => ({ x, y, lit: false, shake: 0 }));
     this.next = 0;
     this.misses = 0;
-    this.walk = { x: 80, y: 705, tx: 80, ty: 705 };
+    this.walk = { x: 80, y: 705, tx: 80, ty: 705, right: true };
   },
   size(y) { return 0.35 + 0.65 * clamp((y - 300) / 420, 0, 1); },   // farther up the path is farther away
   update(dt) {
     for (const l of this.lamps) l.shake = Math.max(0, l.shake - dt * 2);
     const w = this.walk, d = dist(w.x, w.y, w.tx, w.ty);
-    if (d > 2) { const s = Math.min(d, 160 * dt); w.x += (w.tx - w.x) / d * s; w.y += (w.ty - w.y) / d * s; }
+    if (d > 2) {
+      const s = Math.min(d, 160 * dt);
+      if (Math.abs(w.tx - w.x) > 2) w.right = w.tx > w.x;   // the donkey faces where it goes
+      w.x += (w.tx - w.x) / d * s; w.y += (w.ty - w.y) / d * s;
+    }
   },
   tap(x, y) {
     for (let i = 0; i < this.lamps.length; i++) {
@@ -526,7 +530,7 @@ const bartomieu = {
     for (const l of this.lamps) if (l.lit) glow(l.x, l.y - 50 * this.size(l.y), 170 * this.size(l.y), '255,190,90', 0.8);
     const w = this.walk, s = this.size(w.y), moving = dist(w.x, w.y, w.tx, w.ty) > 2;
     const hop = moving ? Math.abs(Math.sin(temps * 9)) * 5 : 0;
-    sprite('margarido', w.x - 90 * s, w.y - hop, 200 * s);
+    sprite('margarido', w.x - 90 * s, w.y - hop, 200 * s, { flip: w.right });   // drawn facing left
     sprite('bartomieu', w.x + 20 * s, w.y + 4 - hop, 210 * s);
     for (let i = 0; i < this.lamps.length; i++) {
       const l = this.lamps[i], sc = this.size(l.y), h = 120 * sc;
@@ -554,7 +558,7 @@ const bartomieu = {
 const SANTONS = ['ange', 'berger', 'meunier', 'poissonniere', 'pistachie', 'tambourinaire', 'bartomieu', 'margarido'];
 
 const creche = {
-  bg: 'bg-creche', guide: 'ange',
+  bg: 'bg-creche', guide: 'ange', musique: 'creche',
   intro: ['creche-1', 'creche-2'], fin: ['creche-3', 'creche-4'],
   HOLY: [['boeuf', 300, 560, 150, true], ['ane', 1000, 560, 150], ['joseph', 430, 630, 250], ['marie', 850, 630, 195],
     ['jesus', 640, 525, 190]],

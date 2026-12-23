@@ -114,42 +114,54 @@ function counter(name, n, of) {
 }
 
 // ------------------------------------------------------------------ sound
+// The pieces of music (music/<name>.mp3), in the order they follow one another
+const PLAYLIST = ['titre', 'annonce', 'berger', 'meunier', 'port', 'pistachie', 'jeu', 'bartomieu', 'creche', 'fin'];
+
 const Son = {
   on: localStorage.getItem('pastorale-musique') !== 'non',
-  tracks: {},
-  current: null,
+  el: null,          // one player for every piece: iOS lets a page start again a player it has already started
+  current: null,     // the piece the scene asked for
+  playing: null,     // the piece playing: when one ends, the next in PLAYLIST follows
+  ducked: false,
   ac: null,
 
   musique(name) {
     if (this.current === name) return;
-    for (const [k, a] of Object.entries(this.tracks)) if (k !== name) a.pause();
     this.current = name;
-    if (!name) return;
-    let a = this.tracks[name];
-    if (!a) {
-      a = this.tracks[name] = new Audio('music/' + name + '.mp3');
-      a.loop = true;
-    }
-    a.volume = 0.45;
-    a.currentTime = 0;
-    if (this.on) a.play().catch(() => {});
+    if (name) this.load(name);
+    else if (this.el) this.el.pause();
   },
-  duck(low) {                                          // quieter while the drummer plays
-    const a = this.tracks[this.current];
-    if (a) a.volume = low ? 0.08 : 0.45;
+  load(name) {
+    if (!this.el) {
+      this.el = new Audio();
+      this.el.addEventListener('ended', () => this.load(PLAYLIST[(PLAYLIST.indexOf(this.playing) + 1) % PLAYLIST.length]));
+    }
+    this.playing = name;
+    this.el.src = 'music/' + name + '.mp3';
+    this.el.volume = 0.45;
+    if (this.on && !this.ducked) this.el.play().catch(() => {});
+  },
+  duck(low) {        // silent while the drummer plays (iOS does not let a page lower a player's volume)
+    this.ducked = low;
+    if (!this.el) return;
+    if (low) this.el.pause();
+    else if (this.on) this.el.play().catch(() => {});
   },
   toggle() {
     this.on = !this.on;
     localStorage.setItem('pastorale-musique', this.on ? 'oui' : 'non');
-    const a = this.tracks[this.current];
-    if (a) this.on ? a.play().catch(() => {}) : a.pause();
+    if (this.el) this.on && !this.ducked ? this.el.play().catch(() => {}) : this.el.pause();
     return this.on;
   },
 
   // short sounds, made on the spot
   ctx() {
-    if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ac.state === 'suspended') this.ac.resume();
+    if (!this.ac) {
+      // iOS silences made sounds when the ring switch is on silent, unless the page says it plays media
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      this.ac = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ac.state !== 'running') this.ac.resume();
     return this.ac;
   },
   tone(freq, dur = 0.2, type = 'triangle', vol = 0.25, when = 0, slide = 0) {
@@ -329,6 +341,8 @@ canvas.addEventListener('pointermove', e => {
   if (scene && scene.move) scene.move(pointer.x, pointer.y);
 });
 addEventListener('pointerup', () => { pointer.down = false; });
+// iOS starts sound only from a touch that ends (or a click): wake it there too, after the page has slept
+for (const ev of ['touchend', 'click']) addEventListener(ev, () => Son.ctx(), { capture: true, passive: true });
 
 const held = {};
 addEventListener('keydown', e => {
