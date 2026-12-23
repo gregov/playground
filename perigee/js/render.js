@@ -379,7 +379,7 @@ function fillGlobe(c, img, x, y, R, rot) {
   const k = 2 * R / img.width;
   pat.setTransform(new DOMMatrix().translate(x, y).rotate(rot * 180 / Math.PI).scale(k).translate(-img.width / 2, -img.height / 2));
   c.fillStyle = pat;
-  c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+  c.beginPath(); c.arc(x, y, R * 0.994, 0, 7); c.fill();
 }
 
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);

@@ -126,7 +126,8 @@ def globe(name):
     box = (int(cx - r), int(cy - r), int(cx + r), int(cy + r))
     im = Image.open(os.path.join(SRC, name + '.jpeg')).convert('RGBA').crop(box).resize((1024, 1024), Image.LANCZOS)
     yy, xx = np.mgrid[0:1024, 0:1024]
-    mask = (np.hypot(yy - 511.5, xx - 511.5) < 511).astype(np.uint8) * 255
+    # a soft edge, so the disc stays smooth however large the game draws it
+    mask = (np.clip(510.0 - np.hypot(yy - 511.5, xx - 511.5), 0, 1) * 255).astype(np.uint8)
     im.putalpha(Image.fromarray(mask))
     im.save(os.path.join(ART, name + '.webp'), quality=85)
     print('  %s' % name)

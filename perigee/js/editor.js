@@ -2,8 +2,44 @@
 /* Perigee: the assembly hall. A craft grows from its first part: pick a part in the list, then one of the green
  * points where it can go. Parts put on a flank are mirrored on the other side. */
 
-const ed = { parts: [], name: 'Untitled', held: null, sel: -1, cat: null, hover: null, zoom: 1, sym: true };
-const ED_LEFT = () => (W < 900 ? 200 : 250), ED_RIGHT = () => (W < 900 ? 230 : 290);
+const ed = { parts: [], name: 'Untitled', held: null, sel: -1, cat: null, hover: null, zoom: 1, pan: [0, 0], sym: true, undo: [], redo: [] };
+
+// ---------- undo: every change to the craft is one step back ----------
+
+const edState = () => JSON.stringify({ name: ed.name, parts: ed.parts.map((p) => ({ id: p.id, parent: p.parent, node: p.node, off: p.off, twin: p.twin })) });
+function edRestore(text) {
+  const st = JSON.parse(text);
+  ed.parts = st.parts.map((x) => {
+    const p = newPart(x.id);
+    p.parent = x.parent; p.node = x.node;
+    if (x.off) p.off = x.off;
+    if (x.twin != null) p.twin = x.twin;
+    return p;
+  });
+  layout(ed.parts);
+  ed.name = st.name;
+  document.getElementById('ed-name').value = ed.name;
+  ed.sel = -1;
+  edRefresh();
+}
+// call before changing the craft
+function edPush() {
+  ed.undo.push(edState());
+  if (ed.undo.length > 200) ed.undo.shift();
+  ed.redo = [];
+}
+function edUndo() {
+  if (!ed.undo.length) { flash('Nothing to undo.'); return; }
+  ed.redo.push(edState());
+  edRestore(ed.undo.pop());
+}
+function edRedo() {
+  if (!ed.redo.length) { flash('Nothing to redo.'); return; }
+  ed.undo.push(edState());
+  edRestore(ed.redo.pop());
+}
+// the canvas between the two side panels, whatever their width on this screen
+const ED_LEFT = () => document.getElementById('ed-palette').offsetWidth, ED_RIGHT = () => document.getElementById('ed-side').offsetWidth;
 
 function editorOpen() {
   if (!ed.parts.length && game.lastDesign) loadDesign(game.lastDesign);
@@ -18,6 +54,7 @@ function loadDesign(d) {
     .filter((x) => { try { partDef(x.id); return true; } catch (e) { return false; } }));
   ed.name = d.name;
   ed.sel = -1;
+  ed.zoom = 1; ed.pan = [0, 0];
   document.getElementById('ed-name').value = ed.name;
 }
 
@@ -68,7 +105,7 @@ function edView() {
   }
   const aw = W - left - right, ah = H - 40;
   const s = clamp(Math.min(aw / (x1 - x0 + 6), ah / (y1 - y0 + 4)), 6, 70) * ed.zoom;
-  return { s, ox: left + aw / 2 - (x0 + x1) / 2 * s, oy: 20 + ah / 2 + (y0 + y1) / 2 * s };
+  return { s, ox: left + aw / 2 - (x0 + x1) / 2 * s + ed.pan[0], oy: 20 + ah / 2 + (y0 + y1) / 2 * s + ed.pan[1] };
 }
 const edToScreen = (V, x, y) => [V.ox + x * V.s, V.oy - y * V.s];
 
@@ -103,7 +140,7 @@ function edNodes(held) {
 function edPointer(x, y) {
   const V = edView();
   if (ed.held) {
-    let best = null, bd = 34;
+    let best = null, bd = 48;
     for (const n of edNodes(ed.held)) {
       const [sx, sy] = edToScreen(V, n.x, n.y);
       let d = Math.hypot(sx - x, sy - y);
@@ -116,7 +153,7 @@ function edPointer(x, y) {
         off = clamp(Math.round(((V.oy - y) / V.s - q.y) * 10) / 10, -lim, lim);
         d = Math.hypot(sx - x, V.oy - (q.y + off) * V.s - y);
       }
-      if (d < bd) { bd = d; best = { ...n, off }; }
+      if (d < bd) { bd = d; best = { ...n, off, dist: d }; }
     }
     ed.hover = best;
   } else {
@@ -137,17 +174,31 @@ function edHit(V, x, y) {
 
 function edClick(x, y) {
   edPointer(x, y);
-  if (ed.held) {
-    if (!ed.hover) return;
+  const hit = edHit(edView(), x, y);
+  // on the craft itself only a click right on a green point attaches; elsewhere it picks the part
+  if (ed.held && ed.hover && (hit < 0 || ed.hover.dist < 16)) {
     edAttach(ed.hover);
     sound('click');
     return;
   }
-  ed.sel = edHit(edView(), x, y);
+  if (hit >= 0) {
+    if (ed.held) { ed.held = null; buildPalette(); }
+    ed.sel = hit;
+  } else if (ed.held) {
+    flash(edNodes(ed.held).length ? 'Click one of the green points to put the ' + partDef(ed.held).name + ' on.' : edNowhere(ed.held));
+  } else ed.sel = -1;
   edRefresh();
 }
 
+// why a part has nowhere to go
+function edNowhere(id) {
+  const d = partDef(id);
+  if (d.attach === 'side') return 'The ' + d.name + ' goes on the flank of a capsule, probe core, tank or similar: add one first.';
+  return 'No free top or bottom for the ' + d.name + ': remove a part, or add one it can go under.';
+}
+
 function edAttach(n) {
+  edPush();
   const mk = (parent, node) => {
     const p = newPart(ed.held);
     p.parent = parent; p.node = node; if (n.off) p.off = n.off;
@@ -172,6 +223,7 @@ function edAttach(n) {
 
 function edRemove(i) {
   if (i < 0) return;
+  edPush();
   const gone = new Set(subtree(ed.parts, i));
   const t = ed.parts[i].twin;
   if (t != null) for (const k of subtree(ed.parts, t)) gone.add(k);
@@ -247,11 +299,20 @@ function drawEditor() {
   }
   c.restore();
   if (ed.held) {
+    // the places the held part can go: big, outlined and pulsing, so they show on any background
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
     for (const n of edNodes(ed.held)) {
       const [sx, sy] = edToScreen(V, n.x, n.y + (ed.hover && ed.hover.parent === n.parent && ed.hover.node === n.node ? ed.hover.off || 0 : 0));
       const on = ed.hover && ed.hover.parent === n.parent && ed.hover.node === n.node;
-      c.fillStyle = on ? '#7CFC7C' : 'rgba(124,252,124,0.55)';
-      c.beginPath(); c.arc(sx, sy, on ? 7 : 4.5, 0, 7); c.fill();
+      // smaller when the craft is drawn small, so the points do not hide it
+      const k = clamp(V.s / 40, 0.55, 1);
+      const r = (on ? 11 : 7 + 2 * pulse) * k;
+      c.fillStyle = 'rgba(0,0,0,0.55)';
+      c.beginPath(); c.arc(sx, sy, r + 3, 0, 7); c.fill();
+      c.fillStyle = on ? '#9dff9d' : '#46e046';
+      c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 2;
+      c.beginPath(); c.arc(sx, sy, r, 0, 7); c.stroke();
     }
   }
 }

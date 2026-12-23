@@ -15,7 +15,7 @@ flash = (text) => {
   box.appendChild(d);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 700); }, 5200);
-  if (ui.screen === 'editor') { $('ed-hint').textContent = text; }
+  if (ui.screen === 'editor') { $('ed-hint').textContent = text; $('ed-hint').classList.add('msg'); }
 };
 
 // ---------- screens ----------
@@ -181,23 +181,24 @@ function hud(v) {
   $('f-funds').textContent = money(game.funds);
   const w = effectiveWarp(v);
   $('f-warp').textContent = (w === 1 ? '1x' : w + 'x') + (needsPhysics(v) && w > 1 ? ' physics' : '');
-  const row = (k, x, cls) => '<tr><td>' + k + '</td><td' + (cls ? ' class="' + cls + '"' : '') + '>' + x + '</td></tr>';
+  // rows marked extra fold away on small screens until the panel is tapped
+  const row = (k, x, cls, extra) => '<tr' + (extra ? ' class="x"' : '') + '><td>' + k + '</td><td' + (cls ? ' class="' + cls + '"' : '') + '>' + x + '</td></tr>';
   let h = '<table>';
   h += row('Altitude', fmtDist(alt));
   if (alt - ground < 30000 || v.landed) h += row('Above ground', fmtDist(Math.max(0, alt - ground)));
   h += row('Vertical speed', vvert.toFixed(1) + ' m/s');
   h += row('Surface speed', len(vs).toFixed(1) + ' m/s');
-  h += row('Orbital speed', len(v.v).toFixed(1) + ' m/s');
+  h += row('Orbital speed', len(v.v).toFixed(1) + ' m/s', '', true);
   if (o && !o.degenerate) {
     h += row('Apoapsis', o.e < 1 ? fmtDist(o.ap - b.R) + ' <span class="muted">' + fmtT(timeOfNu(o, Math.PI, t) - t) + '</span>' : 'escape');
     h += row('Periapsis', fmtDist(o.pe - b.R) + (o.pe > b.R ? ' <span class="muted">' + fmtT((timeOfNu(o, 0, t) || t) - t) + '</span>' : ''), o.pe < b.R + (b.atmo ? b.atmo.top : 0) ? 'bad' : '');
-    if (o.e < 1) h += row('Period', fmtT(o.period));
+    if (o.e < 1) h += row('Period', fmtT(o.period), '', true);
   }
-  h += row('Mass', (mp.m / 1000).toFixed(2) + ' t');
-  h += row('Thrust/weight', twr.toFixed(2));
+  h += row('Mass', (mp.m / 1000).toFixed(2) + ' t', '', true);
+  h += row('Thrust/weight', twr.toFixed(2), '', true);
   h += row('Delta-v', Math.round(dvs[0] ? dvs[0].dv : 0) + ' / ' + Math.round(dvTot) + ' m/s');
-  if (v.q > 1) h += row('Dynamic pressure', (v.q / 1000).toFixed(1) + ' kPa');
-  if (v.gforce > 0.05) h += row('G-force', v.gforce.toFixed(1) + ' g');
+  if (v.q > 1) h += row('Dynamic pressure', (v.q / 1000).toFixed(1) + ' kPa', '', true);
+  if (v.gforce > 0.05) h += row('G-force', v.gforce.toFixed(1) + ' g', '', true);
   const T = vesselById(v.target);
   if (T) {
     if (T.body === v.body) {
@@ -209,6 +210,7 @@ function hud(v) {
   h += '</table>';
   if (b.atmo && alt < b.atmo.top && (v.temp > 400 || (v.heatFlux || 0) > 1e4)) h += '<div class="bars">' + bar('Heat (K)', v.temp, v.tempLimit || PART_TEMP, 'h') + '</div>';
   setHtml($('tele'), h);
+  $('touch').classList.toggle('rcs', !!v.rcs);
   // resources
   const sec = sectionsOf(v.parts), fuel = sectionFuel(v.parts, sec);
   let stageFuel = 0, stageCap = 0;
@@ -436,6 +438,9 @@ addEventListener('keydown', (e) => {
   audioStart();
   if (!$('modal').hidden) { if (e.code === 'Escape') closeModal(); return; }
   if (ui.screen === 'editor') {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.code === 'KeyZ') { (e.shiftKey ? edRedo : edUndo)(); e.preventDefault(); return; }
+    if (mod && e.code === 'KeyY') { edRedo(); e.preventDefault(); return; }
     if (e.code === 'Escape') { ed.held = null; ed.sel = -1; buildPalette(); edRefresh(); }
     if ((e.code === 'Delete' || e.code === 'Backspace') && ed.sel >= 0) { edRemove(ed.sel); e.preventDefault(); }
     return;
@@ -510,12 +515,20 @@ function zoomMap(k, x, y) {
 
 cv.addEventListener('pointerdown', (e) => {
   audioStart();
+  $('right').classList.remove('open');   // a tap on the scene closes the drawer on small screens
   ui.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   cv.setPointerCapture(e.pointerId);
   if (ui.pointers.size === 2) { ui.pinch = pinchDist(); ui.drag = null; return; }
   if (ui.screen === 'editor') {
-    if (e.button === 2) { ed.held = null; buildPalette(); edRefresh(); return; }
-    edClick(e.clientX, e.clientY);
+    if (e.button === 2) {
+      // right click: off with the part under the pointer, or drop the part in hand
+      const hit = edHit(edView(), e.clientX, e.clientY);
+      if (hit >= 0) edRemove(hit);
+      else { ed.held = null; buildPalette(); edRefresh(); }
+      return;
+    }
+    // a tap is a click; a drag moves the view (pinch zooms)
+    ui.drag = { kind: 'ed', x: e.clientX, y: e.clientY, moved: 0 };
     return;
   }
   if (ui.screen !== 'flight' || !ui.map) { ui.drag = { kind: 'none', x: e.clientX, y: e.clientY }; return; }
@@ -535,7 +548,17 @@ cv.addEventListener('pointermove', (e) => {
     else cam.scale = clamp(cam.scale * k, 2e-5, 80);
     return;
   }
-  if (ui.screen === 'editor') { edPointer(e.clientX, e.clientY); return; }
+  if (ui.screen === 'editor') {
+    const d = ui.drag;
+    if (d && d.kind === 'ed') {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      d.x = e.clientX; d.y = e.clientY;
+      d.moved += Math.abs(dx) + Math.abs(dy);
+      if (d.moved > 8) { ed.pan[0] += dx; ed.pan[1] += dy; ed.hover = null; return; }
+    }
+    edPointer(e.clientX, e.clientY);
+    return;
+  }
   if (ui.screen === 'flight' && ui.map) {
     const hov = mapHits.slice().reverse().find((h) => h.kind === 'vessel' && Math.hypot(h.x - e.clientX, h.y - e.clientY) < h.r);
     cam.hover = hov ? hov.ref : null;
@@ -562,6 +585,7 @@ const endPointer = (e) => {
   if (ui.pointers.size < 2) ui.pinch = null;
   const d = ui.drag;
   ui.drag = null;
+  if (d && d.kind === 'ed') { if (d.moved <= 8 && ui.screen === 'editor') edClick(e.clientX, e.clientY); return; }
   if (!d || ui.screen !== 'flight' || !ui.map || d.moved > 6) return;
   const v = activeVessel();
   if (!v) return;
@@ -577,6 +601,7 @@ const endPointer = (e) => {
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerleave', () => { ed.hover = null; ed.hoverPart = -1; });
 function pinchDist() { const [a, b] = [...ui.pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
 
 // the time on the coasting path nearest a point of the screen, within a few pixels
@@ -652,6 +677,13 @@ $('btn-new').onclick = () => {
 $('btn-continue').onclick = () => { audioStart(); if (loadGame()) showScreen('center'); };
 $('btn-sound').onclick = () => { soundToggle(); $('btn-sound').classList.toggle('on', audio.on); };
 $('btn-map').onclick = () => { ui.map = !ui.map; };
+$('btn-panel').onclick = () => { $('right').classList.toggle('open'); };
+$('tele').addEventListener('click', () => $('tele').classList.toggle('full'));
+
+// touch mode: on for touch screens, and as soon as a finger touches anything (?touch forces it, for testing)
+const touchOn = () => document.documentElement.classList.add('touch');
+if (matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search)) touchOn();
+addEventListener('touchstart', touchOn, { passive: true, once: true });
 $('btn-menu').onclick = flightMenu;
 $('w-down').onclick = () => setWarp(simState.warp - 1);
 $('w-up').onclick = () => setWarp(simState.warp + 1);
@@ -671,7 +703,9 @@ document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
   if (go === 'help') helpDialog();
 }));
 $('ed-back').onclick = () => { ed.name = $('ed-name').value.trim() || 'Untitled'; game.lastDesign = { name: ed.name, parts: saveSpec(ed.parts) }; showScreen('center'); };
-$('ed-new').onclick = () => { ed.parts = []; ed.name = 'Untitled'; $('ed-name').value = ed.name; ed.sel = -1; edRefresh(); };
+$('ed-new').onclick = () => { edPush(); ed.zoom = 1; ed.pan = [0, 0]; ed.parts = []; ed.name = 'Untitled'; $('ed-name').value = ed.name; ed.sel = -1; edRefresh(); };
+$('ed-undo').onclick = edUndo;
+$('ed-redo').onclick = edRedo;
 $('ed-save').onclick = edSave;
 $('ed-launch').onclick = edLaunch;
 $('ed-open').onclick = () => {
@@ -683,7 +717,7 @@ $('ed-open').onclick = () => {
       const d = list[+x.dataset.open];
       const locked = d.parts.some((p) => { const id = Array.isArray(p) ? p[0] : p.id; return PART[id] && PART[id].tier > game.tier; });
       if (locked) { flash('Some parts of ' + d.name + ' are not researched yet.'); return; }
-      loadDesign(d); closeModal(); edRefresh();
+      edPush(); loadDesign(d); closeModal(); edRefresh();
     }));
     b.querySelectorAll('[data-del]').forEach((x) => (x.onclick = () => { game.designs = game.designs.filter((k) => k !== list[+x.dataset.del]); saveGame(); closeModal(); $('ed-open').click(); }));
   });
@@ -728,6 +762,7 @@ function flightFrame(dt, now) {
     v.closest = T && T.body === v.body && v.orbit && !v.orbit.degenerate ? closestApproach(v, T, game.t + 1, Math.min(v.orbit.period || 2e5, 2e5)) : null;
   }
   if (ui.map) drawMap(v); else drawFlight(v);
+  $('flight').classList.toggle('map', ui.map);
   soundFrame(v);
   if (now - ui.lastHud > 120) { ui.lastHud = now; hud(v); }
   if (now - ui.lastSave > 20000) { ui.lastSave = now; saveGame(); }

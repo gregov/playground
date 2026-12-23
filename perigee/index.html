@@ -56,6 +56,10 @@
     <div id="ed-sel"></div>
     <div id="ed-stats"></div>
     <div class="row">
+      <button type="button" id="ed-undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
+      <button type="button" id="ed-redo" title="Redo (Ctrl+Shift+Z)">&#8631; Redo</button>
+    </div>
+    <div class="row">
       <button type="button" id="ed-new">New</button>
       <button type="button" id="ed-open">Open</button>
       <button type="button" id="ed-save">Save</button>
@@ -65,7 +69,8 @@
       <button type="button" id="ed-launch" class="go">Launch</button>
     </div>
   </aside>
-  <p id="ed-hint">Pick a part, then a green point on the craft. Parts on a flank are mirrored. Del removes the selected part.</p>
+  <p id="ed-hint">Pick a part, then a green point on the craft (flank parts are mirrored). Click a part of the craft to select
+    it, then Remove or Del; right click removes at once. Ctrl+Z undoes.</p>
 </section>
 
 <!-- flight -->
@@ -80,6 +85,7 @@
     <span id="f-date"></span>
     <span class="grow"></span>
     <span id="f-funds" class="pill funds"></span>
+    <button type="button" id="btn-panel" class="icon" title="Flight computer and controls" aria-label="Flight computer and controls">&#9881;</button>
     <button type="button" id="btn-map" class="icon" title="Map (M)" aria-label="Map">&#9711;</button>
     <button type="button" id="btn-menu" class="icon" title="Menu (Esc)" aria-label="Menu">&#9776;</button>
     <button type="button" data-fullscreen class="icon"></button>
@@ -98,6 +104,12 @@
       <button type="button" data-hold="rotL" aria-label="Turn left">&#8634;</button>
       <button type="button" data-hold="rotR" aria-label="Turn right">&#8635;</button>
     </div>
+    <div class="pad rcs" aria-label="RCS translation">
+      <button type="button" data-hold="tUp" aria-label="RCS forward">&#8613;</button>
+      <button type="button" data-hold="tLeft" aria-label="RCS left">&#8612;</button>
+      <button type="button" data-hold="tRight" aria-label="RCS right">&#8614;</button>
+      <button type="button" data-hold="tDown" aria-label="RCS back">&#8615;</button>
+    </div>
     <div class="pad right">
       <button type="button" data-hold="thrUp" aria-label="More throttle">&#9650;</button>
       <button type="button" data-hold="thrDown" aria-label="Less throttle">&#9660;</button>
@@ -105,6 +117,9 @@
     </div>
   </div>
 </section>
+
+<!-- a phone held upright: the game wants it sideways -->
+<div id="turn"><p>&#8635;<br>Turn your phone sideways to fly.</p></div>
 
 <!-- dialogs -->
 <div id="modal" hidden>
@@ -138,6 +153,9 @@
       <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> move sideways with RCS, <kbd>G</kbd> legs, <kbd>U</kbd> unfold panels, dishes and drills,
       <kbd>C</kbd> arm parachutes.</li>
     <li><kbd>M</kbd> map, <kbd>,</kbd> <kbd>.</kbd> slower and faster time, <kbd>Esc</kbd> menu, wheel or pinch to zoom.</li>
+    <li>On a phone or tablet: the round buttons turn the craft and set the throttle, STAGE stages, the arrows move
+      it with RCS once RCS is on; &#9881; opens the flight computer and the controls, &#9711; the map; pinch to zoom.
+      In the assembly hall tap a part, then a green point; tap a part of the craft to select it for Remove.</li>
     <li>To orbit: fly up, lean east (right) from about 1 km, keep close to the green prograde mark, cut the engine when the
       apoapsis reaches 80 km, coast up, and burn prograde there until the periapsis is above 70 km.</li>
     <li>Coming home: burn retrograde to bring the periapsis to about 30 km, drop the engine, point the heat shield into
