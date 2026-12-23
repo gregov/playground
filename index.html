@@ -182,6 +182,10 @@ kbd {
 .creche h2 { font-family: Georgia, "Times New Roman", serif; }
 .creche h2 span { color: #ffd25e; }
 
+.pastorale { --accent: #f2c35b; }
+.pastorale h2 { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+.pastorale h2 span { color: #f2c35b; }
+
 /* ---------- Keyboard hint ---------- */
 .hint {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px;
@@ -207,7 +211,7 @@ kbd {
   <header>
     <p class="kicker">Playground</p>
     <h1>Pick a game</h1>
-    <p class="lede">Ten games, ready to play in the browser.</p>
+    <p class="lede">Eleven games, ready to play in the browser.</p>
   </header>
 
   <main>
@@ -460,6 +464,30 @@ kbd {
         </a>
       </li>
 
+      <!-- ============ La Pastorale des santons ============ -->
+      <li>
+        <a class="card pastorale" href="pastorale/index.html" aria-labelledby="pa-title" aria-describedby="pa-desc">
+          <div class="cover">
+            <!-- the game's cover picture -->
+            <img src="pastorale/cover.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
+          </div>
+          <div class="body">
+            <p class="genre">Christmas tale for children</p>
+            <h2 id="pa-title">La Pastorale <span>des santons</span></h2>
+            <p class="desc" id="pa-desc">The angel Boufar&egrave;u wakes a Proven&ccedil;al village: help the shepherd, the miller, the fishwife, Pistachi&eacute; and the others reach the cr&egrave;che in eight gentle steps. Every line is read aloud, nothing can be lost; made for a 7-year-old and a parent.</p>
+            <ul class="chips">
+              <li>Ages 6 and up</li>
+              <li>Mouse, touch or gamepad</li>
+              <li>Fran&ccedil;ais</li>
+              <li class="saved" id="pa-steps" hidden></li>
+            </ul>
+            <div class="go">
+              <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
+            </div>
+          </div>
+        </a>
+      </li>
+
     </ul>
   </main>
 
@@ -484,7 +512,7 @@ kbd {
     cards[next].focus();
   });
 
-  // Eight games keep progress in localStorage; show it on their cards when there is some.
+  // Nine games keep progress in localStorage; show it on their cards when there is some.
   const best = document.getElementById('nw-best');
   const built = document.getElementById('mt-built');
   const run = document.getElementById('rk-best');
@@ -493,8 +521,9 @@ kbd {
   const tides = document.getElementById('ma-round');
   const decay = document.getElementById('sd-cycle');
   const creche = document.getElementById('cr-steps');
+  const pastorale = document.getElementById('pa-steps');
   const showSaved = () => {
-    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0, steps = 0;
+    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0, steps = 0, santons = 0;
     try {
       score = +localStorage.getItem('neon-whiskers-best') || 0;
       chase = +localStorage.getItem('run-kitty-run-best') || 0;
@@ -520,6 +549,9 @@ kbd {
       // La Cr\u00e8che: the steps won so far, of nine
       const nativity = JSON.parse(localStorage.getItem('creche-progress') || 'null');
       if (nativity && typeof nativity === 'object') steps = Math.min(9, Object.values(nativity).filter(v => v > 0).length);
+      // La Pastorale: the steps done so far, of eight
+      const pasto = JSON.parse(localStorage.getItem('pastorale') || 'null');
+      if (pasto && typeof pasto === 'object') santons = Math.min(8, Object.values(pasto).filter(Boolean).length);
     } catch (e) { /* storage unavailable, or a broken save */ }
     best.hidden = !score;
     if (score) best.textContent = `Best ${score.toLocaleString('en-US')}`;
@@ -537,6 +569,8 @@ kbd {
     if (cycle) decay.textContent = `Cycle ${cycle} of ${cycles}`;
     creche.hidden = !steps;
     if (steps) creche.textContent = `${steps} of 9 steps`;
+    pastorale.hidden = !santons;
+    if (santons) pastorale.textContent = `${santons} of 8 steps`;
   };
   showSaved();
   addEventListener('pageshow', showSaved); // refresh after coming back from a game

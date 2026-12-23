@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Pastorale des santons</title>
+<meta name="description" content="Un conte de No&euml;l en Proven&ccedil;e pour les enfants : aide les santons &agrave; rejoindre la cr&egrave;che.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="La Pastorale des santons"></canvas>
+
+  <div id="hud">
+    <button type="button" id="btn-chemin" title="Retour au chemin" aria-label="Retour au chemin">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M6 10v10h4v-6h4v6h4V10"/></svg>
+    </button>
+    <button type="button" id="btn-musique" title="Musique" aria-label="Musique" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+    </button>
+    <button type="button" id="btn-voix" title="Lire les textes &agrave; voix haute" aria-label="Lire les textes &agrave; voix haute" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>
+    </button>
+    <button type="button" data-fullscreen></button>
+  </div>
+
+  <div id="titre" class="carte">
+    <h1>La Pastorale<br>des santons</h1>
+    <p class="sous">Un conte de No&euml;l en Proven&ccedil;e</p>
+    <button type="button" id="btn-jouer" class="gros" disabled>Chargement&hellip;</button>
+    <p class="parents">Pour les parents : 8 petites &eacute;tapes d'environ 3 minutes. On joue &agrave; la souris ou au doigt.
+      Les textes sont lus &agrave; voix haute : l'enfant peut jouer seul, mais c'est plus dr&ocirc;le &agrave; deux !</p>
+  </div>
+
+  <div id="fin" class="carte">
+    <h1>Bon Nouv&egrave; !</h1>
+    <p class="sous">Joyeux No&euml;l &agrave; toi et &agrave; toute ta famille.</p>
+    <button type="button" id="btn-rejouer" class="gros">Rejouer la pastorale</button>
+    <button type="button" id="btn-fin-chemin">Revoir le chemin</button>
+  </div>
+
+  <div id="dialogue">
+    <img id="dlg-portrait" alt="">
+    <div class="dlg-corps">
+      <p id="dlg-nom"></p>
+      <p id="dlg-texte"></p>
+    </div>
+    <button type="button" id="dlg-suite" aria-label="Suite">&#9654;</button>
+  </div>
+</div>
+
+<!-- Every word the game shows or says. The game reads them by id. -->
+<div id="textes" hidden>
+  <p id="nom-narr"></p>
+  <p id="nom-ange">L'ange Boufar&egrave;u</p>
+  <p id="nom-berger">Le berger</p>
+  <p id="nom-meunier">Le meunier</p>
+  <p id="nom-poissonniere">La poissonni&egrave;re</p>
+  <p id="nom-pistachie">Pistachi&eacute;</p>
+  <p id="nom-tambourinaire">Le tambourinaire</p>
+  <p id="nom-bartomieu">Bartomi&eacute;u</p>
+  <p id="nom-margarido">Margarido</p>
+  <p id="nom-ravi">Le Ravi</p>
+
+  <p id="chemin-titre">Le chemin de la cr&egrave;che</p>
+  <p id="chemin-aide">Touche une &eacute;tape pour la jouer.</p>
+  <p id="chemin-bloque">Il faut d'abord r&eacute;unir tous les santons !</p>
+  <p id="etape">&Eacute;tape</p>
+
+  <p id="titre-annonce">L'ange Boufar&egrave;u</p>
+  <p id="titre-berger">Les moutons du berger</p>
+  <p id="titre-meunier">La farine du meunier</p>
+  <p id="titre-poissonniere">Les poissons du port</p>
+  <p id="titre-pistachie">O&ugrave; est Pistachi&eacute; ?</p>
+  <p id="titre-tambourinaire">La musique du tambourinaire</p>
+  <p id="titre-bartomieu">Les lanternes de Bartomi&eacute;u</p>
+  <p id="titre-creche">La cr&egrave;che</p>
+
+  <p id="annonce-1" data-qui="narr">C'est la nuit de No&euml;l en Proven&ccedil;e. Tout le village dort&hellip;</p>
+  <p id="annonce-2" data-qui="ange">R&eacute;veillez-vous ! Je suis l'ange Boufar&egrave;u. Cette nuit, un enfant est n&eacute; dans une petite &eacute;table !</p>
+  <p id="annonce-3" data-qui="ange">Aide-moi : touche les petites &eacute;toiles qui scintillent pour r&eacute;veiller le village.</p>
+  <p id="annonce-fin" data-qui="ange">Merci ! Tout le monde peut suivre la grande &eacute;toile. En route pour la cr&egrave;che !</p>
+
+  <p id="berger-1" data-qui="berger">Bonsoir ! Je suis le berger. Je veux aller voir l'enfant, mais mes moutons se prom&egrave;nent partout !</p>
+  <p id="berger-2" data-qui="berger">Touche chaque mouton pour qu'il saute dans l'enclos.</p>
+  <p id="berger-fin" data-qui="berger">Bravo, tous mes moutons sont &agrave; l'abri ! Je viens avec toi.</p>
+
+  <p id="meunier-1" data-qui="meunier">Je suis le meunier. Je veux apporter de la farine pour faire du bon pain.</p>
+  <p id="meunier-2" data-qui="meunier">Les sacs tombent du ciel : d&eacute;place la charrette pour les attraper !</p>
+  <p id="meunier-fin" data-qui="meunier">Quelle belle r&eacute;colte ! Allons-y !</p>
+
+  <p id="poissonniere-1" data-qui="poissonniere">Je suis la poissonni&egrave;re du port. Je voudrais offrir mes plus beaux poissons.</p>
+  <p id="poissonniere-2" data-qui="poissonniere">Quand un poisson saute hors de l'eau, touche-le pour le mettre dans mon panier !</p>
+  <p id="poissonniere-fin" data-qui="poissonniere">Mon panier est plein ! Merci, mon petit.</p>
+
+  <p id="pistachie-1" data-qui="narr">Sur la place du village, on entend une petite voix qui tremble&hellip;</p>
+  <p id="pistachie-2" data-qui="pistachie">A&iuml; a&iuml; a&iuml; ! J'ai peur du noir ! Je me cache !</p>
+  <p id="pistachie-3" data-qui="narr">Pistachi&eacute; se cache derri&egrave;re un objet. Touche les objets pour le trouver !</p>
+  <p id="pistachie-trouve">Tu m'as trouv&eacute; !</p>
+  <p id="pistachie-rate">Pas ici !</p>
+  <p id="pistachie-fin" data-qui="pistachie">Avec toi, je n'ai plus peur. Je viens aussi !</p>
+
+  <p id="tambourinaire-1" data-qui="tambourinaire">Je suis le tambourinaire ! Avec mon galoubet et mon tambourin, je fais danser toute la Proven&ccedil;e.</p>
+  <p id="tambourinaire-2" data-qui="tambourinaire">&Eacute;coute bien ma musique, puis rejoue-la en touchant les m&ecirc;mes ronds.</p>
+  <p id="tambourinaire-ecoute">&Eacute;coute&hellip;</p>
+  <p id="tambourinaire-atoi">&Agrave; toi !</p>
+  <p id="tambourinaire-encore">On r&eacute;&eacute;coute !</p>
+  <p id="tambourinaire-fin" data-qui="tambourinaire">Quel musicien ! On va jouer pour l'enfant.</p>
+
+  <p id="bartomieu-1" data-qui="bartomieu">H&eacute; ! Je suis Bartomi&eacute;u, et voici ma femme Margarido, sur son &acirc;ne.</p>
+  <p id="bartomieu-2" data-qui="margarido">Il fait si noir qu'on ne voit plus le chemin !</p>
+  <p id="bartomieu-3" data-qui="bartomieu">Allume les lanternes dans l'ordre : 1, 2, 3&hellip; jusqu'&agrave; la cr&egrave;che !</p>
+  <p id="bartomieu-cherche">Cherche le</p>
+  <p id="bartomieu-fin" data-qui="margarido">Enfin, on voit le chemin ! Avance, Bartomi&eacute;u !</p>
+
+  <p id="creche-1" data-qui="narr">Voici l'&eacute;table. Joseph, Marie et le petit J&eacute;sus sont l&agrave;, avec le b&oelig;uf et l'&acirc;ne.</p>
+  <p id="creche-2" data-qui="narr">Touche chaque santon pour l'installer dans la cr&egrave;che.</p>
+  <p id="creche-3" data-qui="ravi">Oh ! Qu'es aqu&ograve; ? Que c'est beau ! Je suis le Ravi, et je suis ravi !</p>
+  <p id="creche-4" data-qui="ange">Tous les santons sont r&eacute;unis. Bon Nouv&egrave; ! Joyeux No&euml;l !</p>
+
+  <p id="bravo">Bravo !|Super !|Bien jou&eacute; !|Encore !|G&eacute;nial !|Oh oui !</p>
+</div>
+
+<script src="../fullscreen.js"></script>
+<script src="../gamepad.js" data-pointer></script>
+<script src="js/moteur.js"></script>
+<script src="js/etapes.js"></script>
+</body>
+</html>
