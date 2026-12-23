@@ -17,7 +17,9 @@ function to_title() {
 }
 
 function to_ship() {
-  ship_ui_open(camp);
+  const first = !guide_seen();
+  if (first) guide_mark_seen();
+  ship_ui_open(camp, first);
   screen = S_SHIP;
   music_play(MUSIC_SHIP);
 }

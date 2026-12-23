@@ -3,15 +3,16 @@
  * left, the log on the right and the action bar at the bottom: three things every crew member can do, the cards in
  * hand, and the extraction when someone stands on the dock.
  *
- * Keys: Left and Right along the bar, Enter to pick; then the arrows aim (up is north, the top right of the screen) or
- * move the cursor, Enter to do it, Backspace to go back. [ and ] change crew member, L looks around, E ends the turn. */
+ * Keys: Left and Right along the bar (held, it runs on; past either end, round to the other), the hovered action's aim
+ * shown on the map, Enter to pick; then the arrows aim (up is north, the top right of the screen) or move the cursor,
+ * Enter to do it, Backspace to go back. [ and ] change crew member, L looks around, E ends the turn. */
 
 const MODE_BAR = 0, MODE_TILE = 1, MODE_DIR = 2, MODE_LOOK = 3, MODE_EXTRACT = 4, MODE_PAUSE = 5, MODE_RESULT = 6;
 const BI_MOVE = 0, BI_ROLE = 1, BI_USE = 2, BI_CARD = 3, BI_EXTRACT = 4;
 
 const bt = {
   B: null, sel: 0, mode: MODE_BAR, bar_at: 0, cx: 0, cy: 0, aim: 0, pause_at: 0,
-  bar: [], note: '', note_t: 0, clock_t0: 0, busy: 0, end_armed: false,
+  bar: [], note: '', note_t: 0, clock_t0: 0, busy: 0, end_armed: false, hover_move: false, hover_aim: false,
   ax: [], ay: [], seen_units: 0,
   reach_d: [],
   fx: [],
@@ -79,7 +80,7 @@ function battle_ui_open(b) {
   bt.note = '';
   bt.note_t = 0;
   bt.busy = 0;
-  bt.end_armed = false;
+  bt.end_armed = bt.hover_move = bt.hover_aim = false;
   bt.seen_units = 0;
   bt.layer_ok = false;
   bt.clock_t0 = app_now();
@@ -238,6 +239,17 @@ function confirm_dir() {
   after_action();
 }
 
+/* what the hovered action would do, on the map before Enter: where Move reaches, which way the others aim */
+function hover() {
+  const B = bt.B, it = bt.bar[bt.bar_at], t = B.units[bt.sel];
+  bt.hover_move = it.kind === BI_MOVE && can_act(B, bt.sel, ACT_MOVE, DIR_NONE);
+  bt.hover_aim = (it.kind === BI_USE && t.ap >= 1) ||
+                 (it.kind === BI_ROLE && role_needs_dir(t.kind) && can_act(B, bt.sel, ACT_ROLE, DIR_NONE)) ||
+                 (it.kind === BI_CARD && CARDS[B.hand[it.index]].aim !== AIM_SELF && can_play(B, bt.sel, it.index, DIR_NONE));
+  if (bt.hover_move) reach(B, bt.sel, bt.reach_d);
+  if (bt.hover_aim) bt.aim = Math.trunc(t.facing / 2);
+}
+
 function dpad_cursor() {
   const B = bt.B;
   if (app.pressed[BTN_UP]) bt.cy--;
@@ -325,8 +337,8 @@ function battle_ui_step(dt) {
 
   switch (bt.mode) {
   case MODE_BAR:
-    if (app.pressed[BTN_LEFT] && bt.bar_at > 0) bt.bar_at--, sfx(SFX_CLICK);
-    if (app.pressed[BTN_RIGHT] && bt.bar_at < bt.bar.length - 1) bt.bar_at++, sfx(SFX_CLICK);
+    if (app.repeat[BTN_LEFT]) bt.bar_at = (bt.bar_at + bt.bar.length - 1) % bt.bar.length, sfx(SFX_CLICK);
+    if (app.repeat[BTN_RIGHT]) bt.bar_at = (bt.bar_at + 1) % bt.bar.length, sfx(SFX_CLICK);
     if (app.pressed[BTN_L1]) pick_crew(-1), sfx(SFX_CLICK);
     if (app.pressed[BTN_R1]) pick_crew(1), sfx(SFX_CLICK);
     if (app.pressed[BTN_A]) choose();
@@ -367,6 +379,8 @@ function battle_ui_step(dt) {
     if (app.pressed[BTN_A]) { extract(B); take_flashes(); bt.mode = MODE_BAR; after_action(); }
     break;
   }
+  /* the bar as it is after this frame's action, so the preview is of the item now hovered */
+  if (bt.mode === MODE_BAR) build_bar(), hover();
   return 0;
 }
 
@@ -546,12 +560,12 @@ function draw_world() {
 function draw_floor_marks() {
   const B = bt.B, now = app_now() - bt.clock_t0;
   const pulse = 0.55 + 0.35 * Math.sin(now * 5);
-  /* where the move can go */
-  if (bt.mode === MODE_TILE) {
+  /* where the move can go, fainter while only hovered */
+  if (bt.mode === MODE_TILE || (bt.mode === MODE_BAR && bt.hover_move)) {
     for (let y = 0; y < B.h; y++)
       for (let x = 0; x < B.w; x++)
         if (bt.reach_d[y][x] > 0) {
-          g.fillStyle = hexa(C_CYAN, 0.22);
+          g.fillStyle = hexa(C_CYAN, bt.mode === MODE_TILE ? 0.22 : 0.12);
           diamond(x, y, 0.1);
           g.fill();
         }
@@ -610,9 +624,9 @@ function draw_threats() {
     const [x1, y1] = center(t.x + DX[d] * 0.8, t.y + DY[d] * 0.8);
     arrow(x0, y0 + 4, x1, y1 + 4, C_CYAN, 3, 0.9);
   }
-  /* the aim being chosen */
-  if (bt.mode === MODE_DIR) {
-    const it = bt.bar[bt.bar_at], u = bt.sel;
+  /* the aim being chosen, fainter while only hovered */
+  if (bt.mode === MODE_DIR || (bt.mode === MODE_BAR && bt.hover_aim)) {
+    const it = bt.bar[bt.bar_at], u = bt.sel, a = bt.mode === MODE_DIR ? 1 : 0.5;
     const line = it.kind === BI_CARD && CARDS[B.hand[it.index]].aim === AIM_LINE;
     if (line) {
       const card = B.hand[it.index];
@@ -620,10 +634,10 @@ function draw_threats() {
         const [x0, y0] = center(bt.ax[u], bt.ay[u]);
         const n = card === C_CUTTER ? cutter_range(B) : 3;
         const [x1, y1] = center(B.units[u].x + DX[bt.aim] * n, B.units[u].y + DY[bt.aim] * n);
-        arrow(x0, y0 - 10, x1, y1 - 10, card === C_COOLANT ? C_CYAN : C_AMBER, 4, 0.9);
-      } else shot_line(u, bt.aim, C_AMBER, 0.95);
+        arrow(x0, y0 - 10, x1, y1 - 10, card === C_COOLANT ? C_CYAN : C_AMBER, 4, 0.9 * a);
+      } else shot_line(u, bt.aim, C_AMBER, 0.95 * a);
     } else {
-      g.strokeStyle = hexa(C_AMBER);
+      g.strokeStyle = hexa(C_AMBER, a);
       g.lineWidth = 3;
       diamond(B.units[u].x + DX[bt.aim], B.units[u].y + DY[bt.aim], 0.08);
       g.stroke();

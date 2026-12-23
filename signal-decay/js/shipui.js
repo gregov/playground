@@ -3,21 +3,43 @@
  * the techs work at, the crew roster (the squad, recruits, the memorial), the lab, the deck (purge, buy at the
  * workshop), and the sector map to launch the next mission from. */
 
-const VIEW_BOARD = 0, VIEW_SECTORS = 1, VIEW_DECK = 2, VIEW_PAUSE = 3, VIEW_CREW = 4, VIEW_RECRUIT = 5, VIEW_LAB = 6;
+const VIEW_BOARD = 0, VIEW_SECTORS = 1, VIEW_DECK = 2, VIEW_PAUSE = 3, VIEW_CREW = 4, VIEW_RECRUIT = 5, VIEW_LAB = 6, VIEW_GUIDE = 7;
 const SB_CREW = 0, SB_LAB = 1, SB_DECK = 2, SB_LAUNCH = 3, SB_SIGNAL = 4, NUM_BUTTONS = 5;
 const SHIP_STAY = 0, SHIP_LAUNCH = 1, SHIP_WON = 2, SHIP_TITLE = 3;
 const ROLES = ['engineer', 'breaker', 'medic'];
 
 const sh = {
   C: null, view: VIEW_BOARD, row: 1, col: 0, sector_at: 0, deck_at: 0, pause_at: 0, crew_at: 0, recruit_at: 0,
-  lab_at: 0, note: '', note_t: 0, clock0: 0,
+  lab_at: 0, guide_at: 0, note: '', note_t: 0, clock0: 0,
 };
+
+/* the guide to the ship: each step lights one part of the board, the rest dimmed */
+const GUIDE = [
+  { x: 10, y: 10, w: 1260, h: 52, title: 'Your goal',
+    text: 'Get the signal home. Build 6 signal, then send it from a working Comms Relay before the last cycle runs out. This bar ' +
+          'counts the cycles, scrap, fuel, power, signal, free techs and data cores.' },
+  { x: 14, y: 78, w: 1252, h: 222, title: 'Modules',
+    text: "The ship's eight bays. Enter repairs one that is offline (scrap, sometimes fuel), or switches its power. Each powered module " +
+          'takes 1 power; the Solar Array and the Reactor make it. A red frame: the next debris wave hits that one.' },
+  { x: 14, y: 310, w: 762, h: 182, title: 'Stations',
+    text: 'Enter puts a free tech on a station, or takes them off. Reactor Maintenance: +1 power. Comms Relay: +1 signal a cycle while ' +
+          'the relay works. Medbay: the most wounded heals. Hull Patching: stops the next debris wave.' },
+  { x: 784, y: 310, w: 492, h: 182, title: 'The menu',
+    text: 'Crew: who goes on missions. Lab: research with free techs. Deck: purge cards, buy at the workshop. Launch: board a ' +
+          'sector. Send the signal: the end, once it is strong enough. The panel beside says more about the one picked.' },
+  { x: 14, y: 494, w: 1262, h: 202, title: 'Log and squad',
+    text: 'What happened last cycle, and the squad that boards the next mission: their health, and the blueprints found so far.' },
+  { x: 787, y: 415, w: 206, h: 36, title: 'What to do first',
+    text: 'Launch a mission: the squad brings back scrap, fuel and data. Each mission takes one cycle, then the debris wave comes. ' +
+          'Between missions, power up the ship, repair the Comms Relay and put a tech on its station.' },
+];
 
 function sh_say_note(s) { sh.note = s; sh.note_t = 3; }
 
-function ship_ui_open(c) {
+function ship_ui_open(c, guide) {
   sh.C = c;
-  sh.view = VIEW_BOARD;
+  sh.view = guide ? VIEW_GUIDE : VIEW_BOARD;
+  sh.guide_at = 0;
   sh.row = 1;
   sh.col = 4 + SB_LAUNCH;
   sh.note = '';
@@ -28,7 +50,28 @@ function ship_ui_open(c) {
 }
 
 /* ------------------------------------------------------------------ input */
-function row_len(r) { return r === 0 ? NUM_MODULES : NUM_STATIONS + NUM_BUTTONS; }
+/* The modules are a row, the stations a row below them, the buttons a column right of the stations (row 1, from col
+ * NUM_STATIONS on): the arrows go to what is drawn in that direction. */
+function board_move(P) {
+  const CREW = NUM_STATIONS + SB_CREW, last = NUM_STATIONS + NUM_BUTTONS - 1;
+  const below = [0, 1, 2, 2, 3, CREW, CREW, CREW], above = [0, 1, 3, 4];
+  let r = sh.row, c = sh.col;
+  const button = sh.row === 1 && sh.col >= NUM_STATIONS;
+  if (P[BTN_UP]) {
+    if (c === CREW && button) r = 0, c = M_COMMS;
+    else if (button) c--;
+    else if (sh.row === 1) r = 0, c = above[c];
+  } else if (P[BTN_DOWN]) {
+    if (sh.row === 0) r = 1, c = below[c];
+    else if (button && c < last) c++;
+  } else if (P[BTN_LEFT]) {
+    if (button) c = NUM_STATIONS - 1;
+    else if (c > 0) c--;
+  } else if (P[BTN_RIGHT]) {
+    if (sh.row === 0 ? c < NUM_MODULES - 1 : c < NUM_STATIONS) c++;
+  }
+  if (r !== sh.row || c !== sh.col) sh.row = r, sh.col = c, sfx(SFX_CLICK);
+}
 
 function board_pick() {
   const C = sh.C, why = { text: '' };
@@ -76,12 +119,9 @@ function ship_ui_step(dt, out) {
   if (C.won) return SHIP_WON;
   switch (sh.view) {
   case VIEW_BOARD:
-    if (P[BTN_UP] && sh.row > 0) sh.row--, sh.col = Math.trunc(sh.col * NUM_MODULES / row_len(1)), sfx(SFX_CLICK);
-    if (P[BTN_DOWN] && sh.row < 1) sh.row++, sh.col = Math.trunc(sh.col * row_len(1) / NUM_MODULES), sfx(SFX_CLICK);
-    if (sh.col >= row_len(sh.row)) sh.col = row_len(sh.row) - 1;
-    if (P[BTN_LEFT] && sh.col > 0) sh.col--, sfx(SFX_CLICK);
-    if (P[BTN_RIGHT] && sh.col < row_len(sh.row) - 1) sh.col++, sfx(SFX_CLICK);
+    board_move(P);
     if (P[BTN_A]) board_pick();
+    if (P[BTN_Y]) sh.view = VIEW_GUIDE, sh.guide_at = 0, sfx(SFX_CLICK);
     if (P[BTN_START]) sh.view = VIEW_PAUSE, sh.pause_at = 0, sfx(SFX_CLICK);
     if (C.won) return SHIP_WON;
     break;
@@ -159,14 +199,22 @@ function ship_ui_step(dt, out) {
     break;
   case VIEW_PAUSE:
     if (P[BTN_UP] && sh.pause_at > 0) sh.pause_at--, sfx(SFX_CLICK);
-    if (P[BTN_DOWN] && sh.pause_at < 1) sh.pause_at++, sfx(SFX_CLICK);
+    if (P[BTN_DOWN] && sh.pause_at < 2) sh.pause_at++, sfx(SFX_CLICK);
     if (P[BTN_B] || P[BTN_START]) sh.view = VIEW_BOARD, sfx(SFX_BACK);
     if (P[BTN_A]) {
       sfx(SFX_CLICK);
-      if (sh.pause_at === 1) return SHIP_TITLE;
-      sh.view = VIEW_BOARD;
+      if (sh.pause_at === 2) return SHIP_TITLE;
+      sh.view = sh.pause_at === 1 ? VIEW_GUIDE : VIEW_BOARD;
+      sh.guide_at = 0;
     }
     break;
+  case VIEW_GUIDE: {
+    const last = GUIDE.length - 1;
+    if (P[BTN_START] || (P[BTN_A] && sh.guide_at === last)) sh.view = VIEW_BOARD, sfx(SFX_BACK);
+    else if ((P[BTN_A] || P[BTN_RIGHT]) && sh.guide_at < last) sh.guide_at++, sfx(SFX_CLICK);
+    else if ((P[BTN_B] || P[BTN_LEFT]) && sh.guide_at > 0) sh.guide_at--, sfx(SFX_CLICK);
+    break;
+  }
   }
   return SHIP_STAY;
 }
@@ -476,6 +524,22 @@ function draw_lab() {
   ui_wrap('Data cores come from hacked terminals and cracked vaults; relics hold one each.', 850, 330, 370, 11, 14, C_DIM);
 }
 
+function draw_guide() {
+  const s = GUIDE[sh.guide_at];
+  g.fillStyle = hexa(C_VOID, 0.75);
+  g.fillRect(0, 0, 1280, s.y);
+  g.fillRect(0, s.y + s.h, 1280, 720 - s.y - s.h);
+  g.fillRect(0, s.y, s.x, s.h);
+  g.fillRect(s.x + s.w, s.y, 1280 - s.x - s.w, s.h);
+  ui_frame(s.x, s.y, s.w, s.h, C_AMBER, 3);
+  /* the text away from the part it is about */
+  const y = s.y > 300 ? 90 : 470;
+  ui_panel(340, y, 600, 140, 0.97);
+  ui_bold(s.title, 360, y + 24, 18, C_AMBER, ALIGN_LEFT);
+  ui_text(`Guide to the ship  ${sh.guide_at + 1}/${GUIDE.length}`, 920, y + 24, 12, C_DIM, ALIGN_RIGHT);
+  ui_wrap(s.text, 360, y + 54, 560, 14, 18, C_TEXT);
+}
+
 function ship_ui_draw() {
   if (sh.view === VIEW_SECTORS) {
     bg_draw(BG_SECTORS);
@@ -502,15 +566,19 @@ function ship_ui_draw() {
   } else if (sh.view === VIEW_LAB) {
     draw_lab();
     ui_hint('Up/Down: project   Enter: study it   Left/Right: techs in the lab   Backspace: back');
-  } else ui_hint('Arrows: choose   Enter: repair, power, staff, open   Esc: menu');
+  } else if (sh.view === VIEW_GUIDE) {
+    draw_guide();
+    ui_hint(sh.guide_at === GUIDE.length - 1 ? 'Enter: close   Backspace/Left: back   Esc: close' :
+            'Enter/Right: next   Backspace/Left: back   Esc: close');
+  } else ui_hint('Arrows: choose   Enter: repair, power, staff, open   E: guide   Esc: menu');
   if (sh.view === VIEW_PAUSE) {
     g.fillStyle = hexa(C_VOID, 0.7);
     g.fillRect(0, 0, 1280, 720);
-    ui_panel(440, 260, 400, 160, 0.97);
-    const items = ['Resume', 'Save and quit to the title'];
-    for (let i = 0; i < 2; i++) {
-      if (i === sh.pause_at) { g.fillStyle = hexa(C_AMBER, 0.2); g.fillRect(460, 300 + i * 44, 360, 34); }
-      ui_text(items[i], 640, 317 + i * 44, 15, i === sh.pause_at ? C_AMBER : C_TEXT, ALIGN_CENTER);
+    ui_panel(440, 250, 400, 190, 0.97);
+    const items = ['Resume', 'Guide to the ship', 'Save and quit to the title'];
+    for (let i = 0; i < 3; i++) {
+      if (i === sh.pause_at) { g.fillStyle = hexa(C_AMBER, 0.2); g.fillRect(460, 290 + i * 44, 360, 34); }
+      ui_text(items[i], 640, 307 + i * 44, 15, i === sh.pause_at ? C_AMBER : C_TEXT, ALIGN_CENTER);
     }
   }
   if (sh.note_t > 0) { ui_panel(340, 452, 600, 34, 0.92); ui_text(sh.note, 640, 469, 14, C_AMBER, ALIGN_CENTER); }

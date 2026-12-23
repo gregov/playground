@@ -1,8 +1,10 @@
 'use strict';
 /* Signal Decay: the campaign in the browser's localStorage, as JSON, written between missions (a port of save.c). A save
- * from a build whose campaign is laid out differently, or a damaged one, is refused with a message, not misread. */
+ * from a build whose campaign is laid out differently, or a damaged one, is refused with a message, not misread. The
+ * settings have a key of their own: a new campaign keeps them. */
 
 const SAVE_KEY = 'signal-decay.save';
+const GUIDE_KEY = 'signal-decay.guide';
 
 function save_campaign(c) {
     try {
@@ -74,5 +76,22 @@ function delete_save() {
         localStorage.removeItem(SAVE_KEY);
     } catch (e) {
         console.warn(`${SAVE_KEY}: could not delete: ${e}`);
+    }
+}
+
+/* the guide to the ship opens by itself only until then */
+function guide_seen() {
+    try {
+        return localStorage.getItem(GUIDE_KEY) === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
+function guide_mark_seen() {
+    try {
+        localStorage.setItem(GUIDE_KEY, '1');
+    } catch (e) {
+        console.warn(`${GUIDE_KEY}: could not save: ${e}`);
     }
 }
