@@ -211,6 +211,20 @@ const Son = {
 };
 
 // ------------------------------------------------------------------ voice
+/* No speech voice has a Provencal accent, so the spoken text is respelled to fake one; the screen keeps the real
+   text. Two traits of the Midi: a nasal vowel at the end of a word ends in a "g" ("pain" -> "paingue"), and the
+   mute final e is said ("petite" -> "petiteu"). Verbs in -ent are left alone: their ending stays silent. */
+const NASALE = /^(.*?(?:an|en|in|un|on))(?:s|t|ts|d|ds|c)?$/i;
+const MUET = /^(.*(?:[^aeiouy\u00e0\u00e2\u00e8-\u00ef\u00f4\u00f9\u00fb\u00fc]|qu|gu))es?$/i;
+function accent(text) {
+  return text.replace(/[\p{L}]+/gu, w => {
+    if (NASALE.test(w) && !/ent$/i.test(w)) return w.replace(NASALE, '$1gue');
+    const muet = w.endsWith('s') ? w.length > 3 : w.length > 2;
+    if (muet && w.toLowerCase() !== 'que' && MUET.test(w)) return w.replace(MUET, '$1eu');
+    return w;
+  });
+}
+
 const Voix = {
   on: localStorage.getItem('pastorale-voix') !== 'non',
   voice: null,
@@ -223,7 +237,7 @@ const Voix = {
   dire(text) {
     if (!this.on || !window.speechSynthesis) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(accent(text));
     u.lang = 'fr-FR';
     if (this.voice) u.voice = this.voice;
     u.rate = 0.95;
