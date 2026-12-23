@@ -68,7 +68,9 @@ input[type=number] { width: 90px; }
 .pitem.held { background: #2b5a8a; }
 #ed-side { position: absolute; right: 0; top: 0; bottom: 0; width: 290px; background: rgba(9, 13, 22, 0.92);
   border-left: 1px solid #263248; padding: 10px; overflow-y: auto; touch-action: pan-y; }
-#ed-name { width: 100%; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.name-row { display: flex; gap: 6px; margin-bottom: 8px; }
+#ed-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; }
+#ed-dice { font-size: 18px; }
 #ed-sel { background: #121a29; border-radius: 6px; padding: 8px; margin-bottom: 8px; font-size: 13px; }
 #ed-sel:empty { display: none; }
 #ed-stats table, #tele table { width: 100%; border-collapse: collapse; font-size: 13px; }

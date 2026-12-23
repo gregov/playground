@@ -393,3 +393,41 @@ function edLaunch() {
   saveGame();
   showScreen('flight');
 }
+
+// ---------- funny names for the craft ----------
+
+const NAME_BITS = {
+  adj: ['Wobbly', 'Mostly Round', 'Ambitious', 'Slightly Singed', 'Unflappable', 'Overconfident', 'Sleepy', 'Polite',
+    'Glorious', 'Questionable', 'Very Brave', 'Reasonably Safe', 'Sparkly', 'Grumpy', 'Lucky', 'Hopeful', 'Sideways',
+    'Tiny', 'Majestic', 'Bouncy', 'Rusty', 'Fearless', 'Peculiar', 'Optimistic', 'Noisy', 'Untested'],
+  noun: ['Teapot', 'Pickle', 'Biscuit', 'Hedgehog', 'Toaster', 'Pancake', 'Walrus', 'Potato', 'Dumpling', 'Noodle',
+    'Comet', 'Kettle', 'Penguin', 'Waffle', 'Muffin', 'Badger', 'Lighthouse', 'Accordion', 'Turnip', 'Goose',
+    'Sardine', 'Trombone', 'Cabbage', 'Pebble', 'Llama', 'Doughnut'],
+  verb: ['Goes Up', 'Probably Lands', 'Escapes Gravity', 'Visits Lumen', 'Tries Again', 'Holds Together',
+    'Finds the Moon', 'Comes Home', 'Misses the Sea', 'Reaches Orbit'],
+  title: ['Sir', 'Lady', 'Captain', 'Professor', 'Auntie', 'Grandpa', 'Little', 'Big', 'Old', 'Admiral'],
+};
+
+const plural = (w) => ({ Goose: 'Geese', Walrus: 'Walruses', Potato: 'Potatoes' }[w] || w + 's');
+
+function funnyName() {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const mk = Math.random() < 0.35 ? ' Mk ' + ['I', 'II', 'III', 'IV', 'V', 'IX', 'XII'][Math.floor(Math.random() * 7)] : '';
+  const forms = [
+    () => 'The ' + pick(NAME_BITS.adj) + ' ' + pick(NAME_BITS.noun),
+    () => pick(NAME_BITS.adj) + ' ' + pick(NAME_BITS.noun) + mk,
+    () => pick(NAME_BITS.title) + ' ' + pick(NAME_BITS.noun) + mk,
+    () => pick(NAME_BITS.noun) + ' ' + pick(NAME_BITS.verb),
+    () => pick(NAME_BITS.noun) + ' of ' + plural(pick(NAME_BITS.noun)),
+  ];
+  let name;
+  do name = pick(forms)(); while (name === ed.name || name.length > 40);
+  return name;
+}
+
+document.getElementById('ed-dice').onclick = (e) => {
+  ed.name = funnyName();
+  document.getElementById('ed-name').value = ed.name;
+  sound('click');
+  e.currentTarget.blur();
+};
