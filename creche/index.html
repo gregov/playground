@@ -27,7 +27,6 @@ button:disabled{opacity:.45;cursor:default;border-color:transparent}
 canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;touch-action:none;background:#0b1d28}
 .card{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,540px);background:rgba(13,33,46,.94);border:1px solid rgba(255,210,94,.4);border-radius:16px;padding:18px 22px;text-align:center}
 .card.on{display:block}
-.card.low{top:auto;bottom:14px;transform:translateX(-50%)}
 .card h2{margin:0 0 6px;font:700 clamp(22px,2.8vw,32px)/1.15 Cinzel,Georgia,serif;color:var(--gold)}
 .card p{margin:6px 0}
 .keys{color:var(--mute);font-size:15px}
@@ -58,7 +57,7 @@ body.touch[data-mode=play] #pad[data-p=none]{display:none}
 .dirs [data-k=R]{grid-column:3;grid-row:2}
 #pad .jump{width:120px;height:120px;border-radius:50%;background:var(--red);font-size:18px;font-weight:800}
 #pad[data-p=jump] .dirs,#pad[data-p=dpad] .jump,#pad[data-p=lr] .jump,#pad[data-p=lr] [data-k=U],#pad[data-p=lr] [data-k=D]{visibility:hidden}
-@media (max-width:700px){.card,.card.low{position:static;transform:none;width:auto;margin:12px 0 0}}
+@media (max-width:700px){.card{position:static;transform:none;width:auto;margin:12px 0 0}}
 </style>
 </head>
 <body data-mode="hub">
@@ -94,7 +93,7 @@ body.touch[data-mode=play] #pad[data-p=none]{display:none}
 
   <section class="card" id="intro-ruelles" data-unlock="L'&eacute;table et le b&oelig;uf apparaissent.">
     <h2>Les ruelles de Bethl&eacute;em</h2>
-    <p>Toutes les auberges sont compl&egrave;tes. Guidez Joseph dans les ruelles sombres jusqu'&agrave; l'&eacute;table qui brille, en haut &agrave; droite.</p>
+    <p>Toutes les auberges sont compl&egrave;tes. Guidez Joseph dans les ruelles sombres et frappez aux auberges : apr&egrave;s trois refus, une porte vers l'&eacute;table appara&icirc;tra.</p>
     <p class="keys">Avancer : fl&egrave;ches ou croix de la manette, ou garder le doigt du c&ocirc;t&eacute; o&ugrave; aller.</p>
     <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
   </section>
@@ -108,7 +107,7 @@ body.touch[data-mode=play] #pad[data-p=none]{display:none}
 
   <section class="card" id="intro-annonce" data-unlock="L'ange vient chanter au-dessus de l'&eacute;table.">
     <h2>L'annonce aux bergers</h2>
-    <p>Un ange chante la bonne nouvelle aux bergers. &Eacute;coutez les cloches, puis rejouez la m&ecirc;me m&eacute;lodie.</p>
+    <p>Un ange chante la bonne nouvelle aux bergers : &laquo; Les anges dans nos campagnes &raquo;. Entre ses couplets, &eacute;coutez les cloches, puis rejouez la m&ecirc;me m&eacute;lodie.</p>
     <p class="keys">Cloches : fl&egrave;ches gauche, haut, droite et bas, ou toucher les cloches.</p>
     <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
   </section>
@@ -155,11 +154,6 @@ body.touch[data-mode=play] #pad[data-p=none]{display:none}
     <div class="row"><button class="main" type="button" data-primary data-act="resume">Reprendre</button><button type="button" data-act="again">Recommencer</button><button type="button" data-act="hub">Retour &agrave; la cr&egrave;che</button></div>
   </section>
 
-  <section class="card low" id="final">
-    <h2>Joyeux No&euml;l !</h2>
-    <p>Toute la cr&egrave;che est r&eacute;unie. Bonne soir&eacute;e et joyeuses f&ecirc;tes !</p>
-    <div class="row"><button class="main" type="button" data-primary data-act="final">Revoir la finale</button><button type="button" data-act="hub">Retour &agrave; la cr&egrave;che</button></div>
-  </section>
 </div>
 
 <nav id="steps">
@@ -216,6 +210,11 @@ const NAMES = ('marie marie_kneel joseph joseph_lantern donkey donkey_marie ox m
   'sheep_graze lamb villager_woman villager_man mage1 mage2 mage3 camel mage1_back mage2_back mage3_back star stable rock ' +
   'bush jar straw stone inn_door lantern bell_gold bell_red bell_blue bell_green window_dark window_lit child old_man ' +
   'bg_creche bg_route bg_porte bg_champ bg_etable').split(' ');
+// walk and flap frames, made from the stills by tools/anim.py: NAME_1 .. NAME_3 (frame 0 is NAME)
+const ANIM = ('donkey donkey_marie sheep lamb camel mage1_back mage2_back mage3_back joseph joseph_lantern shepherd ' +
+  'villager_man villager_woman child old_man angel').split(' ');
+for (const n of ANIM) for (const k of [1, 2, 3]) NAMES.push(n + '_' + k);
+const fr = ph => (Math.floor(ph / (Math.PI / 2)) % 4 + 4) % 4;   // the frame for a walk phase: a step every half turn
 const IMG = {};
 let loaded = 0;
 for (const n of NAMES) {
@@ -239,8 +238,10 @@ function ghostOf(n) {
   x.fillStyle = 'rgba(205,228,240,.17)'; x.fillRect(0, 0, c2.width, c2.height);
   return (GH[n] = c2);
 }
-// a picture of height h whose point (ax, ay), as fractions of its size, lands on (x, y); bottom centre by default
+// a picture of height h whose point (ax, ay), as fractions of its size, lands on (x, y); bottom centre by default;
+// o.f: its frame (1-3), when it has some
 function spr(n, x, y, h, o = {}) {
+  if (o.f && ok(n + '_' + o.f)) n += '_' + o.f;
   if (!ok(n)) return;
   const w = sw(n, h), ax = o.ax ?? .5, ay = o.ay ?? 1;
   g.save(); g.translate(x, y);
@@ -333,7 +334,7 @@ function creche(t, lit, ft) {
   ghost = !prog.etoile;
   if (!ghost) glow(480, sy, lit ? 140 : 90, '255,230,150', .45);
   spr('star', 480, sy, lit ? 110 : 90, {ax: .72, ay: .28});
-  ghost = !prog.annonce; spr('angel', 300, 225 + Math.sin(t * 1.5) * 5, 105);
+  ghost = !prog.annonce; spr('angel', 300, 225 + Math.sin(t * 1.5) * 5, 105, {f: fr(t * 5)});
   ghost = !prog.recensement;
   spr('old_man', 38, 455, 78); spr('villager_woman', 72, 452, 84); spr('child', 104, 458, 54); spr('villager_man', 138, 455, 84);
   ghost = !prog.ruelles; spr('stable', 480, 470, 300);
@@ -366,6 +367,18 @@ function creche(t, lit, ft) {
   g.globalAlpha = 1;
 }
 
+// the finale's words: they come down over the creche, stop a while, go on down and fade away
+function finalText(t) {
+  if (t < 0 || t > 11) return;
+  const y = t < 2.5 ? -60 + 230 * (1 - (1 - t / 2.5) ** 3) : 170 + (t - 2.5) * 14, a = clamp(Math.min(t * 2, (11 - t) / 2.5), 0, 1);
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 58px Cinzel, Georgia, serif';
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText('Joyeux No\u00ebl !', W / 2 + 3, y + 3);
+  g.fillStyle = '#ffd25e'; g.fillText('Joyeux No\u00ebl !', W / 2, y);
+  hudText('Toute la cr\u00e8che est r\u00e9unie. Bonne soir\u00e9e et joyeuses f\u00eates !', W / 2, y + 56, 'center', 22);
+  g.restore();
+}
+
 /* ---------- 1: the census ---------- */
 const TYPES = [
   {n: 'sheep', h: 62, label: 'moutons'}, {n: 'donkey', h: 96, label: '\u00e2nes'}, {n: 'camel', h: 150, label: 'chameaux'},
@@ -396,7 +409,7 @@ const recensement = {
       if (w.x < -200 || w.x > W + 200) continue;
       const bob = Math.abs(Math.sin(w.ph)) * 3;
       shadow(w.x, ROAD, sw(w.n, w.h) * .35);
-      spr(w.n, w.x, ROAD - bob, w.h, {rot: Math.sin(w.ph) * .02});
+      spr(w.n, w.x, ROAD - bob, w.h, {rot: Math.sin(w.ph) * .02, f: fr(w.ph)});
     }
     panel(16, 14, W - 32, 44);
     hudText(`Comptez les ${this.target.label} !`, 32, 36);
@@ -472,8 +485,8 @@ const route = {
     if (!(this.inv > 0 && Math.floor(this.t * 14) % 2)) {
       const y = GY + this.y;
       shadow(PX - 80, GY, 34); shadow(PX, GY, 56);
-      spr('joseph', PX - 82, y - Math.abs(Math.sin(this.ph)) * 3 + 2, 128, {flip: true});   // he faces left: turned to walk on
-      spr('donkey_marie', PX, y + 2 - Math.abs(Math.sin(this.ph * .5)) * 2, 136, {rot: this.y < 0 ? -.06 : Math.sin(this.ph) * .025});
+      spr('joseph', PX - 82, y - Math.abs(Math.sin(this.ph)) * 3 + 2, 128, {flip: true, f: fr(this.ph)});   // he faces left: turned to walk on
+      spr('donkey_marie', PX, y + 2 - Math.abs(Math.sin(this.ph * .5)) * 2, 136, {rot: this.y < 0 ? -.06 : Math.sin(this.ph) * .025, f: this.y < 0 ? 1 : fr(this.ph * .7)});
     }
     panel(16, 14, W - 32, 44);
     hudText(`Chutes : ${this.hits}`, 32, 36);
@@ -574,18 +587,26 @@ function hole(x, y, r) {
 const ruelles = {
   pad: 'dpad',
   init() {
-    Object.assign(this, {m: genMaze(), x: 0, y: MR - 1, mv: null, t: 0, steps: 0, msg: null});
+    Object.assign(this, {m: genMaze(), x: 0, y: MR - 1, mv: null, t: 0, steps: 0, msg: null, tried: new Set(), door: 0, open: 0});
     const ends = [];
     for (let y = 0; y < MR; y++) for (let x = 0; x < MC; x++) {
       const n = [N, E, S, WW].filter(b => this.m[y][x] & b).length;
       if (n === 3 && !(x === 0 && y === MR - 1) && !(x === MC - 1 && y === 0)) ends.push([x, y]);
     }
     this.inns = shuffle(ends).slice(0, 5).map(([x, y], i) => ({x, y, txt: INN[i % 4]}));
+    this.need = Math.min(3, this.inns.length);   // inns that say no before the stable's door shows
+    if (!this.need) this.door = .001;
     this.dots = Array.from({length: 160}, () => [MX + rnd(0, MC * CS), MY + rnd(0, MR * CS), rnd(1, 2.5)]);
   },
   update(dt) {
     this.t += dt;
     if (this.msg) this.msg.t -= dt;
+    if (this.door) this.door += dt;
+    if (this.open) {   // the door opens on the stable, then the step is won
+      this.open += dt;
+      if (this.open > 1.8) { const s = Math.round(this.t); finish(s < 60 ? 3 : s < 100 ? 2 : 1, `Temps : ${s} s \u00b7 Pas : ${this.steps}`); }
+      return;
+    }
     if (!this.mv) {
       let dx = 0, dy = 0;
       if (held.has('L')) dx = -1; else if (held.has('R')) dx = 1; else if (held.has('U')) dy = -1; else if (held.has('D')) dy = 1;
@@ -600,11 +621,12 @@ const ruelles = {
       if (this.mv.p >= 1) {
         this.x += this.mv.dx; this.y += this.mv.dy; this.mv = null;
         const inn = this.inns.find(i => i.x === this.x && i.y === this.y);
-        if (inn) { this.msg = {...inn, t: 1.8}; sfx('door'); }
-        if (this.x === MC - 1 && this.y === 0) {
-          const s = Math.round(this.t);
-          finish(s < 45 ? 3 : s < 80 ? 2 : 1, `Temps : ${s} s \u00b7 Pas : ${this.steps}`);
+        if (inn) {
+          this.msg = {...inn, t: 1.8}; sfx('door');
+          this.tried.add(inn);
+          if (!this.door && this.tried.size >= this.need) { this.door = .001; setTimeout(() => sfx('ding'), 500); }
         }
+        if (this.door && this.x === MC - 1 && this.y === 0) { this.open = .001; sfx('light'); }
       }
     }
   },
@@ -624,24 +646,31 @@ const ruelles = {
     g.fillStyle = 'rgba(0,0,0,.35)'; for (const s of segs) { const [a, b, w, h] = box(s, 8); g.fillRect(a, b, w, h); }
     g.fillStyle = '#c9ab7c'; for (const s of segs) { const [a, b, w, h] = box(s); g.fillRect(a, b, w, h); }
     g.fillStyle = '#e3cc9f'; for (const s of segs) { const [a, b, w, h] = box(s); g.fillRect(a + 3, b + 3, w - 6, h - 6); }
-    for (const i of this.inns) spr('inn_door', MX + i.x * CS + CS / 2, MY + i.y * CS + CS - 6, 46);
-    const gx = MX + (MC - 1) * CS + CS / 2;
-    spr('stable', gx, MY + CS - 4, 54);
+    for (const i of this.inns) spr('inn_door', MX + i.x * CS + CS / 2, MY + i.y * CS + CS - 6, 46, {alpha: this.tried.has(i) ? .5 : 1});
+    const gx = MX + (MC - 1) * CS + CS / 2, da = clamp(this.door / .8, 0, 1), oa = clamp(this.open / .8, 0, 1);
+    if (this.door) {   // the stable's door, and the stable once it opens
+      glow(gx, MY + CS / 2, 90, '255,225,140', (.55 + .2 * Math.sin(t * 4)) * da);
+      if (oa < 1) spr('inn_door', gx, MY + CS - 2, 56, {alpha: da * (1 - oa)});
+      if (oa > 0) spr('stable', gx, MY + CS - 4, 54 * (.6 + .4 * oa), {alpha: oa});
+    }
     const mv = this.mv, fx = this.x + (mv ? mv.dx * mv.p : 0), fy = this.y + (mv ? mv.dy * mv.p : 0);
     const px = MX + fx * CS + CS / 2, py = MY + fy * CS + CS * .84;
     const bob = mv ? Math.abs(Math.sin(this.t * 14)) * 2 : 0;
-    spr('donkey_marie', px + 8, py - bob, 48);
-    spr('joseph_lantern', px - 14, py + 2 - bob, 46);
+    const f = mv ? fr(this.t * 14) : 0;
+    spr('donkey_marie', px + 8, py - bob, 48, {f});
+    spr('joseph_lantern', px - 14, py + 2 - bob, 46, {f});
     dg.globalCompositeOperation = 'source-over';
     dg.clearRect(0, 0, W, H);
     dg.fillStyle = 'rgba(4,10,18,.86)'; dg.fillRect(0, 0, W, H);
     dg.globalCompositeOperation = 'destination-out';
     hole(px - 20, py - 26, 190);
-    hole(gx, MY + CS / 2, 120 + Math.sin(t * 3) * 8);
-    for (const i of this.inns) hole(MX + i.x * CS + CS / 2, MY + i.y * CS + CS / 2, 40);
+    if (this.door) hole(gx, MY + CS / 2, (60 + 60 * oa + Math.sin(t * 3) * 8) * da);
+    for (const i of this.inns) hole(MX + i.x * CS + CS / 2, MY + i.y * CS + CS / 2, this.tried.has(i) ? 28 : 40);
     g.drawImage(dk, 0, 0, W, H);
-    glow(gx, MY - 26, 40, '255,230,150', .5);
-    star8(gx, MY - 26, 12, '#ffe08a');
+    if (this.door) {
+      glow(gx, MY - 26, 40, '255,230,150', .5 * da);
+      g.globalAlpha = da; star8(gx, MY - 26, 14 + Math.sin(t * 4) * 2, '#ffe08a'); g.globalAlpha = 1;
+    }
     if (this.msg && this.msg.t > 0) {
       const bx = clamp(MX + this.msg.x * CS + CS / 2, 110, W - 110), by = MY + this.msg.y * CS - 6;
       g.font = '800 18px Nunito, system-ui, sans-serif';
@@ -650,7 +679,7 @@ const ruelles = {
       poly([bx - 8, by - 5, bx + 8, by - 5, bx, by + 6], '#fff8e8');
       g.fillStyle = '#5a1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.msg.txt, bx, by - 22);
     }
-    hudText("Trouvez l'\u00e9table qui brille", 24, 36);
+    hudText(this.open ? 'L\u2019\u00e9table !' : this.door ? 'Une porte s\u2019est ouverte : allez-y !' : `Frappez aux auberges : ${this.tried.size} / ${this.need}`, 24, 36);
     hudText(`${Math.floor(this.t)} s`, W - 24, 36, 'right');
   }
 };
@@ -658,12 +687,14 @@ const ruelles = {
 /* ---------- 5: straw for the manger ---------- */
 const paille = {
   pad: 'lr',
-  init() { Object.assign(this, {t: 0, x: W / 2, n: 0, need: 15, hits: 0, stun: 0, next: .8, items: []}); },
+  init() { Object.assign(this, {t: 0, x: W / 2, n: 0, need: 15, hits: 0, stun: 0, next: .8, items: [], ph: 0, dir: -1}); },
   update(dt) {
     this.t += dt; this.stun -= dt;
     let dx = (held.has('R') ? 1 : 0) - (held.has('L') ? 1 : 0);
     if (!dx && ptr.down && Math.abs(ptr.x - this.x) > 8) dx = Math.sign(ptr.x - this.x);
     if (this.stun <= 0) this.x = clamp(this.x + dx * 400 * dt, 70, W - 70);
+    this.ph = dx && this.stun <= 0 ? this.ph + dt * 14 : 0;
+    if (dx) this.dir = dx;
     this.next -= dt;
     if (this.next <= 0) {
       this.next = rnd(.6, 1.05);
@@ -686,7 +717,7 @@ const paille = {
     for (let i = 0; i < this.n; i++) spr('straw', 60 + (i % 5) * 22, 520 - (i / 5 | 0) * 26, 40, {rot: (i % 3 - 1) * .2});
     shadow(this.x, 512, 40);
     const flash = this.stun > 0 && Math.floor(this.t * 14) % 2;
-    if (!flash) spr('joseph', this.x, 514, 150);
+    if (!flash) spr('joseph', this.x, 514 - Math.abs(Math.sin(this.ph)) * 3, 150, {flip: this.dir > 0, f: fr(this.ph)});   // he faces left
     for (const it of this.items) spr(it.stone ? 'stone' : 'straw', it.x, it.y, it.stone ? 34 : 52, {ay: .5, rot: it.r * (it.stone ? 2 : .6)});
     panel(16, 14, W - 32, 44);
     hudText(`Paille : ${this.n} / ${this.need}`, 32, 36);
@@ -696,23 +727,33 @@ const paille = {
 };
 
 /* ---------- 6: the angel's song (repeat the bells) ---------- */
+// tuned to F major, the key of the angel's song
 const BELLS = [
   {n: 'bell_gold', k: 'L', f: 523.25, rgb: '255,215,110', key: '\u2190'},
-  {n: 'bell_red', k: 'U', f: 659.25, rgb: '255,120,110', key: '\u2191'},
-  {n: 'bell_blue', k: 'R', f: 783.99, rgb: '120,170,255', key: '\u2192'},
+  {n: 'bell_red', k: 'U', f: 698.46, rgb: '255,120,110', key: '\u2191'},
+  {n: 'bell_blue', k: 'R', f: 880, rgb: '120,170,255', key: '\u2192'},
   {n: 'bell_green', k: 'D', f: 1046.5, rgb: '130,220,140', key: '\u2193'}
 ];
 const BX = [270, 410, 550, 690], BY = 478;
+// before each of the first four melodies the angel sings a line of "Les anges dans nos campagnes", and the Gloria at the end
 const annonce = {
   pad: 'dpad',
   init() {
-    Object.assign(this, {t: 0, seq: [0, 1, 2].map(() => Math.random() * 4 | 0), phase: 'wait', pt: 1.2, i: 0, errors: 0, lit: [0, 0, 0, 0], msg: ''});
+    Object.assign(this, {t: 0, seq: [0, 1, 2].map(() => Math.random() * 4 | 0), phase: 'sing', pt: 0, line: 0, started: false, i: 0, errors: 0, lit: [0, 0, 0, 0], msg: '', lyric: ''});
   },
   ring(b) { this.lit[b] = .35; bellTone(BELLS[b].f); },
+  sing(notes, words) { this.pt = Math.max(2.5, playSong(notes, 132, false, .8, 'annonce')); this.started = true; this.lyric = words; },
   update(dt) {
     this.t += dt;
     this.lit = this.lit.map(v => Math.max(0, v - dt));
-    if (this.phase === 'wait') {
+    if (this.phase === 'sing' || this.phase === 'gloria') {
+      if (!this.started) this.phase === 'sing' ? this.sing(ANGES[this.line % 2], VERSES[this.line]) : this.sing(GLORIA, 'Gloria in excelsis Deo !');
+      this.pt -= dt;
+      if (this.pt > 0) return;
+      this.started = false; this.lyric = '';
+      if (this.phase === 'gloria') { finish(this.errors === 0 ? 3 : this.errors <= 2 ? 2 : 1, `Erreurs : ${this.errors}`); return; }
+      this.line++; this.phase = 'wait'; this.pt = .5;
+    } else if (this.phase === 'wait') {
       this.pt -= dt;
       if (this.pt <= 0) { this.phase = 'show'; this.i = 0; this.pt = .2; }
     } else if (this.phase === 'show') {
@@ -729,8 +770,10 @@ const annonce = {
         if (b === this.seq[this.i]) {
           this.i++;
           if (this.i === this.seq.length) {
-            if (this.seq.length === 7) { finish(this.errors === 0 ? 3 : this.errors <= 2 ? 2 : 1, `Erreurs : ${this.errors}`); return; }
-            this.seq.push(Math.random() * 4 | 0); this.phase = 'wait'; this.pt = 1.2; this.msg = 'Bravo !';
+            if (this.seq.length === 7) { this.phase = 'gloria'; this.pt = .8; return; }
+            this.seq.push(Math.random() * 4 | 0); this.msg = 'Bravo !';
+            if (this.line < VERSES.length) { this.phase = 'sing'; this.pt = 0; }
+            else { this.phase = 'wait'; this.pt = 1.2; }
           }
         } else { this.errors++; this.phase = 'wait'; this.pt = 1.4; this.msg = '\u00c9coutez encore...'; sfx('bump'); }
       }
@@ -740,9 +783,9 @@ const annonce = {
     bg('bg_creche', .25);
     spr('shepherd', 110, 520, 170); spr('shepherd_kneel', 860, 522, 125);
     spr('sheep', 190, 528, 60); spr('lamb', 790, 530, 48, {flip: true});
-    const sing = this.phase === 'show';
+    const sing = this.phase === 'show' || this.lyric;
     glow(480, 170, sing ? 200 : 140, '255,235,170', sing ? .45 : .28);
-    spr('angel', 480, 300 + Math.sin(t * 1.6) * 8, 210);
+    spr('angel', 480, 300 + Math.sin(t * 1.6) * 8, 210, {f: fr(t * (sing ? 12 : 5))});
     for (let b = 0; b < 4; b++) {
       const l = this.lit[b];
       if (l > 0) glow(BX[b], BY - 55, 110, BELLS[b].rgb, .9 * l / .35);
@@ -750,10 +793,11 @@ const annonce = {
       hudText(BELLS[b].key, BX[b], BY + 30, 'center', 24);
     }
     panel(16, 14, W - 32, 44);
-    hudText(`M\u00e9lodie ${this.seq.length - 2} / 5`, 32, 36);
-    const txt = this.phase === 'input' ? '\u00c0 vous !' : this.phase === 'show' ? 'L\u2019ange chante...' : this.msg;
+    hudText(`M\u00e9lodie ${Math.min(5, this.seq.length - 2)} / 5`, 32, 36);
+    const txt = this.phase === 'input' ? '\u00c0 vous !' : sing ? 'L\u2019ange chante...' : this.msg;
     hudText(txt, W / 2, 36, 'center');
     hudText(`Erreurs : ${this.errors}`, W - 32, 36, 'right');
+    if (this.lyric) { panel(W / 2 - 250, 72, 500, 48); hudText(`\u00ab ${this.lyric} \u00bb`, W / 2, 96, 'center', 24); }
   }
 };
 
@@ -830,10 +874,10 @@ const moutons = {
     const p = this.p;
     const ents = this.sh.map(s => ({y: s.y, f: () => {
       shadow(s.x, s.y + 14, 20);
-      if (Math.hypot(s.vx, s.vy) > 12) spr('sheep', s.x, s.y + 16 - Math.abs(Math.sin(s.ph)) * 2, 48, {flip: s.dir < 0});
+      if (Math.hypot(s.vx, s.vy) > 12) spr('sheep', s.x, s.y + 16 - Math.abs(Math.sin(s.ph)) * 2, 48, {flip: s.dir < 0, f: fr(s.ph)});
       else spr('sheep_graze', s.x, s.y + 16, 42, {flip: s.dir > 0});
     }}));
-    ents.push({y: p.y, f: () => { shadow(p.x, p.y + 18, 18); spr('shepherd', p.x, p.y + 20 - Math.abs(Math.sin(this.ph)) * 3, 82); }});
+    ents.push({y: p.y, f: () => { shadow(p.x, p.y + 18, 18); spr('shepherd', p.x, p.y + 20 - Math.abs(Math.sin(this.ph)) * 3, 82, {f: fr(this.ph)}); }});
     ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
     panel(300, 14, W - 316, 44);
     hudText(`Moutons dans l'enclos : ${this.n} / ${this.sh.length}`, 318, 36);
@@ -889,9 +933,9 @@ const etoile = {
     hill(450, 16, .004, sh * .9, '#7a5b3b');
     poly([W / 2 - 10, 70, W / 2 + 10, 70, W / 2, 84], this.on ? '#ffd25e' : '#8fa6ae');
     const bob = i => Math.abs(Math.sin(t * 3 + i * 1.3)) * 4;
-    spr('mage2_back', W / 2, 440 - bob(1), 160, {rot: Math.sin(t * 3 + 1) * .015});
-    spr('mage1_back', W / 2 - 220, 545 - bob(0), 220, {rot: Math.sin(t * 3) * .015});
-    spr('mage3_back', W / 2 + 220, 548 - bob(2), 220, {rot: Math.sin(t * 3 + 2) * .015});
+    spr('mage2_back', W / 2, 440 - bob(1), 160, {rot: Math.sin(t * 3 + 1) * .015, f: fr(t * 6 + 1.3)});
+    spr('mage1_back', W / 2 - 220, 545 - bob(0), 220, {rot: Math.sin(t * 3) * .015, f: fr(t * 6)});
+    spr('mage3_back', W / 2 + 220, 548 - bob(2), 220, {rot: Math.sin(t * 3 + 2) * .015, f: fr(t * 6 + 2.6)});
     panel(16, 14, W - 32, 44);
     hudText(this.on ? 'Cap sur l\u2019\u00e9toile !' : 'Retrouvez l\u2019\u00e9toile', 32, 36);
     bar(330, 36, W - 500, this.prog);
@@ -1015,23 +1059,65 @@ function sfx(k) {
     o.start(t); lf.start(t); o.stop(t + .6); lf.stop(t + .6);
   }
 }
-// "Douce nuit" (Stille Nacht, 1818, public domain): note and length in beats
-const NOTE = {C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46};
-const NUIT = 'G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1.5,G4 .5,E4 1,G4 1.5,F4 .5,D4 1,C4 6';
-function playMusic() {
+/* ---------- music: public-domain carols, notes and lengths in beats taken from the scores on Wikipedia ---------- */
+const STEP = {C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2};   // semitones from A
+const hz = k => 440 * 2 ** ((STEP[k[0]] + (k[1] === '#') - (k[1] === 'b') + 12 * (k[k.length - 1] - 4)) / 12);
+const tune = s => s.split(',').map(p => { const [k, d] = p.trim().split(' '); return [k === 'R' ? 0 : hz(k), +d]; });
+// "Douce nuit" (Stille Nacht, Gruber, 1818): the finale
+const NUIT = tune('G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1.5,G4 .5,E4 1,G4 1.5,F4 .5,D4 1,C4 6');
+// "Les anges dans nos campagnes" (French, 18th century), sung by the angel line by line
+const ANGES = [tune('A4 1,A4 1,A4 1,C5 1,C5 1.5,Bb4 .5,A4 2'), tune('A4 1,G4 1,A4 1,C5 1,A4 1.5,G4 .5,F4 2')];
+const GLORIA = tune('C5 2,D5 .5,C5 .5,Bb4 .5,A4 .5,Bb4 2,C5 .5,Bb4 .5,A4 .5,G4 .5,A4 2,Bb4 .5,A4 .5,G4 .5,F4 .5,G4 1.5,C4 .5,C4 2,F4 1,G4 1,A4 1,Bb4 1,A4 2,G4 2,F4 4');
+const VERSES = ['Les anges dans nos campagnes', 'Ont entonn\u00e9 l\u2019hymne des cieux', 'Et l\u2019\u00e9cho de nos montagnes', 'Redit ce chant m\u00e9lodieux'];
+const VDING = 'Bb4 1,Bb4 1,C5 .5,Bb4 .5,A4 .5,G4 .5,F4 3,F4 1,G4 1,Bb4 1,Bb4 1,A4 1,Bb4 2,Bb4 2,';
+const NEST = 'D4 1,G4 1,G4 1,B4 .5,G4 .5,D4 1,G4 1,G4 2,G4 1,G4 .5,A4 .5,B4 1,C5 .5,B4 .5,A4 1,G4 1,A4 .5,F#4 .5,D4 1,D4 1,G4 1,G4 1,B4 .5,G4 .5,D4 1,G4 1,G4 2,G4 1,A4 1,B4 1,C5 .5,B4 .5,A4 1,D5 1,G4 2,';
+const VKINGS = 'B4 1,A4 .5,G4 1,E4 .5,F#4 .5,G4 .5,F#4 .5,E4 1,R .5,', RKINGS = 'G4 1,G4 .5,G4 1,D4 .5,G4 1,E4 .5,G4 1,R .5,';
+const SONGS = {
+  // "Ding Dong! Merrily on High" (Branle de l'Official, Arbeau, 1589)
+  recensement: [150, tune(VDING + VDING + 'F5 1.5,Eb5 .5,D5 .5,Eb5 .5,F5 .5,D5 .5,Eb5 1.5,D5 .5,C5 .5,D5 .5,Eb5 .5,C5 .5,D5 1.5,C5 .5,Bb4 .5,C5 .5,D5 .5,Bb4 .5,C5 1.5,Bb4 .5,A4 .5,Bb4 .5,C5 .5,A4 .5,Bb4 1.5,A4 .5,G4 .5,A4 .5,Bb4 .5,G4 .5,A4 1.5,G4 .5,F4 1,F4 1,G4 1,Bb4 1,Bb4 1,A4 1,Bb4 2,Bb4 2')],
+  // "Il est n\u00e9 le divin enfant" (French, 18th century): refrain, verse, refrain
+  route: [132, tune(NEST + 'B4 1,C5 1,D5 1,C5 .5,B4 .5,C5 1,E5 1,D5 2,B4 1,C5 1,D5 1,E5 .5,D5 .5,C5 1,B4 1,B4 1,A4 1,B4 1,C5 1,D5 1,C5 .5,B4 .5,C5 1,E5 1,D5 2,B4 1,C5 1,D5 1,E5 .5,D5 .5,C5 1,B4 1,A4 2,' + NEST.slice(0, -1))],
+  // "Un flambeau, Jeannette, Isabelle" (Provence, 17th century)
+  lanternes: [104, tune('D5 1,G4 .5,G4 .5,F#4 .5,G4 .5,A4 .5,B4 .5,C5 .5,B4 1,A4 .5,D5 1,G4 .5,G4 .5,F#4 .5,G4 .5,A4 .5,B4 .5,A4 .5,G4 1,R .5,D5 1,D5 .5,D5 .5,C5 .5,B4 .5,B4 .5,A4 .5,G4 .5,G4 1,F#4 .5,E4 .5,F#4 .5,G4 .5,D4 1,D4 .5,C5 1,C5 .5,B4 1,A4 .5,G4 1,R .5,A4 1,R .5,B4 .5,C5 .5,B4 .5,A4 1,D5 .5,B4 1,A4 .5,G4 1,R .5,A4 1,R .5,B4 .5,C5 .5,B4 .5,A4 1,D5 .5,G4 2,R 1')],
+  // "Entre le b\u0153uf et l'\u00e2ne gris" (French, 16th century)
+  ruelles: [84, tune('D4 1,D4 .5,E4 .5,F4 1,F4 .5,G4 .5,G4 1.5,A4 .5,A4 2,C5 2,A4 2,G4 .5,A4 .5,Bb4 .5,G4 .5,A4 2,A4 .5,Bb4 .5,C5 .5,D5 .5,A4 2,G4 .5,F4 .5,G4 .5,A4 .5,F4 2,G4 .5,F4 .5,G4 .5,A4 .5,Bb4 1,G4 .5,F4 .5,E4 1.5,D4 .5,D4 2')],
+  // "Away in a Manger" (Murray, 1887)
+  paille: [110, tune('C5 1,C5 1.5,Bb4 .5,A4 1,A4 1.5,G4 .5,F4 1,F4 1,E4 1,D4 1,C4 2,C4 1,C4 1.5,D4 .5,C4 1,C4 1,G4 1,E4 1,D4 1,C4 1,F4 1,A4 2,C5 1,C5 1.5,Bb4 .5,A4 1,A4 1.5,G4 .5,F4 1,F4 1,E4 1,D4 1,C4 2,C4 1,Bb4 1.5,A4 .5,G4 1,A4 1,G4 1,F4 1,G4 1,D4 1,E4 1,F4 2,R 1')],
+  // "Adeste fideles" (Wade, 18th century)
+  moutons: [100, tune('G4 1,G4 2,D4 1,G4 1,A4 2,D4 2,B4 1,A4 1,B4 1,C5 1,B4 2,A4 1,G4 1,G4 2,F#4 1,E4 1,F#4 1,G4 1,A4 1,B4 1,F#4 2,E4 1.5,D4 .5,D4 4,D5 2,C5 1,B4 1,C5 2,B4 2,A4 1,B4 1,G4 1,A4 1,F#4 2,D4 1,G4 1,G4 1,F#4 1,G4 1,A4 1,G4 2,D4 1,B4 1,B4 1,A4 1,B4 1,C5 1,B4 2,A4 1,B4 1,C5 1,B4 1,A4 1,G4 1,F#4 2,G4 1,C5 1,B4 2,A4 1.5,G4 .5,G4 4')],
+  // "We Three Kings" (Hopkins, 1857)
+  etoile: [100, tune(VKINGS + VKINGS + 'G4 1,G4 .5,A4 1,A4 .5,B4 1,B4 .5,D5 .5,C5 .5,B4 .5,A4 .5,B4 .5,A4 .5,G4 1,F#4 .5,E4 1,R .5,F#4 2,A4 .5,' + RKINGS + RKINGS + 'G4 1,G4 .5,A4 1,B4 .5,C5 1,B4 .5,A4 1,B4 .5,G4 1,G4 .5,G4 1,D4 .5,G4 1,E4 .5,G4 1.5')],
+  // "Joy to the World" (Mason after Handel, 1839)
+  cadeaux: [100, tune('D5 1,C#5 .75,B4 .25,A4 1.5,G4 .5,F#4 1,E4 1,D4 1.5,A4 .5,B4 1.5,B4 .5,C#5 1.5,C#5 .5,D5 3.5,D5 .5,D5 .5,C#5 .5,B4 .5,A4 .5,A4 .75,G4 .25,F#4 .5,D5 .5,D5 .5,C#5 .5,B4 .5,A4 .5,A4 .75,G4 .25,F#4 .5,F#4 .5,F#4 .5,F#4 .5,F#4 .5,F#4 .25,G4 .25,A4 1.5,G4 .25,F#4 .25,E4 .5,E4 .5,E4 .5,E4 .25,F#4 .25,G4 1.5,F#4 .25,E4 .25,F#4 .5,D5 1,B4 .5,A4 .75,G4 .25,F#4 .5,G4 .5,F#4 1,E4 1,D4 2')]
+};
+// one piece at a time, scheduled a little ahead from the frame loop; v: its loudness
+let song = null;
+function playSong(notes, bpm, loop, v, key) {
   stopMusic();
-  if (!audio()) return;
+  if (!audio()) return 0;
   mg = ac.createGain(); mg.connect(master);
-  let w = .3;
-  for (const n of NUIT.split(',')) {
-    const [k, d] = n.split(' '), len = +d * .36;
-    tone(NOTE[k], Math.min(2.5, len * 1.6), 'sine', .16, w, 0, mg);
-    tone(NOTE[k] * 2, Math.min(1.5, len), 'sine', .03, w, 0, mg);
-    tone(NOTE[k] / 2, Math.min(2.5, len * 1.4), 'triangle', .05, w, 0, mg);
-    w += len;
+  song = {notes, spb: 60 / bpm, loop, v, key, i: 0, at: ac.currentTime + .3};
+  return notes.reduce((a, n) => a + n[1], 0) * song.spb + .3;
+}
+function pumpMusic() {
+  if (!song || !ac) return;
+  while (song.at < ac.currentTime + .5) {
+    if (song.i >= song.notes.length) {
+      if (!song.loop) return;
+      song.i = 0; song.at += song.spb * 2;
+    }
+    const [f, d] = song.notes[song.i++], len = d * song.spb, w = song.at - ac.currentTime;
+    if (f) {
+      tone(f, Math.min(2.5, len * 1.6), 'sine', .16 * song.v, w, 0, mg);
+      tone(f * 2, Math.min(1.5, len), 'sine', .03 * song.v, w, 0, mg);
+      tone(f / 2, Math.min(2.5, len * 1.4), 'triangle', .05 * song.v, w, 0, mg);
+    }
+    song.at += len;
   }
 }
-function stopMusic() { if (mg) { try { mg.disconnect(); } catch (e) {} mg = null; } }
+function playMusic() { playSong(NUIT, 166, false, 1, 'final'); }
+function gameMusic() { if (SONGS[cur] && !(song && song.key === cur)) playSong(SONGS[cur][1], SONGS[cur][0], true, .45, cur); }
+function stopMusic() { if (mg) { try { mg.disconnect(); } catch (e) {} mg = null; } song = null; }
 function setSound(on) {
   sound = on; $('snd').setAttribute('aria-pressed', on);
   if (master) master.gain.value = on ? 1 : 0;
@@ -1051,6 +1137,7 @@ function moveFocus(d) {
 function press(k) {
   if (!held.has(k)) taps.add(k);
   held.add(k);
+  if (mode === 'final' && k !== 'M') { if (FT > 4) toHub(); return; }
   if (k === 'M') setSound(!sound);
   else if (k === 'P') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
   else if (mode !== 'play') {
@@ -1074,6 +1161,7 @@ addEventListener('blur', () => { held.clear(); ptr.down = false; });
 
 function setPtr(e) { const r = cv.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; }
 cv.addEventListener('pointerdown', e => {
+  if (mode === 'final' && FT > 4) { toHub(); return; }
   if (mode !== 'play') return;
   e.preventDefault(); audio();
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
@@ -1098,7 +1186,7 @@ function pollPad() {
 }
 
 /* ---------- flow ---------- */
-let mode = 'hub', cur = null, game = null, FT = 0, finalShown = false;
+let mode = 'hub', cur = null, game = null, FT = 0;
 const KEY = 'creche-progress';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {} }
 const allDone = () => ORDER.every(k => prog[k]);
@@ -1128,16 +1216,17 @@ function openIntro(k) {
   if (game.pad === 'none') $('pad').dataset.p = 'none';
   $('pad').querySelector('.jump').textContent = game.label || 'Sauter';
   setMode('intro'); showCard('intro-' + k);
+  stopMusic(); gameMusic();
 }
 function startPlay() {
-  audio(); game.init(); showCard(null); setMode('play');
+  audio(); game.init(); showCard(null); setMode('play'); gameMusic();
   if (document.activeElement) document.activeElement.blur();
   held.clear(); taps.clear(); ptr.down = false;
 }
-function pause() { setMode('pause'); showCard('pause'); }
-function resume() { showCard(null); setMode('play'); if (document.activeElement) document.activeElement.blur(); held.clear(); }
+function pause() { setMode('pause'); showCard('pause'); stopMusic(); }
+function resume() { showCard(null); setMode('play'); gameMusic(); if (document.activeElement) document.activeElement.blur(); held.clear(); }
 function finish(stars, stats) {
-  setMode('result'); sfx('win');
+  setMode('result'); stopMusic(); sfx('win');
   prog[cur] = Math.max(prog[cur] || 0, stars); save();
   $('res-stars').textContent = '\u2605'.repeat(stars) + '\u2606'.repeat(3 - stars);
   $('res-unlock').textContent = $('intro-' + cur).dataset.unlock;
@@ -1146,10 +1235,11 @@ function finish(stars, stats) {
 }
 function startFinal() {
   if (!allDone()) return;
-  audio(); showCard(null); setMode('final'); FT = 0; finalShown = false;
+  audio(); showCard(null); setMode('final'); FT = 0;
+  if (document.activeElement) document.activeElement.blur();
   if (sound) playMusic();
 }
-const ACTS = {play: startPlay, again: startPlay, hub: toHub, resume, final: startFinal, next: nextRound};
+const ACTS = {play: startPlay, again: startPlay, hub: toHub, resume, next: nextRound};
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-ans]');
   if (q) { if (!q.disabled) answer(+q.dataset.ans); return; }
@@ -1185,11 +1275,12 @@ function frame(now) {
       hudText('Chargement des dessins...', W / 2, H / 2 - 24, 'center', 24);
       bar(W / 2 - 200, H / 2 + 16, 400, loaded / NAMES.length);
     } else {
+      pumpMusic();
       if (mode === 'play') game.update(dt);
       if (mode === 'hub') creche(T, false, 0);
       else if (mode === 'final') {
         FT += dt; creche(T, true, FT);
-        if (FT > 4 && !finalShown) { finalShown = true; showCard('final'); }
+        finalText(FT - 4);
       } else if (game) game.draw(T);
     }
   } catch (e) { console.error(e); }
