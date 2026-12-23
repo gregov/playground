@@ -11,7 +11,7 @@ tests and builds the Vite games, and [`.github/scripts/build-site.sh`](.github/s
 goes on the site: the playable files only, without READMEs, TODOs or sources.
 
 Every game also plays with a game controller, for example one clipped to a phone, through
-[`gamepad.js`](gamepad.js) (Signal Decay reads controllers itself):
+[`gamepad.js`](gamepad.js) (Signal Decay and La Crèche read controllers themselves):
 
 - Neon Whiskers, Run Kitty Run, Pico the Squirrel, Maple's Treehouse and Aurora Volley (against the computer) get
   the keys they know: D-pad or left stick for the arrows, A for Space, B for Enter, X for Escape, Y for Backspace,

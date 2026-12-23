@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Cr&egrave;che en mini-jeux</title>
+<meta name="claude:search" content="Un jeu de No&euml;l en neuf mini-jeux pour une soir&eacute;e : compter les voyageurs du recensement, conduire l'&acirc;ne jusqu'&agrave; Bethl&eacute;em, rallumer les fen&ecirc;tres, trouver l'&eacute;table dans un labyrinthe, attraper la paille, rejouer le chant de l'ange, rassembler les moutons, suivre l'&eacute;toile et retrouver les cadeaux des Mages, puis voir la cr&egrave;che s'illuminer. Dessins de livre d'images, sc&egrave;nes de nuit. Clavier, manette ou doigt. Jeu de f&ecirc;te, nativit&eacute;, party game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2533;--panel:#183a4a;--ink:#f6efe2;--mute:#b9cdd3;--gold:#ffd25e;--red:#c7303a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;max-width:1240px;margin:0 auto}
+h1{flex:1 1 260px;margin:0;font:700 clamp(22px,3vw,34px)/1.05 Cinzel,Georgia,serif;color:var(--gold)}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid rgba(255,210,94,.25);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default;border-color:transparent}
+.main{background:var(--red);border-color:var(--red);font-weight:800}
+#snd .off,#snd[aria-pressed=false] .on{display:none}
+#snd[aria-pressed=false] .off{display:inline}
+#stage{position:relative;width:min(calc(100% - 32px),calc((100dvh - 290px) * 16 / 9));min-width:min(calc(100% - 32px),480px);margin:0 auto}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;touch-action:none;background:#0b1d28}
+.card{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,540px);background:rgba(13,33,46,.94);border:1px solid rgba(255,210,94,.4);border-radius:16px;padding:18px 22px;text-align:center}
+.card.on{display:block}
+.card.low{top:auto;bottom:14px;transform:translateX(-50%)}
+.card h2{margin:0 0 6px;font:700 clamp(22px,2.8vw,32px)/1.15 Cinzel,Georgia,serif;color:var(--gold)}
+.card p{margin:6px 0}
+.keys{color:var(--mute);font-size:15px}
+.big{font-size:30px;color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}
+#q-ans button{min-width:72px;font-size:24px;font-weight:800}
+#q-ans .good{background:#2c7360;border-color:#7fd6b6}
+#q-next[hidden]{display:none}
+#steps{display:none;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:min(calc(100% - 32px),1240px);margin:12px auto 0}
+body[data-mode=hub] #steps{display:grid}
+.step{text-align:left;display:flex;flex-direction:column;gap:0;padding:8px 12px}
+.step small{color:var(--mute);font-size:13px}
+.step b{font-size:15px;line-height:1.25}
+.step .st{color:var(--gold);min-height:1.4em}
+.step.next{border:2px solid var(--gold)}
+.foot{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;width:min(calc(100% - 32px),1240px);margin:10px auto 16px;color:var(--mute);font-size:14px}
+.foot span,#reset,#pz{display:none}
+body[data-mode=hub] .h-hub,body[data-mode=play] .h-play{display:inline}
+body[data-mode=hub] #reset,body[data-mode=play] #pz{display:inline-block}
+#pad{display:none;justify-content:space-between;align-items:center;width:min(calc(100% - 32px),720px);margin:10px auto 0;gap:16px;user-select:none;-webkit-user-select:none}
+body.touch[data-mode=play] #pad{display:flex}
+body.touch[data-mode=play] #pad[data-p=none]{display:none}
+.dirs{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:6px}
+#pad button{touch-action:none;font-size:24px;padding:0}
+.dirs [data-k=U]{grid-column:2}
+.dirs [data-k=L]{grid-column:1;grid-row:2}
+.dirs [data-k=D]{grid-column:2;grid-row:2}
+.dirs [data-k=R]{grid-column:3;grid-row:2}
+#pad .jump{width:120px;height:120px;border-radius:50%;background:var(--red);font-size:18px;font-weight:800}
+#pad[data-p=jump] .dirs,#pad[data-p=dpad] .jump,#pad[data-p=lr] .jump,#pad[data-p=lr] [data-k=U],#pad[data-p=lr] [data-k=D]{visibility:hidden}
+@media (max-width:700px){.card,.card.low{position:static;transform:none;width:auto;margin:12px 0 0}}
+</style>
+</head>
+<body data-mode="hub">
+<header>
+  <h1>La Cr&egrave;che en mini-jeux</h1>
+  <button id="snd" type="button" aria-pressed="true"><span class="on">Son : oui</span><span class="off">Son : non</span></button>
+  <button id="fs" type="button">Plein &eacute;cran</button>
+</header>
+
+<div id="stage">
+  <canvas id="cv" width="960" height="540" aria-label="Sc&egrave;ne du jeu"></canvas>
+
+  <section class="card" id="intro-recensement" data-unlock="Les villageois de Bethl&eacute;em viennent voir la cr&egrave;che.">
+    <h2>Le recensement</h2>
+    <p>L'empereur veut compter tout le monde. Comptez les voyageurs qu'on vous indique pendant qu'ils passent la porte de Bethl&eacute;em.</p>
+    <p class="keys">Trois manches. &Agrave; plusieurs, tout le monde compte et on choisit ensemble la bonne r&eacute;ponse.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-route" data-unlock="Marie, Joseph et l'&acirc;ne rejoignent la cr&egrave;che.">
+    <h2>La route de Bethl&eacute;em</h2>
+    <p>Marie et Joseph partent pour Bethl&eacute;em. Aidez l'&acirc;ne &agrave; sauter par-dessus les pierres, les buissons et les jarres.</p>
+    <p class="keys">Sauter : Espace ou fl&egrave;che haut, bouton A de la manette, ou toucher l'&eacute;cran.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-lanternes" data-unlock="Les lanternes s'allument autour de la cr&egrave;che.">
+    <h2>Les lanternes de Bethl&eacute;em</h2>
+    <p>Le vent souffle sur Bethl&eacute;em et &eacute;teint les fen&ecirc;tres. Rallumez-les vite avant que la ville ne s'endorme dans le noir.</p>
+    <p class="keys">Toucher ou cliquer une fen&ecirc;tre sombre. Au clavier : fl&egrave;ches pour choisir, Espace pour allumer.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-ruelles" data-unlock="L'&eacute;table et le b&oelig;uf apparaissent.">
+    <h2>Les ruelles de Bethl&eacute;em</h2>
+    <p>Toutes les auberges sont compl&egrave;tes. Guidez Joseph dans les ruelles sombres jusqu'&agrave; l'&eacute;table qui brille, en haut &agrave; droite.</p>
+    <p class="keys">Avancer : fl&egrave;ches ou croix de la manette, ou garder le doigt du c&ocirc;t&eacute; o&ugrave; aller.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-paille" data-unlock="La paille est pr&ecirc;te pour la mangeoire.">
+    <h2>La paille de la mangeoire</h2>
+    <p>Il faut de la paille pour pr&eacute;parer la mangeoire. Joseph attrape les bottes qui tombent du grenier, mais attention aux cailloux !</p>
+    <p class="keys">Se d&eacute;placer : fl&egrave;ches gauche et droite, ou garder le doigt sur l'&eacute;cran.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-annonce" data-unlock="L'ange vient chanter au-dessus de l'&eacute;table.">
+    <h2>L'annonce aux bergers</h2>
+    <p>Un ange chante la bonne nouvelle aux bergers. &Eacute;coutez les cloches, puis rejouez la m&ecirc;me m&eacute;lodie.</p>
+    <p class="keys">Cloches : fl&egrave;ches gauche, haut, droite et bas, ou toucher les cloches.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-moutons" data-unlock="Les bergers et leurs moutons arrivent &agrave; la cr&egrave;che.">
+    <h2>Les moutons des bergers</h2>
+    <p>Les moutons se sont dispers&eacute;s dans la nuit. Ils fuient devant le berger : passez derri&egrave;re eux pour les pousser dans l'enclos.</p>
+    <p class="keys">Se d&eacute;placer : fl&egrave;ches ou stick, ou garder le doigt sur l'&eacute;cran.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-etoile" data-unlock="L'&eacute;toile brille au-dessus de l'&eacute;table et le chameau des Mages arrive.">
+    <h2>L'&eacute;toile des Mages</h2>
+    <p>Les trois Mages suivent l'&eacute;toile. Gardez-la au milieu du ciel : le vent et les nuages vont tout faire pour vous d&eacute;router.</p>
+    <p class="keys">Tourner : fl&egrave;ches gauche et droite, ou toucher le c&ocirc;t&eacute; gauche ou droit de l'&eacute;cran.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="intro-cadeaux" data-unlock="Les trois Mages apportent l'or, l'encens et la myrrhe.">
+    <h2>Les cadeaux des Mages</h2>
+    <p>Les Mages ont m&eacute;lang&eacute; leurs tr&eacute;sors. Retrouvez les paires en retournant les cartes deux par deux.</p>
+    <p class="keys">Toucher ou cliquer une carte. Au clavier : fl&egrave;ches puis Espace.</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
+  </section>
+
+  <section class="card" id="quiz">
+    <h2 id="q-text"></h2>
+    <p class="keys" id="q-round"></p>
+    <div class="row" id="q-ans"></div>
+    <p id="q-fb"></p>
+    <div class="row"><button class="main" type="button" id="q-next" data-act="next" hidden>Suite</button></div>
+  </section>
+
+  <section class="card" id="result">
+    <h2>Bravo !</h2>
+    <p class="big" id="res-stars"></p>
+    <p id="res-unlock"></p>
+    <p class="keys" id="res-stats"></p>
+    <div class="row"><button class="main" type="button" data-primary data-act="hub">Voir la cr&egrave;che</button><button type="button" data-act="again">Rejouer</button></div>
+  </section>
+
+  <section class="card" id="pause">
+    <h2>Pause</h2>
+    <div class="row"><button class="main" type="button" data-primary data-act="resume">Reprendre</button><button type="button" data-act="again">Recommencer</button><button type="button" data-act="hub">Retour &agrave; la cr&egrave;che</button></div>
+  </section>
+
+  <section class="card low" id="final">
+    <h2>Joyeux No&euml;l !</h2>
+    <p>Toute la cr&egrave;che est r&eacute;unie. Bonne soir&eacute;e et joyeuses f&ecirc;tes !</p>
+    <div class="row"><button class="main" type="button" data-primary data-act="final">Revoir la finale</button><button type="button" data-act="hub">Retour &agrave; la cr&egrave;che</button></div>
+  </section>
+</div>
+
+<nav id="steps">
+  <button class="step" type="button" data-g="recensement"><small>&Eacute;tape 1</small><b>Le recensement</b><small>Les villageois</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="route"><small>&Eacute;tape 2</small><b>La route de Bethl&eacute;em</b><small>Marie, Joseph et l'&acirc;ne</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="lanternes"><small>&Eacute;tape 3</small><b>Les lanternes</b><small>La lumi&egrave;re de la ville</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="ruelles"><small>&Eacute;tape 4</small><b>Les ruelles</b><small>L'&eacute;table et le b&oelig;uf</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="paille"><small>&Eacute;tape 5</small><b>La paille</b><small>La mangeoire</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="annonce"><small>&Eacute;tape 6</small><b>L'annonce aux bergers</b><small>L'ange</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="moutons"><small>&Eacute;tape 7</small><b>Les moutons</b><small>Les bergers et le troupeau</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="etoile"><small>&Eacute;tape 8</small><b>L'&eacute;toile des Mages</b><small>L'&eacute;toile et le chameau</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="cadeaux"><small>&Eacute;tape 9</small><b>Les cadeaux des Mages</b><small>Les trois Mages</small><span class="st"></span></button>
+  <button class="step" type="button" data-g="final"><small>Finale</small><b>La nuit de No&euml;l</b><small>La cr&egrave;che s'illumine</small><span class="st"></span></button>
+</nav>
+
+<div id="pad" data-p="dpad">
+  <div class="dirs">
+    <button type="button" data-k="U" aria-label="Haut">&uarr;</button>
+    <button type="button" data-k="L" aria-label="Gauche">&larr;</button>
+    <button type="button" data-k="D" aria-label="Bas">&darr;</button>
+    <button type="button" data-k="R" aria-label="Droite">&rarr;</button>
+  </div>
+  <button class="jump" type="button" data-k="A">Sauter</button>
+</div>
+
+<div class="foot">
+  <span class="h-hub">Choisissez une &eacute;tape : chaque victoire ajoute des personnages &agrave; la cr&egrave;che.</span>
+  <span class="h-play">&Eacute;chap ou P : pause &middot; M : son</span>
+  <button id="reset" type="button" data-confirm="S&ucirc;r ? Cliquez encore">Recommencer la soir&eacute;e</button>
+  <button id="pz" type="button" data-k="P">Pause</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const W = 960, H = 540, TAU = Math.PI * 2;
+const cv = $('cv'), g = cv.getContext('2d');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.random() * a.length | 0];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapA = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function fit() {
+  const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * d) || W;
+  cv.height = Math.round(r.height * d) || H;
+}
+const ro = new ResizeObserver(fit);
+ro.observe(cv);
+
+/* ---------- pictures (drawn in Gemini, cut by tools/cut.py) ---------- */
+const NAMES = ('marie marie_kneel joseph joseph_lantern donkey donkey_marie ox manger shepherd shepherd_kneel angel sheep ' +
+  'sheep_graze lamb villager_woman villager_man mage1 mage2 mage3 camel mage1_back mage2_back mage3_back star stable rock ' +
+  'bush jar straw stone inn_door lantern bell_gold bell_red bell_blue bell_green window_dark window_lit child old_man ' +
+  'bg_creche bg_route bg_porte bg_champ bg_etable').split(' ');
+const IMG = {};
+let loaded = 0;
+for (const n of NAMES) {
+  const im = new Image();
+  im.onload = im.onerror = () => loaded++;
+  im.src = 'art/' + n + '.webp';
+  IMG[n] = im;
+}
+const ok = n => IMG[n] && IMG[n].naturalWidth > 0;
+const sw = (n, h) => ok(n) ? IMG[n].naturalWidth * h / IMG[n].naturalHeight : h;
+
+let ghost = false;                 // pieces not yet won are drawn as pale silhouettes
+const GH = {};
+function ghostOf(n) {
+  if (GH[n]) return GH[n];
+  const im = IMG[n], c2 = document.createElement('canvas');
+  c2.width = im.naturalWidth; c2.height = im.naturalHeight;
+  const x = c2.getContext('2d');
+  x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = 'rgba(205,228,240,.17)'; x.fillRect(0, 0, c2.width, c2.height);
+  return (GH[n] = c2);
+}
+// a picture of height h whose point (ax, ay), as fractions of its size, lands on (x, y); bottom centre by default
+function spr(n, x, y, h, o = {}) {
+  if (!ok(n)) return;
+  const w = sw(n, h), ax = o.ax ?? .5, ay = o.ay ?? 1;
+  g.save(); g.translate(x, y);
+  if (o.rot) g.rotate(o.rot);
+  if (o.flip) g.scale(-1, 1);
+  if (o.alpha != null) g.globalAlpha = o.alpha;
+  g.drawImage(ghost ? ghostOf(n) : IMG[n], -w * ax, -h * ay, w, h);
+  g.restore();
+}
+function bg(n, dim = 0) {
+  if (ok(n)) g.drawImage(IMG[n], 0, 0, W, H); else { g.fillStyle = '#0f2533'; g.fillRect(0, 0, W, H); }
+  if (dim) { g.fillStyle = `rgba(5,12,20,${dim})`; g.fillRect(0, 0, W, H); }
+}
+
+/* ---------- drawing helpers ---------- */
+const STARS = Array.from({length: 130}, () => ({x: rnd(0, W), y: rnd(0, 340), r: rnd(1, 2.4), p: rnd(0, 6)}));
+const SPARK = Array.from({length: 60}, () => ({x: rnd(0, W), y: rnd(0, H), v: rnd(10, 35), p: rnd(0, 6)}));
+function circ(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+function ell(x, y, rx, ry, col) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }
+function poly(p, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+  g.closePath(); g.fill();
+}
+function line(x1, y1, x2, y2, w, col) {
+  g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+}
+function shadow(x, y, rx) { if (!ghost) ell(x, y, rx, rx * .2, 'rgba(0,0,0,.3)'); }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+function glow(x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function sky(t, a, b, shift = 0) {
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, a); gr.addColorStop(1, b);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff';
+  for (const s of STARS) {
+    g.globalAlpha = .45 + .45 * Math.sin(t * 1.7 + s.p);
+    g.fillRect(((s.x - shift) % W + W) % W, s.y, s.r, s.r);
+  }
+  g.globalAlpha = 1;
+}
+const hy = (x, y0, amp, f, s) => y0 + amp * (Math.sin((x + s) * f) * .6 + Math.sin((x + s) * f * 2.3 + 1.7) * .4);
+function hill(y0, amp, f, s, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, hy(x, y0, amp, f, s));
+  g.lineTo(W, H); g.closePath(); g.fill();
+}
+function star8(x, y, r, col) {
+  const p = [];
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8 - Math.PI / 2, d = i % 2 ? r * .3 : (i % 4 ? r * .6 : r);
+    p.push(x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  poly(p, col);
+}
+function fire(x, y, t) {
+  glow(x, y - 10, 150, '255,170,70', .3);
+  line(x - 18, y, x + 18, y - 6, 6, '#5a3a20'); line(x - 18, y - 6, x + 18, y, 6, '#4a2f1a');
+  const f = Math.sin(t * 13) * 3, f2 = Math.cos(t * 9) * 2;
+  ell(x, y - 16, 12 + f2, 20 + f, '#e8622c'); ell(x + 2, y - 12, 8, 13 + f * .6, '#f5a13a'); ell(x, y - 9, 4, 7, '#ffe08a');
+}
+function hudText(txt, x, y, al = 'left', size = 20) {
+  g.font = `800 ${size}px Nunito, system-ui, sans-serif`; g.textAlign = al; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(txt, x + 2, y + 2);
+  g.fillStyle = '#f6efe2'; g.fillText(txt, x, y);
+}
+function panel(x, y, w, h) { g.fillStyle = 'rgba(8,22,32,.66)'; rr(x, y, w, h, 12); g.fill(); }
+function bar(x, y, w, p) {
+  g.fillStyle = 'rgba(255,255,255,.18)'; rr(x, y - 5, w, 10, 5); g.fill();
+  g.fillStyle = '#ffd25e'; rr(x, y - 5, Math.max(10, w * clamp(p, 0, 1)), 10, 5); g.fill();
+}
+
+/* ---------- the creche, on the hub and in the finale ---------- */
+let prog = {};
+function creche(t, lit, ft) {
+  const L = lit ? Math.min(1, ft / 3) : 0, b = i => lit ? Math.sin(t * 2 + i) * 2 : 0;
+  bg('bg_creche');
+  if (prog.lanternes) for (const [x, y] of [[95, 300], [130, 280], [165, 295], [200, 285], [240, 300]]) glow(x, y, 40, '255,200,110', .35 + .1 * Math.sin(t * 2 + x));
+  const sy = lit ? -60 + 160 * L : 100;
+  if (lit) {
+    const bgr = g.createLinearGradient(0, sy, 0, 330);
+    bgr.addColorStop(0, `rgba(255,230,150,${.3 * L})`); bgr.addColorStop(1, 'rgba(255,230,150,0)');
+    g.fillStyle = bgr; g.beginPath(); g.moveTo(470, sy); g.lineTo(490, sy); g.lineTo(600, 330); g.lineTo(360, 330); g.closePath(); g.fill();
+  }
+  ghost = !prog.etoile;
+  if (!ghost) glow(480, sy, lit ? 140 : 90, '255,230,150', .45);
+  spr('star', 480, sy, lit ? 110 : 90, {ax: .72, ay: .28});
+  ghost = !prog.annonce; spr('angel', 300, 225 + Math.sin(t * 1.5) * 5, 105);
+  ghost = !prog.recensement;
+  spr('old_man', 38, 455, 78); spr('villager_woman', 72, 452, 84); spr('child', 104, 458, 54); spr('villager_man', 138, 455, 84);
+  ghost = !prog.ruelles; spr('stable', 480, 470, 300);
+  if (lit) glow(480, 400, 60 + 220 * L, '255,225,140', .45 * L);
+  ghost = !prog.lanternes;
+  if (!ghost) { glow(340, 275, 60, '255,200,110', .4); glow(620, 275, 60, '255,200,110', .4); }
+  spr('lantern', 340, 300, 50); spr('lantern', 620, 300, 50);
+  ghost = !prog.route; spr('donkey', 405, 460, 92);
+  ghost = !prog.ruelles; spr('ox', 560, 462, 78);
+  if (lit) spr('manger', 480, 484, 72);
+  else { ghost = !prog.paille; spr('straw', 458, 482, 42); spr('straw', 505, 484, 40, {flip: true}); }
+  ghost = false;
+  if (lit) {
+    g.save(); g.translate(480, 420); g.rotate(t * .15);
+    for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); poly([0, 0, -14, -320, 14, -320], `rgba(255,225,140,${.07 * L})`); }
+    g.restore();
+  }
+  ghost = !prog.route; spr('joseph', 578, 492 + b(1), 160); spr('marie_kneel', 393, 494 + b(0), 122);
+  ghost = !prog.etoile; spr('camel', 896, 482, 150, {flip: true});
+  ghost = !prog.cadeaux;
+  spr('mage1', 670, 494 + b(4), 160); spr('mage2', 738, 498 + b(5), 160); spr('mage3', 806, 502 + b(6), 160);
+  ghost = !prog.moutons;
+  spr('shepherd', 215, 498 + b(2), 165); spr('shepherd_kneel', 277, 502 + b(3), 116);
+  spr('sheep', 105, 512, 68); spr('lamb', 158, 530, 50); spr('sheep_graze', 322, 530, 60);
+  ghost = false;
+  if (lit) for (const s of SPARK) {
+    g.globalAlpha = L * (.5 + .5 * Math.sin(t * 3 + s.p));
+    circ(s.x + Math.sin(t + s.p) * 8, ((s.y - t * s.v) % H + H) % H, 1.8, '#ffe08a');
+  }
+  g.globalAlpha = 1;
+}
+
+/* ---------- 1: the census ---------- */
+const TYPES = [
+  {n: 'sheep', h: 62, label: 'moutons'}, {n: 'donkey', h: 96, label: '\u00e2nes'}, {n: 'camel', h: 150, label: 'chameaux'},
+  {n: 'child', h: 72, label: 'enfants'}, {n: 'villager_woman', h: 112, label: 'femmes avec une jarre'},
+  {n: 'villager_man', h: 114, label: 'hommes avec un sac'}, {n: 'old_man', h: 108, label: 'vieillards'}
+];
+const ROAD = 486;
+const recensement = {
+  pad: 'none',
+  init() { this.round = 0; this.good = 0; this.newRound(); },
+  newRound() {
+    const T = pick(TYPES), n = 3 + (Math.random() * 3 | 0) + this.round;
+    const list = Array(n).fill(T);
+    while (list.length < n + 6 + this.round * 2) { const o = pick(TYPES); if (o !== T) list.push(o); }
+    shuffle(list);
+    this.target = T; this.count = n; this.t = 0; this.v = 150 + this.round * 40;
+    let x = -40;
+    this.walkers = list.map(o => { const w = {...o, x, ph: rnd(0, 6)}; x -= sw(o.n, o.h) * .8 + 30 + rnd(0, 110); return w; });
+  },
+  update(dt) {
+    this.t += dt;
+    for (const w of this.walkers) { w.x += this.v * dt; w.ph += dt * 9; }
+    if (this.walkers.every(w => w.x - sw(w.n, w.h) / 2 > W + 10)) ask(this);
+  },
+  draw(t) {
+    bg('bg_porte');
+    for (const w of this.walkers) {
+      if (w.x < -200 || w.x > W + 200) continue;
+      const bob = Math.abs(Math.sin(w.ph)) * 3;
+      shadow(w.x, ROAD, sw(w.n, w.h) * .35);
+      spr(w.n, w.x, ROAD - bob, w.h, {rot: Math.sin(w.ph) * .02});
+    }
+    panel(16, 14, W - 32, 44);
+    hudText(`Comptez les ${this.target.label} !`, 32, 36);
+    hudText(`Manche ${this.round + 1} / 3`, W - 32, 36, 'right');
+  }
+};
+function ask(c) {
+  setMode('quiz');
+  const n = c.count, opts = new Set([n]);
+  const near = shuffle([n - 2, n - 1, n + 1, n + 2].filter(v => v > 0));
+  while (opts.size < 4) opts.add(near.length ? near.pop() : n + opts.size);
+  $('q-text').textContent = `Combien ${/^[aeiou\u00e2]/.test(c.target.label) ? 'd\u2019' : 'de '}${c.target.label} ont pass\u00e9 la porte ?`;
+  $('q-round').textContent = `Manche ${c.round + 1} / 3`;
+  $('q-fb').textContent = '';
+  $('q-next').hidden = true;
+  const box = $('q-ans');
+  box.replaceChildren(...[...opts].sort((a, b) => a - b).map(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = v; b.dataset.ans = v;
+    return b;
+  }));
+  showCard('quiz');
+  box.firstChild.focus({preventScroll: true});
+}
+function answer(v) {
+  const c = recensement, right = v === c.count;
+  if (right) c.good++;
+  sfx(right ? 'ding' : 'bump');
+  for (const b of $('q-ans').children) { b.disabled = true; b.classList.toggle('good', +b.dataset.ans === c.count); }
+  $('q-fb').textContent = right ? `Bravo ! Il y en avait ${c.count}.` : `Rat\u00e9 : il y en avait ${c.count}.`;
+  $('q-next').hidden = false; $('q-next').focus({preventScroll: true});
+}
+function nextRound() {
+  const c = recensement;
+  c.round++;
+  if (c.round < 3) { c.newRound(); showCard(null); setMode('play'); }
+  else finish(Math.max(1, c.good), `Bonnes r\u00e9ponses : ${c.good} / 3`);
+}
+
+/* ---------- 2: the road to Bethlehem ---------- */
+const GY = 470, PX = 250;
+const OBS = [{n: 'rock', h: 46}, {n: 'bush', h: 54}, {n: 'jar', h: 58}];
+const route = {
+  pad: 'jump', label: 'Sauter',
+  init() { Object.assign(this, {d: 0, len: 15000, y: 0, vy: 0, obs: [], next: 900, hits: 0, inv: 0, slow: 0, t: 0, ph: 0}); },
+  update(dt) {
+    this.t += dt; this.inv -= dt; this.slow -= dt;
+    const v = (270 + 160 * this.d / this.len) * (this.slow > 0 ? .45 : 1);
+    this.d += v * dt; this.ph += v * dt * .03;
+    if (this.y === 0 && (tap('A') || tap('U') || tap('T'))) { this.vy = -720; sfx('jump'); }
+    if (this.y < 0 || this.vy < 0) {
+      this.vy += 2000 * dt; this.y = Math.min(0, this.y + this.vy * dt);
+      if (this.y === 0) this.vy = 0;
+    }
+    if (this.d > this.next && this.d < this.len - 1000) {
+      const o = pick(OBS), w = sw(o.n, o.h);
+      this.obs.push({...o, w, x: this.d + W + 60});
+      if (this.d > 6000 && o.n === 'rock' && Math.random() < .5) this.obs.push({...o, w, x: this.d + W + 60 + w * .7 + rnd(8, 24)});
+      this.next = this.d + rnd(430, 780);
+    }
+    this.obs = this.obs.filter(o => o.x - this.d > -160);
+    if (this.inv <= 0) for (const o of this.obs) {
+      const sx = o.x - this.d, hw = o.w * .35;
+      if (sx - hw < PX + 38 && sx + hw > PX - 34 && -this.y < o.h * .85 - 6) { this.hits++; this.inv = 1.4; this.slow = .9; sfx('bump'); break; }
+    }
+    if (this.d >= this.len) finish(this.hits === 0 ? 3 : this.hits <= 2 ? 2 : 1, `Chutes : ${this.hits} \u00b7 Temps : ${Math.round(this.t)} s`);
+  },
+  draw(t) {
+    const d = this.d;
+    bg('bg_route');
+    for (let i = 0; i < 16; i++) circ(((i * 83 - d) % (W + 40) + W + 40) % (W + 40) - 20, GY + 14 + (i * 37 % 50), 2.5, 'rgba(70,45,20,.45)');
+    for (const o of this.obs) { const x = o.x - d; shadow(x, GY, o.w * .45); spr(o.n, x, GY + 4, o.h); }
+    if (!(this.inv > 0 && Math.floor(this.t * 14) % 2)) {
+      const y = GY + this.y;
+      shadow(PX - 80, GY, 34); shadow(PX, GY, 56);
+      spr('joseph', PX - 82, y - Math.abs(Math.sin(this.ph)) * 3 + 2, 128);
+      spr('donkey_marie', PX, y + 2 - Math.abs(Math.sin(this.ph * .5)) * 2, 136, {rot: this.y < 0 ? -.06 : Math.sin(this.ph) * .025});
+    }
+    panel(16, 14, W - 32, 44);
+    hudText(`Chutes : ${this.hits}`, 32, 36);
+    bar(170, 36, W - 340, d / this.len);
+    hudText('Bethl\u00e9em', W - 32, 36, 'right');
+  }
+};
+
+/* ---------- 3: the lanterns of Bethlehem ---------- */
+const HOUSES = [[80, 130, 290, '#c9a77a'], [370, 96, 240, '#bd986a'], [610, 140, 270, '#d2b285']];
+const WINS = [];
+for (const [r, y] of [[0, 268], [1, 404]]) for (const x of [160, 290, 430, 550, 680, 810]) WINS.push({x, y, r});
+const lanternes = {
+  pad: 'dpad', label: 'Allumer', a: true,
+  init() {
+    Object.assign(this, {t: 0, len: 40, cur: 0, saved: 0, missed: 0, next: 2});
+    this.w = WINS.map(o => ({...o, lit: true, dark: 0, puff: 0}));
+  },
+  light(i) {
+    const w = this.w[i];
+    if (w && !w.lit) { w.lit = true; this.saved++; sfx('light'); }
+  },
+  update(dt) {
+    this.t += dt;
+    const p = this.t / this.len;
+    this.next -= dt;
+    if (this.next <= 0) {
+      this.next = rnd(1.1, 1.9) * (1 - .35 * p);
+      const lit = this.w.filter(w => w.lit);
+      if (lit.length > 8) { const w = pick(lit); w.lit = false; w.dark = w.max = 5 - p; w.puff = .6; sfx('puff'); }
+    }
+    for (const w of this.w) {
+      w.puff -= dt;
+      if (!w.lit) { w.dark -= dt; if (w.dark <= 0) { w.lit = true; this.missed++; } }
+    }
+    const c = this.cur, col = c % 6, row = c / 6 | 0;
+    if (tap('L')) this.cur = row * 6 + (col + 5) % 6;
+    if (tap('R')) this.cur = row * 6 + (col + 1) % 6;
+    if (tap('U') || tap('D')) this.cur = (c + 6) % 12;
+    if (tap('A')) this.light(this.cur);
+    if (tap('T')) {
+      const i = this.w.findIndex(w => Math.abs(ptr.x - w.x) < 48 && ptr.y < w.y + 8 && ptr.y > w.y - 100);
+      if (i >= 0) { this.cur = i; this.light(i); }
+    }
+    if (this.t >= this.len) finish(this.missed <= 2 ? 3 : this.missed <= 5 ? 2 : 1, `Sauv\u00e9es : ${this.saved} \u00b7 Rat\u00e9es : ${this.missed}`);
+  },
+  draw(t) {
+    sky(t, '#0a1a28', '#23495a');
+    hill(330, 18, .006, 0, '#163240');
+    for (const [x, y, w, col] of HOUSES) {
+      g.fillStyle = col; g.fillRect(x, y, w, 470 - y);
+      g.fillStyle = 'rgba(0,0,0,.12)'; for (let yy = y + 22; yy < 470; yy += 22) g.fillRect(x, yy, w, 2);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + w - 16, y, 16, 470 - y);
+      g.fillStyle = '#8c6a45'; g.fillRect(x - 6, y - 10, w + 12, 12);
+    }
+    g.fillStyle = '#4d3d2c'; g.fillRect(0, 470, W, H - 470);
+    spr('inn_door', 225, 474, 74); spr('inn_door', 745, 474, 74);
+    for (let i = 0; i < this.w.length; i++) {
+      const w = this.w[i];
+      if (w.lit) glow(w.x, w.y - 44, 70, '255,200,110', .3);
+      spr(w.lit ? 'window_lit' : 'window_dark', w.x, w.y, 92);
+      if (!w.lit) { g.fillStyle = '#ff9d5c'; g.fillRect(w.x - 30, w.y + 4, 60 * clamp(w.dark / w.max, 0, 1), 5); }
+      if (w.puff > 0) { g.globalAlpha = w.puff; circ(w.x + (1 - w.puff) * 40, w.y - 60 - (1 - w.puff) * 40, 12 + (1 - w.puff) * 14, '#c9d4dc'); g.globalAlpha = 1; }
+      if (i === this.cur && !document.body.classList.contains('touch')) { g.strokeStyle = '#ffd25e'; g.lineWidth = 4; rr(w.x - 50, w.y - 98, 100, 104, 12); g.stroke(); }
+    }
+    panel(16, 14, W - 32, 44);
+    hudText(`Sauv\u00e9es : ${this.saved} \u00b7 Rat\u00e9es : ${this.missed}`, 32, 36);
+    bar(420, 36, W - 470, 1 - this.t / this.len);
+  }
+};
+
+/* ---------- 4: the streets of Bethlehem (maze) ---------- */
+const MC = 13, MR = 7, CS = 64, MX = (W - MC * CS) / 2, MY = 72;
+const N = 1, E = 2, S = 4, WW = 8;
+const INN = ['Complet !', 'Pas de place !', 'Plus une chambre !', 'Essayez plus loin !'];
+const dk = document.createElement('canvas'); dk.width = W; dk.height = H;
+const dg = dk.getContext('2d');
+function genMaze() {
+  const m = Array.from({length: MR}, () => Array(MC).fill(15));
+  const seen = m.map(r => r.map(() => false));
+  const D = [[0, -1, N, S], [1, 0, E, WW], [0, 1, S, N], [-1, 0, WW, E]];
+  const st = [[0, MR - 1]]; seen[MR - 1][0] = true;
+  while (st.length) {
+    const [x, y] = st[st.length - 1];
+    const opts = D.filter(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < MC && ny < MR && !seen[ny][nx]; });
+    if (!opts.length) { st.pop(); continue; }
+    const [dx, dy, a, b] = pick(opts);
+    m[y][x] &= ~a; m[y + dy][x + dx] &= ~b; seen[y + dy][x + dx] = true; st.push([x + dx, y + dy]);
+  }
+  for (let i = 0; i < 8; i++) { const x = Math.random() * (MC - 1) | 0, y = Math.random() * MR | 0; m[y][x] &= ~E; m[y][x + 1] &= ~WW; }
+  return m;
+}
+function hole(x, y, r) {
+  const gr = dg.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.6, 'rgba(0,0,0,.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  dg.fillStyle = gr; dg.beginPath(); dg.arc(x, y, r, 0, TAU); dg.fill();
+}
+const ruelles = {
+  pad: 'dpad',
+  init() {
+    Object.assign(this, {m: genMaze(), x: 0, y: MR - 1, mv: null, t: 0, steps: 0, msg: null});
+    const ends = [];
+    for (let y = 0; y < MR; y++) for (let x = 0; x < MC; x++) {
+      const n = [N, E, S, WW].filter(b => this.m[y][x] & b).length;
+      if (n === 3 && !(x === 0 && y === MR - 1) && !(x === MC - 1 && y === 0)) ends.push([x, y]);
+    }
+    this.inns = shuffle(ends).slice(0, 5).map(([x, y], i) => ({x, y, txt: INN[i % 4]}));
+    this.dots = Array.from({length: 160}, () => [MX + rnd(0, MC * CS), MY + rnd(0, MR * CS), rnd(1, 2.5)]);
+  },
+  update(dt) {
+    this.t += dt;
+    if (this.msg) this.msg.t -= dt;
+    if (!this.mv) {
+      let dx = 0, dy = 0;
+      if (held.has('L')) dx = -1; else if (held.has('R')) dx = 1; else if (held.has('U')) dy = -1; else if (held.has('D')) dy = 1;
+      else if (ptr.down) {
+        const ax = ptr.x - (MX + (this.x + .5) * CS), ay = ptr.y - (MY + (this.y + .5) * CS);
+        if (Math.max(Math.abs(ax), Math.abs(ay)) > CS * .4) { if (Math.abs(ax) > Math.abs(ay)) dx = Math.sign(ax); else dy = Math.sign(ay); }
+      }
+      const bit = dx < 0 ? WW : dx > 0 ? E : dy < 0 ? N : dy > 0 ? S : 0;
+      if (bit && !(this.m[this.y][this.x] & bit)) { this.mv = {dx, dy, p: 0}; this.steps++; sfx('step'); }
+    } else {
+      this.mv.p += dt / .14;
+      if (this.mv.p >= 1) {
+        this.x += this.mv.dx; this.y += this.mv.dy; this.mv = null;
+        const inn = this.inns.find(i => i.x === this.x && i.y === this.y);
+        if (inn) { this.msg = {...inn, t: 1.8}; sfx('door'); }
+        if (this.x === MC - 1 && this.y === 0) {
+          const s = Math.round(this.t);
+          finish(s < 45 ? 3 : s < 80 ? 2 : 1, `Temps : ${s} s \u00b7 Pas : ${this.steps}`);
+        }
+      }
+    }
+  },
+  draw(t) {
+    g.fillStyle = '#132630'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#7d6a52'; g.fillRect(MX, MY, MC * CS, MR * CS);
+    for (const [x, y, r] of this.dots) circ(x, y, r, 'rgba(40,30,20,.35)');
+    const segs = [];
+    for (let y = 0; y < MR; y++) for (let x = 0; x < MC; x++) {
+      const w = this.m[y][x];
+      if (w & N) segs.push([x, y, 1]);
+      if (w & WW) segs.push([x, y, 0]);
+      if (x === MC - 1 && w & E) segs.push([x + 1, y, 0]);
+      if (y === MR - 1 && w & S) segs.push([x, y + 1, 1]);
+    }
+    const box = ([x, y, h], o = 0) => h ? [MX + x * CS - 9, MY + y * CS - 9 + o, CS + 18, 18] : [MX + x * CS - 9, MY + y * CS - 9 + o, 18, CS + 18];
+    g.fillStyle = 'rgba(0,0,0,.35)'; for (const s of segs) { const [a, b, w, h] = box(s, 8); g.fillRect(a, b, w, h); }
+    g.fillStyle = '#c9ab7c'; for (const s of segs) { const [a, b, w, h] = box(s); g.fillRect(a, b, w, h); }
+    g.fillStyle = '#e3cc9f'; for (const s of segs) { const [a, b, w, h] = box(s); g.fillRect(a + 3, b + 3, w - 6, h - 6); }
+    for (const i of this.inns) spr('inn_door', MX + i.x * CS + CS / 2, MY + i.y * CS + CS - 6, 46);
+    const gx = MX + (MC - 1) * CS + CS / 2;
+    spr('stable', gx, MY + CS - 4, 54);
+    const mv = this.mv, fx = this.x + (mv ? mv.dx * mv.p : 0), fy = this.y + (mv ? mv.dy * mv.p : 0);
+    const px = MX + fx * CS + CS / 2, py = MY + fy * CS + CS * .84;
+    const bob = mv ? Math.abs(Math.sin(this.t * 14)) * 2 : 0;
+    spr('donkey_marie', px + 8, py - bob, 48);
+    spr('joseph_lantern', px - 14, py + 2 - bob, 46);
+    dg.globalCompositeOperation = 'source-over';
+    dg.clearRect(0, 0, W, H);
+    dg.fillStyle = 'rgba(4,10,18,.86)'; dg.fillRect(0, 0, W, H);
+    dg.globalCompositeOperation = 'destination-out';
+    hole(px - 20, py - 26, 190);
+    hole(gx, MY + CS / 2, 120 + Math.sin(t * 3) * 8);
+    for (const i of this.inns) hole(MX + i.x * CS + CS / 2, MY + i.y * CS + CS / 2, 40);
+    g.drawImage(dk, 0, 0, W, H);
+    glow(gx, MY - 26, 40, '255,230,150', .5);
+    star8(gx, MY - 26, 12, '#ffe08a');
+    if (this.msg && this.msg.t > 0) {
+      const bx = clamp(MX + this.msg.x * CS + CS / 2, 110, W - 110), by = MY + this.msg.y * CS - 6;
+      g.font = '800 18px Nunito, system-ui, sans-serif';
+      const w = g.measureText(this.msg.txt).width + 28;
+      g.fillStyle = '#fff8e8'; rr(bx - w / 2, by - 40, w, 36, 12); g.fill();
+      poly([bx - 8, by - 5, bx + 8, by - 5, bx, by + 6], '#fff8e8');
+      g.fillStyle = '#5a1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.msg.txt, bx, by - 22);
+    }
+    hudText("Trouvez l'\u00e9table qui brille", 24, 36);
+    hudText(`${Math.floor(this.t)} s`, W - 24, 36, 'right');
+  }
+};
+
+/* ---------- 5: straw for the manger ---------- */
+const paille = {
+  pad: 'lr',
+  init() { Object.assign(this, {t: 0, x: W / 2, n: 0, need: 15, hits: 0, stun: 0, next: .8, items: []}); },
+  update(dt) {
+    this.t += dt; this.stun -= dt;
+    let dx = (held.has('R') ? 1 : 0) - (held.has('L') ? 1 : 0);
+    if (!dx && ptr.down && Math.abs(ptr.x - this.x) > 8) dx = Math.sign(ptr.x - this.x);
+    if (this.stun <= 0) this.x = clamp(this.x + dx * 400 * dt, 70, W - 70);
+    this.next -= dt;
+    if (this.next <= 0) {
+      this.next = rnd(.6, 1.05);
+      const stone = this.t > 3 && Math.random() < .28;
+      this.items.push({stone, x: rnd(70, W - 70), y: -40, v: rnd(150, 230) + this.n * 6, r: rnd(-1, 1)});
+    }
+    for (const it of this.items) {
+      it.y += it.v * dt; it.r += dt;
+      if (!it.done && it.y > 370 && it.y < 420 && Math.abs(it.x - this.x) < 58) {
+        it.done = true;
+        if (it.stone) { this.hits++; this.stun = .8; sfx('bump'); }
+        else { this.n++; sfx('catch'); }
+      }
+    }
+    this.items = this.items.filter(it => !it.done && it.y < H + 40);
+    if (this.n >= this.need) finish(this.hits === 0 ? 3 : this.hits <= 2 ? 2 : 1, `Cailloux re\u00e7us : ${this.hits} \u00b7 Temps : ${Math.round(this.t)} s`);
+  },
+  draw(t) {
+    bg('bg_etable', .15);
+    for (let i = 0; i < this.n; i++) spr('straw', 60 + (i % 5) * 22, 520 - (i / 5 | 0) * 26, 40, {rot: (i % 3 - 1) * .2});
+    shadow(this.x, 512, 40);
+    const flash = this.stun > 0 && Math.floor(this.t * 14) % 2;
+    if (!flash) spr('joseph', this.x, 514, 150);
+    for (const it of this.items) spr(it.stone ? 'stone' : 'straw', it.x, it.y, it.stone ? 34 : 52, {ay: .5, rot: it.r * (it.stone ? 2 : .6)});
+    panel(16, 14, W - 32, 44);
+    hudText(`Paille : ${this.n} / ${this.need}`, 32, 36);
+    bar(260, 36, W - 520, this.n / this.need);
+    hudText(`Cailloux : ${this.hits}`, W - 32, 36, 'right');
+  }
+};
+
+/* ---------- 6: the angel's song (repeat the bells) ---------- */
+const BELLS = [
+  {n: 'bell_gold', k: 'L', f: 523.25, rgb: '255,215,110', key: '\u2190'},
+  {n: 'bell_red', k: 'U', f: 659.25, rgb: '255,120,110', key: '\u2191'},
+  {n: 'bell_blue', k: 'R', f: 783.99, rgb: '120,170,255', key: '\u2192'},
+  {n: 'bell_green', k: 'D', f: 1046.5, rgb: '130,220,140', key: '\u2193'}
+];
+const BX = [270, 410, 550, 690], BY = 478;
+const annonce = {
+  pad: 'dpad',
+  init() {
+    Object.assign(this, {t: 0, seq: [0, 1, 2].map(() => Math.random() * 4 | 0), phase: 'wait', pt: 1.2, i: 0, errors: 0, lit: [0, 0, 0, 0], msg: ''});
+  },
+  ring(b) { this.lit[b] = .35; bellTone(BELLS[b].f); },
+  update(dt) {
+    this.t += dt;
+    this.lit = this.lit.map(v => Math.max(0, v - dt));
+    if (this.phase === 'wait') {
+      this.pt -= dt;
+      if (this.pt <= 0) { this.phase = 'show'; this.i = 0; this.pt = .2; }
+    } else if (this.phase === 'show') {
+      this.pt -= dt;
+      if (this.pt <= 0) {
+        if (this.i < this.seq.length) { this.ring(this.seq[this.i++]); this.pt = .62; }
+        else { this.phase = 'input'; this.i = 0; }
+      }
+    } else if (this.phase === 'input') {
+      let b = BELLS.findIndex(o => tap(o.k));
+      if (b < 0 && tap('T')) b = BX.findIndex(x => Math.abs(ptr.x - x) < 62 && ptr.y > BY - 130 && ptr.y < BY + 20);
+      if (b >= 0) {
+        this.ring(b);
+        if (b === this.seq[this.i]) {
+          this.i++;
+          if (this.i === this.seq.length) {
+            if (this.seq.length === 7) { finish(this.errors === 0 ? 3 : this.errors <= 2 ? 2 : 1, `Erreurs : ${this.errors}`); return; }
+            this.seq.push(Math.random() * 4 | 0); this.phase = 'wait'; this.pt = 1.2; this.msg = 'Bravo !';
+          }
+        } else { this.errors++; this.phase = 'wait'; this.pt = 1.4; this.msg = '\u00c9coutez encore...'; sfx('bump'); }
+      }
+    }
+  },
+  draw(t) {
+    bg('bg_creche', .25);
+    spr('shepherd', 110, 520, 170); spr('shepherd_kneel', 860, 522, 125);
+    spr('sheep', 190, 528, 60); spr('lamb', 790, 530, 48, {flip: true});
+    const sing = this.phase === 'show';
+    glow(480, 170, sing ? 200 : 140, '255,235,170', sing ? .45 : .28);
+    spr('angel', 480, 300 + Math.sin(t * 1.6) * 8, 210);
+    for (let b = 0; b < 4; b++) {
+      const l = this.lit[b];
+      if (l > 0) glow(BX[b], BY - 55, 110, BELLS[b].rgb, .9 * l / .35);
+      spr(BELLS[b].n, BX[b], BY + 4, 118 + l * 40, {rot: l > 0 ? Math.sin(t * 40) * .15 : 0});
+      hudText(BELLS[b].key, BX[b], BY + 30, 'center', 24);
+    }
+    panel(16, 14, W - 32, 44);
+    hudText(`M\u00e9lodie ${this.seq.length - 2} / 5`, 32, 36);
+    const txt = this.phase === 'input' ? '\u00c0 vous !' : this.phase === 'show' ? 'L\u2019ange chante...' : this.msg;
+    hudText(txt, W / 2, 36, 'center');
+    hudText(`Erreurs : ${this.errors}`, W - 32, 36, 'right');
+  }
+};
+
+/* ---------- 7: the shepherds' sheep ---------- */
+const FIELD = {x0: 20, y0: 70, x1: 940, y1: 525};
+const FENCE = [[20, 70, 280, 82], [20, 70, 32, 300], [20, 288, 280, 300], [268, 70, 280, 150], [268, 240, 280, 300]];
+function push(o, r) {
+  for (const [a, b, c2, d] of FENCE) {
+    const nx = clamp(o.x, a, c2), ny = clamp(o.y, b, d), dx = o.x - nx, dy = o.y - ny, dd = dx * dx + dy * dy;
+    if (dd >= r * r) continue;
+    if (dd > .01) { const k = Math.sqrt(dd); o.x = nx + dx / k * r; o.y = ny + dy / k * r; }
+    else {
+      const m = Math.min(o.x - a, c2 - o.x, o.y - b, d - o.y);
+      if (m === o.x - a) o.x = a - r; else if (m === c2 - o.x) o.x = c2 + r; else if (m === o.y - b) o.y = b - r; else o.y = d + r;
+    }
+  }
+  o.x = clamp(o.x, FIELD.x0 + r, FIELD.x1 - r); o.y = clamp(o.y, FIELD.y0 + r, FIELD.y1 - r);
+}
+const moutons = {
+  pad: 'dpad',
+  init() {
+    Object.assign(this, {t: 0, n: 0, ph: 0, p: {x: 620, y: 300}});
+    this.sh = Array.from({length: 8}, () => ({x: rnd(380, 880), y: rnd(110, 480), vx: 0, vy: 0, tx: 0, ty: 0, w: rnd(0, 2), ph: rnd(0, 6), dir: 1, in: false}));
+  },
+  update(dt) {
+    this.t += dt;
+    const p = this.p;
+    let dx = (held.has('R') ? 1 : 0) - (held.has('L') ? 1 : 0), dy = (held.has('D') ? 1 : 0) - (held.has('U') ? 1 : 0);
+    if (!dx && !dy && ptr.down) { const ax = ptr.x - p.x, ay = ptr.y - p.y, d = Math.hypot(ax, ay); if (d > 12) { dx = ax / d; dy = ay / d; } }
+    const l = Math.hypot(dx, dy);
+    if (l) { p.x += dx / l * 250 * dt; p.y += dy / l * 250 * dt; this.ph += dt * 12; }
+    push(p, 16);
+    for (const s of this.sh) {
+      let tvx, tvy;
+      const ax = s.x - p.x, ay = s.y - p.y, d = Math.hypot(ax, ay);
+      if (!s.in && d < 160 && d > .1) { const sp = 70 + 170 * (1 - d / 160); tvx = ax / d * sp; tvy = ay / d * sp; }
+      else {
+        s.w -= dt;
+        if (s.w <= 0) { s.w = rnd(1, 3); const a = rnd(0, TAU), go = Math.random() < .6; s.tx = go ? Math.cos(a) * 28 : 0; s.ty = go ? Math.sin(a) * 28 : 0; }
+        tvx = s.tx; tvy = s.ty;
+      }
+      if (!s.in) {
+        if (s.x < FIELD.x0 + 50) tvx += 80; if (s.x > FIELD.x1 - 50) tvx -= 80;
+        if (s.y < FIELD.y0 + 50) tvy += 80; if (s.y > FIELD.y1 - 50) tvy -= 80;
+      }
+      for (const o of this.sh) {
+        if (o === s) continue;
+        const bx = s.x - o.x, by = s.y - o.y, bd = Math.hypot(bx, by);
+        if (bd < 34 && bd > 0) { tvx += bx / bd * 60; tvy += by / bd * 60; }
+      }
+      const k = Math.min(1, dt * 5);
+      s.vx += (tvx - s.vx) * k; s.vy += (tvy - s.vy) * k;
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      if (Math.abs(s.vx) > 5) s.dir = Math.sign(s.vx);
+      s.ph += Math.hypot(s.vx, s.vy) * dt * .12;
+      push(s, 18);
+      if (s.in) { s.x = clamp(s.x, 52, 250); s.y = clamp(s.y, 104, 270); }
+      else if (s.x < 262 && s.y > 90 && s.y < 282) { s.in = true; this.n++; sfx('baa'); }
+    }
+    if (this.n === this.sh.length) { const s = Math.round(this.t); finish(s < 50 ? 3 : s < 90 ? 2 : 1, `Temps : ${s} s`); }
+  },
+  draw(t) {
+    bg('bg_champ');
+    g.fillStyle = 'rgba(201,160,80,.2)'; g.fillRect(32, 82, 236, 206);
+    fire(890, 492, t);
+    spr('shepherd_kneel', 838, 506, 84);
+    for (const [a, b, c2, d] of FENCE) {
+      g.fillStyle = '#8a6237'; g.fillRect(a, b, c2 - a, d - b);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(a, d - 3, c2 - a, 3);
+    }
+    for (const [x, y] of [[20, 70], [140, 70], [268, 70], [20, 185], [268, 140], [268, 240], [20, 288], [140, 288], [268, 288]]) {
+      g.fillStyle = '#6d4a28'; g.fillRect(x - 2, y - 14, 16, 26);
+    }
+    const p = this.p;
+    const ents = this.sh.map(s => ({y: s.y, f: () => {
+      shadow(s.x, s.y + 14, 20);
+      if (Math.hypot(s.vx, s.vy) > 12) spr('sheep', s.x, s.y + 16 - Math.abs(Math.sin(s.ph)) * 2, 48, {flip: s.dir < 0});
+      else spr('sheep_graze', s.x, s.y + 16, 42, {flip: s.dir > 0});
+    }}));
+    ents.push({y: p.y, f: () => { shadow(p.x, p.y + 18, 18); spr('shepherd', p.x, p.y + 20 - Math.abs(Math.sin(this.ph)) * 3, 82); }});
+    ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+    panel(300, 14, W - 316, 44);
+    hudText(`Moutons dans l'enclos : ${this.n} / ${this.sh.length}`, 318, 36);
+    hudText(`${Math.floor(this.t)} s`, W - 32, 36, 'right');
+  }
+};
+
+/* ---------- 8: the Magi's star ---------- */
+const SC = 620;
+function cloud(x, y, w) {
+  for (const [a, b, r] of [[-.35, .1, .22], [-.12, -.08, .3], [.15, 0, .26], [.36, .12, .18], [0, .15, .3]]) ell(x + a * w, y + b * w * .4, r * w, r * w * .5, 'rgba(38,58,74,.96)');
+  ell(x - .05 * w, y - .1 * w, .3 * w, .07 * w, 'rgba(90,115,130,.5)');
+}
+const etoile = {
+  pad: 'lr',
+  init() { Object.assign(this, {t: 0, h: 0, hv: 0, a: rnd(.3, .6) * (Math.random() < .5 ? -1 : 1), drift: 0, dtm: 0, gust: 0, gt: rnd(6, 9), prog: 0, off: 0, cl: [], ct: 5, on: false}); },
+  update(dt) {
+    this.t += dt;
+    let turn = (held.has('R') ? 1 : 0) - (held.has('L') ? 1 : 0);
+    if (!turn && ptr.down) turn = ptr.x > W / 2 ? 1 : -1;
+    this.hv += (turn - this.hv) * Math.min(1, dt * 6);
+    this.dtm -= dt;
+    if (this.dtm <= 0) { this.dtm = rnd(2, 4); this.drift = rnd(-1, 1) * (.12 + .2 * this.prog); }
+    this.gt -= dt;
+    if (this.gt <= 0) { this.gt = rnd(7, 11); this.gust = (Math.random() < .5 ? -1 : 1) * rnd(.5, .8); sfx('wind'); }
+    this.h += (this.hv + this.gust) * dt;
+    this.gust *= Math.pow(.25, dt);
+    this.a += this.drift * dt;
+    this.ct -= dt;
+    if (this.ct <= 0) {
+      this.ct = rnd(6, 10);
+      const sg = Math.random() < .5 ? -1 : 1;
+      this.cl.push({z: this.a + sg * 1.2, w: rnd(240, 360), y: rnd(90, 130), v: -sg * rnd(.1, .17)});
+    }
+    for (const c2 of this.cl) c2.z += c2.v * dt;
+    this.cl = this.cl.filter(c2 => Math.abs(wrapA(c2.z - this.a)) < 1.6);
+    this.on = Math.abs(wrapA(this.a - this.h)) < .1;
+    if (this.on) this.prog += dt / 38; else this.off += dt;
+    if (this.prog >= 1) {
+      const o = Math.round(this.off);
+      finish(o < 10 ? 3 : o < 25 ? 2 : 1, `Temps : ${Math.round(this.t)} s \u00b7 \u00c9toile perdue : ${o} s`);
+    }
+  },
+  draw(t) {
+    const sh = this.h * SC;
+    sky(t, '#08182a', '#2b4f63', sh);
+    const sx = W / 2 + wrapA(this.a - this.h) * SC, sy = 120 + Math.sin(t * 1.3) * 4;
+    if (sx > -80 && sx < W + 80) { glow(sx, sy, this.on ? 130 : 100, '255,230,150', .5); spr('star', sx, sy, this.on ? 120 : 104, {ax: .72, ay: .28}); }
+    else glow(sx < 0 ? 0 : W, sy, 110, '255,225,140', .35);
+    for (const c2 of this.cl) cloud(W / 2 + wrapA(c2.z - this.h) * SC, c2.y, c2.w);
+    hill(360, 18, .006, sh * .25, '#3e3226');
+    hill(400, 22, .005, sh * .5, '#5c4631');
+    hill(450, 16, .004, sh * .9, '#7a5b3b');
+    poly([W / 2 - 10, 70, W / 2 + 10, 70, W / 2, 84], this.on ? '#ffd25e' : '#8fa6ae');
+    const bob = i => Math.abs(Math.sin(t * 3 + i * 1.3)) * 4;
+    spr('mage2_back', W / 2, 440 - bob(1), 160, {rot: Math.sin(t * 3 + 1) * .015});
+    spr('mage1_back', W / 2 - 220, 545 - bob(0), 220, {rot: Math.sin(t * 3) * .015});
+    spr('mage3_back', W / 2 + 220, 548 - bob(2), 220, {rot: Math.sin(t * 3 + 2) * .015});
+    panel(16, 14, W - 32, 44);
+    hudText(this.on ? 'Cap sur l\u2019\u00e9toile !' : 'Retrouvez l\u2019\u00e9toile', 32, 36);
+    bar(330, 36, W - 500, this.prog);
+    hudText('Bethl\u00e9em', W - 32, 36, 'right');
+  }
+};
+
+/* ---------- 9: the Magi's gifts (memory) ---------- */
+const FACES = ['mage1', 'mage2', 'mage3', 'star', 'angel', 'lamb', 'camel', 'lantern'];
+const CW = 104, CG = 12, CX0 = (W - 4 * CW - 3 * CG) / 2, CY0 = 68;
+const cadeaux = {
+  pad: 'dpad', label: 'Retourner', a: true,
+  init() {
+    Object.assign(this, {t: 0, tries: 0, cur: 0, open: [], wait: 0, found: 0});
+    this.cards = shuffle([...FACES, ...FACES]).map((n, i) => ({n, i, f: 0, up: false, done: false}));
+  },
+  turn(i) {
+    const c = this.cards[i];
+    if (!c || c.up || c.done || this.open.length >= 2) return;
+    c.up = true; this.open.push(c); sfx('flip');
+    if (this.open.length === 2) {
+      this.tries++;
+      const [a, b] = this.open;
+      if (a.n === b.n) { a.done = b.done = true; this.open = []; this.found++; sfx('ding'); }
+      else this.wait = .9;
+    }
+  },
+  update(dt) {
+    this.t += dt;
+    for (const c of this.cards) c.f = clamp(c.f + (c.up || c.done ? dt : -dt) * 5, 0, 1);
+    if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) { for (const c of this.open) c.up = false; this.open = []; } }
+    const col = this.cur % 4, row = this.cur / 4 | 0;
+    if (tap('L')) this.cur = row * 4 + (col + 3) % 4;
+    if (tap('R')) this.cur = row * 4 + (col + 1) % 4;
+    if (tap('U')) this.cur = ((row + 3) % 4) * 4 + col;
+    if (tap('D')) this.cur = ((row + 1) % 4) * 4 + col;
+    if (tap('A')) this.turn(this.cur);
+    if (tap('T')) {
+      const cx = Math.floor((ptr.x - CX0) / (CW + CG)), cy = Math.floor((ptr.y - CY0) / (CW + CG));
+      if (cx >= 0 && cx < 4 && cy >= 0 && cy < 4) { this.cur = cy * 4 + cx; this.turn(this.cur); }
+    }
+    if (this.found === FACES.length && this.cards.every(c => c.f >= 1)) finish(this.tries <= 12 ? 3 : this.tries <= 18 ? 2 : 1, `Essais : ${this.tries}`);
+  },
+  draw(t) {
+    bg('bg_etable', .45);
+    spr('mage1', 120, 520, 220); spr('mage3', 840, 520, 220);
+    for (const c of this.cards) {
+      const x = CX0 + (c.i % 4) * (CW + CG), y = CY0 + (c.i / 4 | 0) * (CW + CG), sx = Math.abs(Math.cos(c.f * Math.PI));
+      g.save(); g.translate(x + CW / 2, y + CW / 2); g.scale(Math.max(.02, sx), 1);
+      if (c.f > .5) {
+        g.fillStyle = c.done ? '#fff3cf' : '#f6efe2'; rr(-CW / 2, -CW / 2, CW, CW, 12); g.fill();
+        if (c.done) { g.strokeStyle = '#ffd25e'; g.lineWidth = 4; rr(-CW / 2, -CW / 2, CW, CW, 12); g.stroke(); }
+        const h = ok(c.n) ? Math.min(86, 88 * IMG[c.n].naturalHeight / IMG[c.n].naturalWidth) : 80;
+        spr(c.n, 0, h / 2, h);
+      } else {
+        g.fillStyle = '#9c2f3d'; rr(-CW / 2, -CW / 2, CW, CW, 12); g.fill();
+        g.strokeStyle = '#e6b84a'; g.lineWidth = 3; rr(-CW / 2 + 6, -CW / 2 + 6, CW - 12, CW - 12, 9); g.stroke();
+        star8(0, 0, 24, '#f2c14e');
+      }
+      g.restore();
+      if (c.i === this.cur && !document.body.classList.contains('touch')) { g.strokeStyle = '#ffd25e'; g.lineWidth = 4; rr(x - 5, y - 5, CW + 10, CW + 10, 14); g.stroke(); }
+    }
+    hudText(`Paires : ${this.found} / ${FACES.length}`, 24, 36);
+    hudText(`Essais : ${this.tries}`, W - 24, 36, 'right');
+  }
+};
+
+const GAMES = {recensement, route, lanternes, ruelles, paille, annonce, moutons, etoile, cadeaux};
+const ORDER = Object.keys(GAMES);
+
+/* ---------- sound ---------- */
+let ac = null, master = null, mg = null, sound = true;
+function audio() {
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = sound ? 1 : 0; master.connect(ac.destination); }
+    catch (e) { ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  return ac;
+}
+function tone(f, d, type = 'sine', v = .15, when = 0, slide = 0, dest = master) {
+  if (!ac || !dest) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), gn = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + .015); gn.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(gn).connect(dest); o.start(t); o.stop(t + d + .05);
+}
+function noise(d, v, freq) {
+  const t = ac.currentTime, b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), gn = ac.createGain();
+  s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq;
+  gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f).connect(gn).connect(master); s.start(t);
+}
+function bellTone(f) {
+  if (!ac || !sound) return;
+  tone(f, 1.3, 'sine', .2); tone(f * 2.76, .6, 'sine', .05); tone(f * 5.4, .3, 'sine', .025);
+}
+function sfx(k) {
+  if (!ac || !sound) return;
+  if (k === 'jump') tone(300, .18, 'square', .06, 0, 620);
+  else if (k === 'bump') { noise(.25, .3, 700); tone(140, .25, 'triangle', .2, 0, 60); }
+  else if (k === 'step') tone(520, .05, 'triangle', .03);
+  else if (k === 'door') { tone(180, .12, 'square', .05); tone(150, .14, 'square', .05, .12); }
+  else if (k === 'wind') noise(1.2, .12, 500);
+  else if (k === 'puff') noise(.35, .1, 900);
+  else if (k === 'light') { tone(880, .25, 'sine', .1); tone(1320, .3, 'sine', .05, .05); }
+  else if (k === 'catch') tone(420, .15, 'triangle', .12, 0, 640);
+  else if (k === 'flip') tone(700, .06, 'triangle', .05);
+  else if (k === 'ding') { tone(1046.5, .5, 'sine', .12); tone(1568, .6, 'sine', .07, .08); }
+  else if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, .35, 'triangle', .12, i * .12));
+  else if (k === 'baa') {
+    const t = ac.currentTime, o = ac.createOscillator(), lf = ac.createOscillator(), lg = ac.createGain(), gn = ac.createGain(), fl = ac.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.value = rnd(330, 420); lf.frequency.value = 22; lg.gain.value = 25;
+    lf.connect(lg).connect(o.frequency);
+    fl.type = 'lowpass'; fl.frequency.value = 1400;
+    gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(.12, t + .05); gn.gain.exponentialRampToValueAtTime(.0001, t + .55);
+    o.connect(fl).connect(gn).connect(master);
+    o.start(t); lf.start(t); o.stop(t + .6); lf.stop(t + .6);
+  }
+}
+// "Douce nuit" (Stille Nacht, 1818, public domain): note and length in beats
+const NOTE = {C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46};
+const NUIT = 'G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1.5,G4 .5,E4 1,G4 1.5,F4 .5,D4 1,C4 6';
+function playMusic() {
+  stopMusic();
+  if (!audio()) return;
+  mg = ac.createGain(); mg.connect(master);
+  let w = .3;
+  for (const n of NUIT.split(',')) {
+    const [k, d] = n.split(' '), len = +d * .36;
+    tone(NOTE[k], Math.min(2.5, len * 1.6), 'sine', .16, w, 0, mg);
+    tone(NOTE[k] * 2, Math.min(1.5, len), 'sine', .03, w, 0, mg);
+    tone(NOTE[k] / 2, Math.min(2.5, len * 1.4), 'triangle', .05, w, 0, mg);
+    w += len;
+  }
+}
+function stopMusic() { if (mg) { try { mg.disconnect(); } catch (e) {} mg = null; } }
+function setSound(on) {
+  sound = on; $('snd').setAttribute('aria-pressed', on);
+  if (master) master.gain.value = on ? 1 : 0;
+}
+
+/* ---------- input ---------- */
+const held = new Set(), taps = new Set(), ptr = {x: 0, y: 0, down: false};
+const tap = k => taps.has(k);
+const MAP = {ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', ArrowDown: 'D', KeyS: 'D', Space: 'A', Enter: 'A', Escape: 'P', KeyP: 'P', KeyM: 'M'};
+function moveFocus(d) {
+  const scope = mode === 'hub' ? $('steps') : document.querySelector('.card.on');
+  const bs = scope ? [...scope.querySelectorAll('button:not(:disabled):not([hidden])')] : [];
+  if (!bs.length) return;
+  const i = bs.indexOf(document.activeElement);
+  bs[i < 0 ? 0 : (i + d + bs.length) % bs.length].focus();
+}
+function press(k) {
+  if (!held.has(k)) taps.add(k);
+  held.add(k);
+  if (k === 'M') setSound(!sound);
+  else if (k === 'P') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
+  else if (mode !== 'play') {
+    if (k === 'A') {
+      const a = document.activeElement;
+      if (a && a.tagName === 'BUTTON' && a.offsetParent && !a.disabled) a.click();
+      else (document.querySelector('.card.on [data-primary]') || (mode === 'hub' && document.querySelector('.step.next:not(:disabled)')))?.click();
+    } else if ('LRUD'.includes(k)) moveFocus(k === 'L' || k === 'U' ? -1 : 1);
+  }
+}
+function release(k) { held.delete(k); }
+addEventListener('keydown', e => {
+  const k = MAP[e.code];
+  if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
+  e.preventDefault();
+  if (!e.repeat) press(k);
+});
+addEventListener('keyup', e => { const k = MAP[e.code]; if (k) release(k); });
+addEventListener('blur', () => { held.clear(); ptr.down = false; });
+
+function setPtr(e) { const r = cv.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; }
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'play') return;
+  e.preventDefault(); audio();
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  setPtr(e); ptr.down = true; taps.add('T');
+});
+cv.addEventListener('pointermove', e => { if (ptr.down) setPtr(e); });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { ptr.down = false; });
+for (const b of document.querySelectorAll('[data-k]')) {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); press(b.dataset.k); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => release(b.dataset.k));
+}
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
+
+const pads = {};
+function pollPad() {
+  const p = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (!p) return;
+  const b = i => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes || [];
+  const st = {L: b(14) || ax[0] < -.5, R: b(15) || ax[0] > .5, U: b(12) || ax[1] < -.5, D: b(13) || ax[1] > .5, A: b(0), P: b(9), M: b(8)};
+  for (const k in st) { if (st[k] && !pads[k]) press(k); if (!st[k] && pads[k]) release(k); pads[k] = st[k]; }
+}
+
+/* ---------- flow ---------- */
+let mode = 'hub', cur = null, game = null, FT = 0, finalShown = false;
+const KEY = 'creche-progress';
+function save() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {} }
+const allDone = () => ORDER.every(k => prog[k]);
+function setMode(m) { mode = m; document.body.dataset.mode = m; }
+function showCard(id) {
+  for (const el of document.querySelectorAll('.card')) el.classList.toggle('on', el.id === id);
+  const p = id && document.querySelector(`#${id} [data-primary]`);
+  if (p) p.focus({preventScroll: true});
+}
+function renderSteps() {
+  const nxt = ORDER.find(k => !prog[k]) || 'final';
+  for (const b of document.querySelectorAll('.step')) {
+    const k = b.dataset.g, st = b.querySelector('.st');
+    b.classList.toggle('next', k === nxt);
+    if (k === 'final') { b.disabled = !allDone(); st.textContent = allDone() ? '\u2605 Pr\u00eate' : ''; }
+    else st.textContent = prog[k] ? '\u2605'.repeat(prog[k]) + '\u2606'.repeat(3 - prog[k]) : '';
+  }
+}
+function toHub() {
+  stopMusic(); showCard(null); setMode('hub'); renderSteps();
+  const n = document.querySelector('.step.next:not(:disabled)');
+  if (n && document.activeElement && document.activeElement !== document.body) n.focus({preventScroll: true});
+}
+function openIntro(k) {
+  cur = k; game = GAMES[k]; game.init();
+  $('pad').dataset.p = game.a ? 'all' : game.pad;
+  if (game.pad === 'none') $('pad').dataset.p = 'none';
+  $('pad').querySelector('.jump').textContent = game.label || 'Sauter';
+  setMode('intro'); showCard('intro-' + k);
+}
+function startPlay() {
+  audio(); game.init(); showCard(null); setMode('play');
+  if (document.activeElement) document.activeElement.blur();
+  held.clear(); taps.clear(); ptr.down = false;
+}
+function pause() { setMode('pause'); showCard('pause'); }
+function resume() { showCard(null); setMode('play'); if (document.activeElement) document.activeElement.blur(); held.clear(); }
+function finish(stars, stats) {
+  setMode('result'); sfx('win');
+  prog[cur] = Math.max(prog[cur] || 0, stars); save();
+  $('res-stars').textContent = '\u2605'.repeat(stars) + '\u2606'.repeat(3 - stars);
+  $('res-unlock').textContent = $('intro-' + cur).dataset.unlock;
+  $('res-stats').textContent = stats;
+  showCard('result');
+}
+function startFinal() {
+  if (!allDone()) return;
+  audio(); showCard(null); setMode('final'); FT = 0; finalShown = false;
+  if (sound) playMusic();
+}
+const ACTS = {play: startPlay, again: startPlay, hub: toHub, resume, final: startFinal, next: nextRound};
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-ans]');
+  if (q) { if (!q.disabled) answer(+q.dataset.ans); return; }
+  const a = e.target.closest('[data-act]');
+  if (a) { ACTS[a.dataset.act](); return; }
+  const s = e.target.closest('.step');
+  if (s && !s.disabled) { audio(); s.dataset.g === 'final' ? startFinal() : openIntro(s.dataset.g); }
+});
+$('snd').addEventListener('click', () => { audio(); setSound(!sound); });
+const fsOk = document.fullscreenEnabled && document.documentElement.requestFullscreen;
+$('fs').hidden = !fsOk;
+$('fs').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
+let rt = 0;
+const rlabel = $('reset').textContent;
+$('reset').addEventListener('click', () => {
+  const b = $('reset');
+  if (Date.now() - rt < 4000) { prog = {}; save(); renderSteps(); b.textContent = rlabel; rt = 0; }
+  else { rt = Date.now(); b.textContent = b.dataset.confirm; setTimeout(() => { if (rt && Date.now() - rt >= 4000) b.textContent = rlabel; }, 4100); }
+});
+
+let last = 0, T = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - (last || now)) / 1000);
+  last = now; T += dt;
+  try {
+    pollPad();
+    g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    if (loaded < NAMES.length) {
+      g.fillStyle = '#0f2533'; g.fillRect(0, 0, W, H);
+      hudText('Chargement des dessins...', W / 2, H / 2 - 24, 'center', 24);
+      bar(W / 2 - 200, H / 2 + 16, 400, loaded / NAMES.length);
+    } else {
+      if (mode === 'play') game.update(dt);
+      if (mode === 'hub') creche(T, false, 0);
+      else if (mode === 'final') {
+        FT += dt; creche(T, true, FT);
+        if (FT > 4 && !finalShown) { finalShown = true; showCard('final'); }
+      } else if (game) game.draw(T);
+    }
+  } catch (e) { console.error(e); }
+  taps.clear();
+  requestAnimationFrame(frame);
+}
+
+function start(d) {
+  prog = d && d.prog ? d.prog : (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+  window.claude?.hot?.snapshot?.(() => ({prog}));
+  toHub();
+  requestAnimationFrame(frame);
+}
+const hot = window.claude?.hot;
+hot && hot.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

@@ -178,6 +178,10 @@ kbd {
 .decay { --accent: #ffb23f; }
 .decay h2 span { color: #ff7a2f; }
 
+.creche { --accent: #ffd25e; }
+.creche h2 { font-family: Georgia, "Times New Roman", serif; }
+.creche h2 span { color: #ffd25e; }
+
 /* ---------- Keyboard hint ---------- */
 .hint {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px;
@@ -203,7 +207,7 @@ kbd {
   <header>
     <p class="kicker">Playground</p>
     <h1>Pick a game</h1>
-    <p class="lede">Nine games, ready to play in the browser.</p>
+    <p class="lede">Ten games, ready to play in the browser.</p>
   </header>
 
   <main>
@@ -431,6 +435,31 @@ kbd {
         </a>
       </li>
 
+      <!-- ============ La Cr&egrave;che ============ -->
+      <li>
+        <a class="card creche" href="creche/index.html" aria-labelledby="cr-title" aria-describedby="cr-desc">
+          <div class="cover">
+            <!-- the game's cover picture -->
+            <img src="creche/cover.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
+          </div>
+          <div class="body">
+            <p class="genre">Christmas party game</p>
+            <h2 id="cr-title">La <span>Cr&egrave;che</span></h2>
+            <p class="desc" id="cr-desc">Nine short mini-games build a Nativity scene, one figure at a time: count the travellers at the gate, lead the donkey to Bethlehem, herd the sheep, follow the star. Then the cr&egrave;che lights up.</p>
+            <ul class="chips">
+              <li>1 player or a whole room</li>
+              <li>Keyboard, touch or gamepad</li>
+              <li>Fran&ccedil;ais</li>
+              <li class="saved" id="cr-steps" hidden></li>
+            </ul>
+            <div class="go">
+              <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
+              <kbd aria-hidden="true">0</kbd>
+            </div>
+          </div>
+        </a>
+      </li>
+
     </ul>
   </main>
 
@@ -445,7 +474,7 @@ kbd {
   // Number keys launch a game; arrow keys move between cards.
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const n = Number(e.key);
+    const n = e.key === '0' ? 10 : Number(e.key);   // 0 is the tenth game
     if (Number.isInteger(n) && n >= 1 && n <= cards.length) { cards[n - 1].click(); return; }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -455,7 +484,7 @@ kbd {
     cards[next].focus();
   });
 
-  // Seven games keep progress in localStorage; show it on their cards when there is some.
+  // Eight games keep progress in localStorage; show it on their cards when there is some.
   const best = document.getElementById('nw-best');
   const built = document.getElementById('mt-built');
   const run = document.getElementById('rk-best');
@@ -463,8 +492,9 @@ kbd {
   const mission = document.getElementById('ar-turn');
   const tides = document.getElementById('ma-round');
   const decay = document.getElementById('sd-cycle');
+  const creche = document.getElementById('cr-steps');
   const showSaved = () => {
-    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0;
+    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0, steps = 0;
     try {
       score = +localStorage.getItem('neon-whiskers-best') || 0;
       chase = +localStorage.getItem('run-kitty-run-best') || 0;
@@ -487,6 +517,9 @@ kbd {
         cycle = camp.cycle;
         cycles = camp.cycles_max;
       }
+      // La Cr\u00e8che: the steps won so far, of nine
+      const nativity = JSON.parse(localStorage.getItem('creche-progress') || 'null');
+      if (nativity && typeof nativity === 'object') steps = Math.min(9, Object.values(nativity).filter(v => v > 0).length);
     } catch (e) { /* storage unavailable, or a broken save */ }
     best.hidden = !score;
     if (score) best.textContent = `Best ${score.toLocaleString('en-US')}`;
@@ -502,6 +535,8 @@ kbd {
     if (round) tides.textContent = `Round ${round} of 15`;
     decay.hidden = !cycle;
     if (cycle) decay.textContent = `Cycle ${cycle} of ${cycles}`;
+    creche.hidden = !steps;
+    if (steps) creche.textContent = `${steps} of 9 steps`;
   };
   showSaved();
   addEventListener('pageshow', showSaved); // refresh after coming back from a game
