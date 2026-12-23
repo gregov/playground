@@ -16,6 +16,9 @@ Every game also plays with a game controller, for example one clipped to a phone
 - Neon Whiskers, Run Kitty Run, Pico the Squirrel, Maple's Treehouse and Aurora Volley (against the computer) get
   the keys they know: D-pad or left stick for the arrows, A for Space, B for Enter, X for Escape, Y for Backspace,
   Start to pause, Select for sound.
+- Perigee gets keys too: the D-pad or left stick turns the craft (left, right) and sets the throttle (up, down),
+  A stages, B hands the controls back to the flight computer, Y cuts the engines, Select opens the map and X or
+  Start the menu.
 - Team Spirit, Area 1207, Marées d'acier and La Pastorale des santons, played with a mouse, get a pointer: the left
   stick moves it, A is the left button (hold it to drag), B the right one, LB and RB the wheel; the D-pad and right
   stick are the arrows, X is Escape, Y Space, Start Enter and Select Tab.

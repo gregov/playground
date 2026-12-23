@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Perigee</title>
+<meta name="description" content="Build rockets, fly real orbits: satellites, docking, stations, mining and science on a small planet and its two moons.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- title -->
+<section id="title" class="screen">
+  <div class="title-card">
+    <h1>Perigee</h1>
+    <p class="tag">Rockets, orbits and a small world to reach beyond</p>
+    <button type="button" id="btn-continue" class="big" hidden>Continue</button>
+    <button type="button" id="btn-new" class="big">New career</button>
+    <p class="fine">Real gravity, real orbits: Kepler, Tsiolkovsky and the air all play their part.
+      Mouse, keyboard, touch or game controller. Your career is saved in this browser.</p>
+  </div>
+</section>
+
+<!-- the space center -->
+<section id="center" class="screen" hidden>
+  <header class="bar">
+    <span class="brand">Perigee</span>
+    <span id="c-date"></span>
+    <span class="grow"></span>
+    <span id="c-funds" class="pill funds"></span>
+    <span id="c-sci" class="pill sci"></span>
+    <button type="button" id="btn-sound" class="icon" title="Sound (N)" aria-label="Sound">&#9835;</button>
+    <button type="button" data-fullscreen class="icon"></button>
+  </header>
+  <div class="hub">
+    <button type="button" class="place" data-go="editor"><b>Assembly hall</b><span>Design and build craft</span></button>
+    <button type="button" class="place" data-go="launch"><b>Launch pad</b><span id="pad-note">Launch the last design</span></button>
+    <button type="button" class="place" data-go="contracts"><b>Mission control</b><span id="mc-note">Contracts and records</span></button>
+    <button type="button" class="place" data-go="research"><b>Research</b><span id="rd-note">Unlock new parts</span></button>
+    <button type="button" class="place" data-go="tracking"><b>Tracking station</b><span id="ts-note">Craft in flight</span></button>
+    <button type="button" class="place small" data-go="help"><b>Pilot's guide</b><span>How to fly</span></button>
+  </div>
+</section>
+
+<!-- the assembly hall -->
+<section id="editor" class="screen" hidden>
+  <aside id="ed-palette">
+    <div id="ed-cats"></div>
+    <div id="ed-parts"></div>
+  </aside>
+  <aside id="ed-side">
+    <input id="ed-name" aria-label="Craft name" maxlength="40" spellcheck="false">
+    <div id="ed-sel"></div>
+    <div id="ed-stats"></div>
+    <div class="row">
+      <button type="button" id="ed-new">New</button>
+      <button type="button" id="ed-open">Open</button>
+      <button type="button" id="ed-save">Save</button>
+    </div>
+    <div class="row">
+      <button type="button" id="ed-back">Space center</button>
+      <button type="button" id="ed-launch" class="go">Launch</button>
+    </div>
+  </aside>
+  <p id="ed-hint">Pick a part, then a green point on the craft. Parts on a flank are mirrored. Del removes the selected part.</p>
+</section>
+
+<!-- flight -->
+<section id="flight" class="screen" hidden>
+  <header class="bar">
+    <span id="f-name" class="brand"></span>
+    <span id="f-sit"></span>
+    <span class="grow"></span>
+    <button type="button" id="w-down" class="icon" title="Slower time (,)" aria-label="Slower time">&#9664;&#9664;</button>
+    <span id="f-warp" class="pill"></span>
+    <button type="button" id="w-up" class="icon" title="Faster time (.)" aria-label="Faster time">&#9654;&#9654;</button>
+    <span id="f-date"></span>
+    <span class="grow"></span>
+    <span id="f-funds" class="pill funds"></span>
+    <button type="button" id="btn-map" class="icon" title="Map (M)" aria-label="Map">&#9711;</button>
+    <button type="button" id="btn-menu" class="icon" title="Menu (Esc)" aria-label="Menu">&#9776;</button>
+    <button type="button" data-fullscreen class="icon"></button>
+  </header>
+  <div id="msgs" aria-live="polite"></div>
+  <aside id="tele" class="panel"></aside>
+  <aside id="res" class="panel"></aside>
+  <aside id="right" class="panel">
+    <details open id="d-ap"><summary>Flight computer</summary><div id="ap"></div></details>
+    <details open id="d-stage"><summary>Stages and controls</summary><div id="ctrl"></div></details>
+    <details id="d-sci"><summary>Science and industry</summary><div id="sci"></div></details>
+  </aside>
+  <div id="node-ed" class="panel" hidden></div>
+  <div id="touch">
+    <div class="pad left">
+      <button type="button" data-hold="rotL" aria-label="Turn left">&#8634;</button>
+      <button type="button" data-hold="rotR" aria-label="Turn right">&#8635;</button>
+    </div>
+    <div class="pad right">
+      <button type="button" data-hold="thrUp" aria-label="More throttle">&#9650;</button>
+      <button type="button" data-hold="thrDown" aria-label="Less throttle">&#9660;</button>
+      <button type="button" id="t-stage" class="stage">STAGE</button>
+    </div>
+  </div>
+</section>
+
+<!-- dialogs -->
+<div id="modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <header><h2 id="m-title"></h2><button type="button" id="m-close" class="icon" aria-label="Close">&#10005;</button></header>
+    <div id="m-body"></div>
+  </div>
+</div>
+
+<!-- the pilot's guide, shown in a dialog -->
+<div id="help-text" hidden>
+  <p>You run a small space program on Vesper, a planet of 600 km with Earth's gravity, with two moons: big Lumen,
+    12,000 km out, and little Cinder at 4,200 km. Gravity, orbits and the air follow the real laws.</p>
+  <h3>A career</h3>
+  <ul>
+    <li><b>Mission control</b> offers contracts: satellites to deploy, payloads to launch, old satellites to inspect or
+      bring home, science, ore to mine, stations to build, supplies to deliver. Accepting pays a fifth up front.</li>
+    <li><b>Research</b> turns science into new parts, tier by tier. Science comes from experiments (E), worth more
+      far away. Data can be sent home by antenna for half; samples count only when landed back on Vesper.</li>
+    <li>Craft that land on Vesper can be <b>recovered</b>: parts and propellant are refunded, fully near the space center.</li>
+  </ul>
+  <h3>Building</h3>
+  <p>In the assembly hall pick a part, then a green point. Decouplers split a craft into stages: the bottom one fires
+    first. Watch delta-v (how much the craft can change its speed) and thrust/weight (above 1.2 to lift off).
+    Getting to orbit takes about 3,400 m/s; Lumen and back about 3,000 m/s more.</p>
+  <h3>Flying</h3>
+  <ul>
+    <li><kbd>Space</kbd> next stage, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> turn,
+      <kbd>&uarr;</kbd> <kbd>&darr;</kbd> or <kbd>Shift</kbd> <kbd>Ctrl</kbd> throttle, <kbd>Z</kbd> full, <kbd>X</kbd> cut.</li>
+    <li><kbd>T</kbd> SAS (holds the nose, or points it prograde, retrograde, at the target...), <kbd>R</kbd> RCS,
+      <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> move sideways with RCS, <kbd>G</kbd> legs, <kbd>U</kbd> unfold panels, dishes and drills,
+      <kbd>C</kbd> arm parachutes.</li>
+    <li><kbd>M</kbd> map, <kbd>,</kbd> <kbd>.</kbd> slower and faster time, <kbd>Esc</kbd> menu, wheel or pinch to zoom.</li>
+    <li>To orbit: fly up, lean east (right) from about 1 km, keep close to the green prograde mark, cut the engine when the
+      apoapsis reaches 80 km, coast up, and burn prograde there until the periapsis is above 70 km.</li>
+    <li>Coming home: burn retrograde to bring the periapsis to about 30 km, drop the engine, point the heat shield into
+      the air (SAS retrograde) and let the parachutes open low down.</li>
+  </ul>
+  <h3>The flight computer</h3>
+  <p>It plans maneuver nodes (circularize, change orbit, go to a moon, come home, meet a target, match its speed,
+    deorbit) and flies them, the ascent, landings and docking. You can take the controls at any moment: it stands by
+    until you press <kbd>Enter</kbd>. On the map, click your path to add a node and drag its handles, or click a craft
+    to target it.</p>
+  <h3>Docking, stations, mining</h3>
+  <p>Get the closest approach under a kilometre (Meet), match speeds, close in, then dock: two port faces must touch
+    at under 0.5 m/s. A grapple claw holds anything: asteroids, dead satellites. Drills dig ore when landed or holding an
+    asteroid, a refinery turns ore into propellant, a lab studies data for more science.</p>
+</div>
+
+<script src="js/physics.js"></script>
+<script src="js/parts.js"></script>
+<script src="js/vessel.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/autopilot.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/career.js"></script>
+<script src="js/designs.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/ui.js"></script>
+<script src="../fullscreen.js" data-turn="landscape"></script>
+<script src="../gamepad.js"></script>
+</body>
+</html>
