@@ -285,8 +285,9 @@ function chuteSwing(v, mp, q, vAir, dt, t) {
   if (A <= 0) return;
   ax /= A; ay /= A;
   if (Math.hypot(ax, ay) < 0.05) return;
-  // the heading that puts the tie point straight upwind of the centre of mass
-  const want = angleOf(mul(vAir, -1)) + Math.atan2(ax, ay);
+  // the heading that puts the tie point straight upwind of the centre of mass. A tie point below it would flip the
+  // craft over and land it on its head (a claw holding a satellite above its parachutes): the swing only lines it up.
+  const want = angleOf(mul(vAir, -1)) + Math.atan2(ax, Math.abs(ay));
   const k = Math.min(1, q * A / (mp.m * G0 * 0.5));      // a canopy still filling pulls weakly
   const err = wrapPi(want - v.heading);
   const rate = clamp(err * 2.5, -1.5, 1.5) * k;
