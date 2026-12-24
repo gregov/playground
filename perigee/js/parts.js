@@ -102,9 +102,9 @@ const PARTS = [
 
   // ---- landing and recovery ----
   { id: 'chute', name: 'Canopy parachute', cat: 'Recovery', tier: 0, cost: 420, mass: 0.1, w: 1.0, h: 0.55, attach: 'stack', side: false,
-    chute: { area: 700, safe: 450 }, desc: 'Opens when staged; tears above 450 m/s.' },
+    chute: { area: 700, safe: 250 }, desc: 'Opens below 250 m/s and 12 km, after staging; torn off if forced open much faster.' },
   { id: 'radchute', name: 'Radial parachute', cat: 'Recovery', tier: 1, cost: 450, mass: 0.1, w: 0.4, h: 0.8, attach: 'side', side: false,
-    chute: { area: 500, safe: 450 } },
+    chute: { area: 500, safe: 250 } },
   { id: 'shield', name: 'Heat shield', cat: 'Recovery', tier: 0, cost: 300, mass: 0.1, w: 1.25, h: 0.3, attach: 'stack', side: false,
     shield: true, res: { ablator: 200 }, maxTemp: 3300, desc: 'Burns away to keep the heat out. Face it into the air (retrograde).' },
   { id: 'shield2', name: 'Wide heat shield', cat: 'Recovery', tier: 2, cost: 900, mass: 0.4, w: 2.5, h: 0.3, attach: 'stack', side: false,

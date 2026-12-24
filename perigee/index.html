@@ -32,6 +32,7 @@
     <span class="grow"></span>
     <span id="c-funds" class="pill funds"></span>
     <span id="c-sci" class="pill sci"></span>
+    <button type="button" class="icon help-toggle" data-tip="Help mode on or off (H). While it is on, point at anything to see what it does; a click explains instead of doing." aria-label="Help mode">?</button>
     <button type="button" id="btn-sound" class="icon" title="Sound (N)" aria-label="Sound">&#9835;</button>
     <button type="button" data-fullscreen class="icon"></button>
   </header>
@@ -55,6 +56,7 @@
     <div class="name-row">
       <input id="ed-name" aria-label="Craft name" maxlength="40" spellcheck="false">
       <button type="button" id="ed-dice" class="icon" title="A funny name" aria-label="A funny name">&#127922;</button>
+      <button type="button" class="icon help-toggle" data-tip="Help mode on or off (H). While it is on, point at anything to see what it does; a click explains instead of doing." aria-label="Help mode">?</button>
     </div>
     <div id="ed-sel"></div>
     <div id="ed-stats"></div>
@@ -91,6 +93,7 @@
     <button type="button" id="btn-panel" class="icon" title="Flight computer and controls" aria-label="Flight computer and controls">&#9881;</button>
     <button type="button" id="btn-map" class="icon" title="Map (M)" aria-label="Map">&#9711;</button>
     <button type="button" id="btn-menu" class="icon" title="Menu (Esc)" aria-label="Menu">&#9776;</button>
+    <button type="button" class="icon help-toggle" id="btn-help" aria-label="Help mode">?</button>
     <button type="button" data-fullscreen class="icon"></button>
   </header>
   <div id="msgs" aria-live="polite"></div>
@@ -117,12 +120,16 @@
       <button type="button" data-hold="thrUp" aria-label="More throttle">&#9650;</button>
       <button type="button" data-hold="thrDown" aria-label="Less throttle">&#9660;</button>
       <button type="button" id="t-stage" class="stage">STAGE</button>
+      <button type="button" id="t-chute" class="chute" aria-label="Arm parachutes">&#9730;</button>
     </div>
   </div>
 </section>
 
 <!-- a phone held upright: the game wants it sideways -->
 <div id="turn"><p>&#8635;<br>Turn your phone sideways to fly.</p></div>
+
+<!-- help mode: what the pointer is on -->
+<div id="tip" hidden></div>
 
 <!-- dialogs -->
 <div id="modal" hidden>
@@ -157,7 +164,10 @@
       <kbd>&uarr;</kbd> <kbd>&darr;</kbd> or <kbd>Shift</kbd> <kbd>Ctrl</kbd> throttle, <kbd>Z</kbd> full, <kbd>X</kbd> cut.</li>
     <li><kbd>T</kbd> SAS (holds the nose, or points it prograde, retrograde, at the target...), <kbd>R</kbd> RCS,
       <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> move sideways with RCS, <kbd>G</kbd> legs, <kbd>U</kbd> unfold panels, dishes and drills,
-      <kbd>C</kbd> arm parachutes.</li>
+      <kbd>C</kbd> arm parachutes (they are not part of the staging).</li>
+    <li><kbd>H</kbd> or the <b>?</b> button: help mode. Point at any button, line or gauge to see what it is; a click explains
+      instead of doing. The numbered stage list (and the numbers on the craft in the assembly hall) show what each
+      press of <kbd>Space</kbd> will light and drop, first to last.</li>
     <li><kbd>M</kbd> map, <kbd>,</kbd> <kbd>.</kbd> slower and faster time, <kbd>Esc</kbd> menu, wheel or pinch to zoom.</li>
     <li>You can fly from the map too: the same keys, buttons and touch pads work, the dial at the bottom shows the nose,
       prograde and the throttle, a flame shows thrust, and the path redraws as you burn. Click your craft to make the
@@ -168,7 +178,7 @@
     <li>To orbit: fly up, lean east (right) from about 1 km, keep close to the green prograde mark, cut the engine when the
       apoapsis reaches 80 km, coast up, and burn prograde there until the periapsis is above 70 km.</li>
     <li>Coming home: burn retrograde to bring the periapsis to about 30 km, drop the engine, point the heat shield into
-      the air (SAS retrograde) and let the parachutes open low down.</li>
+      the air (SAS retrograde) and arm the parachutes (<kbd>C</kbd>): they open by themselves below 250 m/s, under about 12 km.</li>
   </ul>
   <h3>The flight computer</h3>
   <p>It plans maneuver nodes (circularize, change orbit, go to a moon, come home, meet a target, match its speed,
@@ -194,6 +204,7 @@
 <script src="js/editor.js"></script>
 <script src="js/brief.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/help.js"></script>
 <script src="../fullscreen.js" data-turn="landscape"></script>
 <script src="../gamepad.js"></script>
 </body>

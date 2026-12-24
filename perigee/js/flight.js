@@ -196,6 +196,7 @@ function physicsStep(v, dt, t) {
       if (d.shield) cda += 0.9;
     }
     if (sp > 0.01) force = add(force, mul(vAir, -q * cda / sp));
+    if (sp > 1) chuteSwing(v, mp, q, vAir, dt, t);
     heatStep(v, dt, A.rho, sp, vAir);
     chuteStep(v, dt, sp, A.rho);
     // aerodynamic turning: fins keep the nose into the wind, a shield-first capsule keeps its shield there
@@ -258,20 +259,45 @@ function heatStep(v, dt, rho, sp, vAir) {
   if (v.temp > limit) destroyVessel(v, v.name + ' burned up on the way down.', true);
 }
 
-// a parachute opens reefed (a twentieth of its canopy) and blossoms fully 1,500 m above the ground
+// a parachute opens reefed (a thirtieth of its canopy), inflating over a few seconds, and blossoms fully 1,500 m above
+// the ground
+const CHUTE_INFLATE = 4;         // s from the pack opening to the reefed canopy full of air
+const CHUTE_REEF = 0.03;         // the reefed canopy's share of the full one
+const CHUTE_RHO = 0.14;          // kg/m3: thick enough air to open, about 12 km up on Vesper
 function chuteArea(v, p, d, t) {
   const b = bodyOf(v);
   const agl = len(v.r) - b.R - terrainHeight(b, surfaceLon(b, v.r, t));
-  if (agl > 1500 && !p.full) return d.chute.area * 0.04 * Math.min(1, (p.chuteT || 0) / 2);
+  if (agl > 1500 && !p.full) return d.chute.area * CHUTE_REEF * Math.min(1, (p.chuteT || 0) / CHUTE_INFLATE) ** 2;
   if (!p.full) { p.full = true; p.fullT = 0; }
-  return d.chute.area * lerp(0.04, 1, Math.min(1, (p.fullT || 0) / 4));
+  return d.chute.area * lerp(CHUTE_REEF, 1, Math.min(1, (p.fullT || 0) / 4));
+}
+
+// open canopies pull from where they are tied on, straight up the airflow: the craft swings round until those points
+// hang above its centre of mass. The pull is very stiff, so the swing is eased towards that heading, not integrated.
+function chuteSwing(v, mp, q, vAir, dt, t) {
+  let ax = 0, ay = 0, A = 0;
+  for (const p of v.parts) {
+    const d = partDef(p.id);
+    if (!d.chute || p.chute !== 'open') continue;
+    const a = chuteArea(v, p, d, t), up = partUp(p), h = partH(p);
+    ax += a * (p.x - mp.cx + up[0] * h / 2); ay += a * (p.y - mp.cy + up[1] * h / 2); A += a;
+  }
+  if (A <= 0) return;
+  ax /= A; ay /= A;
+  if (Math.hypot(ax, ay) < 0.05) return;
+  // the heading that puts the tie point straight upwind of the centre of mass
+  const want = angleOf(mul(vAir, -1)) + Math.atan2(ax, ay);
+  const k = Math.min(1, q * A / (mp.m * G0 * 0.5));      // a canopy still filling pulls weakly
+  const err = wrapPi(want - v.heading);
+  const rate = clamp(err * 2.5, -1.5, 1.5) * k;
+  v.omega += (rate - v.omega) * (1 - Math.exp(-dt * 4 * k));
 }
 
 function chuteStep(v, dt, sp, rho) {
   for (const p of v.parts) {
     const d = partDef(p.id);
     if (!d.chute) continue;
-    if (p.chute === 'armed' && rho > 0.015 && sp < d.chute.safe) { p.chute = 'open'; p.chuteT = 0; flash('Parachute open.'); }
+    if (p.chute === 'armed' && rho > CHUTE_RHO && sp < d.chute.safe) { p.chute = 'open'; p.chuteT = 0; flash('Parachute open.'); }
     if (p.chute === 'open') {
       p.chuteT = (p.chuteT || 0) + dt;
       if (p.full) p.fullT = (p.fullT || 0) + dt;
@@ -508,7 +534,7 @@ function stage(v, t) {
   for (const i of st.ignite) { v.parts[i].lit = true; }
   if (st.ignite.length && v.throttle === 0 && st.ignite.some((i) => !partDef(v.parts[i].id).engine.solid)) v.throttle = 1;
   for (const i of st.chutes) v.parts[i].chute = 'armed';
-  if (st.chutes.length) flash('Parachutes armed: they open in thick enough air below 450 m/s.');
+  if (st.chutes.length) flash('Parachutes armed: they open below 250 m/s, in the thick air under about 12 km.');
   // each cut renumbers the parts: mark the decouplers first, then find each again
   st.decouple.forEach((i, k) => { v.parts[i].cutNow = k + 1; });
   for (let k = 1; k <= st.decouple.length; k++) {

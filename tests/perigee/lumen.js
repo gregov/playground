@@ -19,7 +19,7 @@ console.log(run(`(() => {
   const fly = (limit) => {
     for (let i = 0; i < limit && !v.dead && v.ap; i++) {
       const wt = v.ap && v.ap.warpTo;
-      simState.warp = wt && game.t < wt - 2000 ? 6 : wt && game.t < wt - 200 ? 4 : wt && game.t < wt - 30 ? 2 : 0;
+      simState.warp = wt && game.t < wt - 2000 ? 7 : wt && game.t < wt - 200 ? 5 : wt && game.t < wt - 30 ? 2 : 0;
       simAdvance(1 / 60);
     }
     simState.warp = 0;

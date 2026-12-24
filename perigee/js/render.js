@@ -198,23 +198,33 @@ function drawVessel(c, v, s, opts) {
   c.save();
   c.translate(-mp.cx * s, mp.cy * s);
   // parachute canopies first, behind
-  for (const p of v.parts) if (partDef(p.id).chute && p.chute === 'open') drawCanopy(c, p, s);
+  for (const p of v.parts) if (partDef(p.id).chute && p.chute === 'open') drawCanopy(c, p, s, v);
   for (const p of v.parts) drawPart(c, p, s, opts && opts.hilite && opts.hilite(p));
   for (const p of v.parts) if (p.flame > 0) drawFlame(c, p, s, v);
   c.restore();
 }
 
-function drawCanopy(c, p, s) {
-  const k = p.full ? lerp(0.2, 1, Math.min(1, (p.fullT || 0) / 4)) : 0.2 * Math.min(1, (p.chuteT || 0) / 2);
+// the canopy trails up the airflow from where it is tied on (straight up the part when there is no wind)
+function drawCanopy(c, p, s, v) {
+  const k = p.full ? lerp(0.2, 1, Math.min(1, (p.fullT || 0) / 4)) : 0.2 * Math.min(1, (p.chuteT || 0) / 4);
   const up = partUp(p);
-  const x = p.x * s, y = -p.y * s;
+  const h = partH(p);
+  const x = (p.x + up[0] * h / 2) * s, y = -(p.y + up[1] * h / 2) * s;
+  let dir = [up[0], -up[1]];
+  if (v && v.v && v.r) {
+    const vAir = sub(v.v, spinVel(bodyOf(v), v.r));
+    if (len(vAir) > 1) { const l = toLocal(v, norm(mul(vAir, -1))); dir = [l[0], -l[1]]; }
+  }
   const L = 9 * s * (0.4 + 0.6 * k), R = 5 * s * k + 0.5 * s;
-  const tx = x + up[0] * L, ty = y - up[1] * L;
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.atan2(dir[0], -dir[1]));        // from here on the canopy is straight up (-y)
   c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(x, y); c.lineTo(tx - R, ty); c.moveTo(x, y); c.lineTo(tx + R, ty); c.stroke();
-  c.beginPath(); c.ellipse(tx, ty, R, R * 0.55, 0, Math.PI, 0); c.closePath();
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(-R, -L); c.moveTo(0, 0); c.lineTo(R, -L); c.stroke();
+  c.beginPath(); c.ellipse(0, -L, R, R * 0.55, 0, Math.PI, 0); c.closePath();
   c.fillStyle = '#e8572a'; c.fill();
-  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(tx, ty, R * 0.35, R * 0.5, 0, Math.PI, 0); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -L, R * 0.35, R * 0.5, 0, Math.PI, 0); c.fill();
+  c.restore();
 }
 
 function drawFlame(c, p, s, v) {

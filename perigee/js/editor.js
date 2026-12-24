@@ -67,6 +67,7 @@ function buildPalette() {
   for (const c of cats) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = c; b.className = c === ed.cat ? 'on' : '';
+    b.dataset.tip = 'Show the ' + c.toLowerCase() + ' parts.';
     b.onclick = () => { ed.cat = c; buildPalette(); };
     cb.appendChild(b);
   }
@@ -75,7 +76,7 @@ function buildPalette() {
   for (const d of list.filter((p) => p.cat === ed.cat)) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'pitem' + (ed.held === d.id ? ' held' : '');
-    b.title = d.desc || d.name;
+    b.dataset.tip = (d.desc ? d.desc + ' ' : '') + partFacts(d);
     const thumb = document.createElement('canvas');
     thumb.width = 88; thumb.height = 88;
     const c = thumb.getContext('2d');
@@ -297,6 +298,19 @@ function drawEditor() {
     c.beginPath(); c.moveTo(mp.cx * V.s, -mp.cy * V.s); c.arc(mp.cx * V.s, -mp.cy * V.s, 7, 0, Math.PI / 2); c.fill();
     c.beginPath(); c.moveTo(mp.cx * V.s, -mp.cy * V.s); c.arc(mp.cx * V.s, -mp.cy * V.s, 7, Math.PI, Math.PI * 1.5); c.fill();
   }
+  // the stage each engine lights in and each decoupler lets go in
+  if (ed.parts.length) {
+    const num = new Map();
+    stagesOf({ parts: ed.parts }).forEach((st, k) => { for (const i of st.ignite.concat(st.decouple)) if (!num.has(i)) num.set(i, k + 1); });
+    c.font = 'bold 12px system-ui, sans-serif'; c.textAlign = 'center';
+    for (const [i, n] of num) {
+      const p = ed.parts[i], [w] = footprint(p);
+      const x = (p.x + (p.x < -0.01 ? -1 : 1) * (w / 2) ) * V.s + (p.x < -0.01 ? -12 : 12), y = -p.y * V.s;
+      c.fillStyle = partDef(p.id).decoupler ? '#e3b23c' : '#ff7b3a';
+      c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
+      c.fillStyle = '#111'; c.fillText(String(n), x, y + 4);
+    }
+  }
   c.restore();
   if (ed.held) {
     // the places the held part can go: big, outlined and pulsing, so they show on any background
@@ -346,6 +360,10 @@ function edRefresh() {
     '<tr><td>Delta-v (vacuum)</td><td>' + Math.round(vac.reduce((s, x) => s + x.dv, 0)).toLocaleString('en-US') + ' m/s</td></tr>' +
     '<tr><td>Delta-v (sea level)</td><td>' + Math.round(asl.reduce((s, x) => s + x.dv, 0)).toLocaleString('en-US') + ' m/s</td></tr>' +
     '<tr><td>Lift-off thrust/weight</td><td>' + (asl[0] ? asl[0].twr.toFixed(2) : '0') + '</td></tr></table>';
+  // the staging, in the order Space fires it (the numbers are on the craft too)
+  const stg = stagesOf(v);
+  if (stg.length) html += '<div class="stages"><b>Staging (Space), first to last</b>' + stg.map((x, i) => '<div class="stage-row"><span class="badge">' + (i + 1) +
+    '</span><span>' + esc(stageWords(ed.parts, x, stg.slice(0, i))) + '</span></div>').join('') + '</div>';
   html += '<div class="stages">';
   vac.forEach((s, i) => {
     if (s.dv < 1) return;

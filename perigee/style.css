@@ -151,6 +151,16 @@ input[type=number] { width: 90px; }
 .tier { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .tier ul { margin: 4px 0; padding-left: 18px; color: #b5c2d8; font-size: 13px; }
 .help h3 { margin: 12px 0 4px; }
+#tip { position: fixed; z-index: 50; max-width: 300px; padding: 7px 10px; border-radius: 8px; background: #fff7d6; color: #1a1a1a;
+  font-size: 13px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.helpmode button, .helpmode select, .helpmode input, .helpmode #tele tr, .helpmode #res .b, .helpmode .place, .helpmode .pitem { cursor: help; }
+.helpmode #flight button, .helpmode #editor button, .helpmode #center button { outline: 1px dashed rgba(255, 220, 120, 0.55); outline-offset: 1px; }
+.help-toggle.on { background: #ffd166; color: #1a1a1a; }
+#touch .chute { width: 58px; font-size: 26px; background: rgba(170, 70, 20, 0.85); }
+.stages .stage-row span:last-child, .stage-list .stage-row span:last-child { flex: 1; margin-left: 8px; text-align: left; }
+.stage-row.next span:first-child { color: #ffd166; font-weight: 600; }
+.stage-row .badge { display: inline-block; min-width: 18px; height: 18px; border-radius: 9px; background: #ff7b3a; color: #111; text-align: center; font-weight: 700; font-size: 12px; line-height: 18px; }
+.stages b { display: block; margin: 6px 0 2px; font-size: 12px; color: #9fb0c8; }
 .brief h3 { margin: 12px 0 4px; font-size: 15px; }
 .brief p, .brief li { color: #c3cee0; }
 .brief ol, .brief ul { padding-left: 20px; margin: 4px 0; }

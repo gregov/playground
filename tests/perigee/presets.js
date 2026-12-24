@@ -13,7 +13,7 @@ const COMMON = `
   const fly = (limit) => {
     for (let i = 0; i < limit && !v.dead && v.ap; i++) {
       const wt = v.ap && v.ap.warpTo;
-      simState.warp = wt && game.t < wt - 2000 ? 6 : wt && game.t < wt - 200 ? 4 : wt && game.t < wt - 30 ? 2 : 0;
+      simState.warp = wt && game.t < wt - 2000 ? 7 : wt && game.t < wt - 200 ? 5 : wt && game.t < wt - 30 ? 2 : 0;
       simAdvance(1 / 60);
     }
     simState.warp = 0;
@@ -30,7 +30,7 @@ const COMMON = `
     for (const p of v.parts) if (partDef(p.id).deploy && !partDef(p.id).drill) p.deployed = false;
     v.sas = true; v.sasMode = 'retro';
     for (let i = 0; i < 60 * 8000 && !v.dead && !v.landed; i++) {
-      simState.warp = len(v.r) - R(v.body) > 75e3 ? 5 : 0;
+      simState.warp = len(v.r) - R(v.body) > 75e3 ? 6 : 0;
       simAdvance(1 / 60);
       if (len(sub(v.v, spinVel(bodyOf(v), v.r))) < 400 && len(v.r) - R(v.body) < 15e3) for (const p of v.parts) if (partDef(p.id).chute && !p.chute) p.chute = 'armed';
     }
@@ -80,14 +80,14 @@ const MISSIONS = {
   Mole: `game.tier = 2; const c = accept('ore', (k) => k.body === 'cinder' && k.amount >= 1700);
     ascend(); unfold((d) => d.solar); toMoon('cinder'); land(); if (!v.landed) return false;
     unfold((d) => d.deploy);
-    for (let i = 0; i < 60 * 20000 && resTotal(v, 'ore') < c.amount; i++) { simState.warp = 4; simAdvance(1 / 60); }
+    for (let i = 0; i < 60 * 20000 && resTotal(v, 'ore') < c.amount; i++) { simState.warp = 5; simAdvance(1 / 60); }
     simState.warp = 0; LOG.push('mined ' + resTotal(v, 'ore').toFixed(0) + ' kg (' + c.amount + ' asked)');
     for (const p of v.parts) if (partDef(p.id).deploy) p.deployed = false;
     ascend(); home(); return c.state === 'done';`,
   Forge: `game.tier = 3; const c = accept('refine', (k) => k.where === 'cinder' && k.amount >= 2200);
     ascend(); unfold((d) => d.solar); toMoon('cinder'); land(); if (!v.landed) return false;
     unfold((d) => d.deploy); for (const p of v.parts) if (partDef(p.id).isru) p.isruOn = true;
-    for (let i = 0; i < 60 * 40000 && c.state === 'active'; i++) { simState.warp = 4; simAdvance(1 / 60); if (i % 600 === 0) careerTick(2); }
+    for (let i = 0; i < 60 * 40000 && c.state === 'active'; i++) { simState.warp = 5; simAdvance(1 / 60); if (i % 600 === 0) careerTick(2); }
     simState.warp = 0; LOG.push('refined ' + ((game.stats.refinedAt || {}).cinder || 0).toFixed(0) + ' kg (' + c.amount + ' asked)');
     return c.state === 'done';`,
   Outpost: `game.tier = 3; const c = accept('station', (k) => k.body === 'vesper' && k.lo >= 5e5);

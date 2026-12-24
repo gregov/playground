@@ -1,16 +1,13 @@
 'use strict';
-/* Perigee: the clock. Each frame the active craft moves in physics steps (thrust, air, ground: at most 4x time)
+/* Perigee: the clock. Each frame the active craft moves in physics steps (thrust, air, ground: at most 20x time)
  * or on rails (any warp, stopping at the next event: a sphere of influence, the air, a node). */
 
-const WARPS = [1, 5, 10, 50, 100, 1000, 10000, 100000];
+const WARPS = [1, 5, 10, 20, 50, 100, 1000, 10000, 100000];
 const simState = { warp: 0, lastPlan: 0 };
 
-// how fast time may run in physics: 10x up high, 4x near the ground
-function physicsCap(v) {
-  const b = bodyOf(v);
-  const agl = len(v.r) - b.R - terrainHeight(b, surfaceLon(b, v.r, game.t));
-  return agl < 3000 ? 4 : 10;
-}
+// how fast time may run in physics (thrust, air, ground): the steps stay 20 ms long, there are only more of them
+const PHYSICS_WARP = 20;
+function physicsCap() { return PHYSICS_WARP; }
 function effectiveWarp(v) {
   const w = WARPS[simState.warp];
   return v && needsPhysics(v) ? Math.min(w, physicsCap(v)) : w;
@@ -20,7 +17,7 @@ function setWarp(i) {
   const v = activeVessel();
   simState.warp = clamp(i, 0, WARPS.length - 1);
   if (v && simState.warp > 0 && !v.landed && needsPhysics(v) && WARPS[simState.warp] > physicsCap(v)) {
-    simState.warp = WARPS.indexOf(10);   // faster is refused in physics
+    simState.warp = WARPS.indexOf(PHYSICS_WARP);   // faster is refused in physics
   }
   if (v && simState.warp > 0) v.omega = 0;
 }

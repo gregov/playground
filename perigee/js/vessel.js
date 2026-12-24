@@ -107,7 +107,8 @@ function sectionsOf(parts) {
   });
 }
 
-/* The stages still to come, first first: each { ignite: [...], decouple: [...], chutes: [...] }.
+/* The stages still to come, first first: each { ignite: [...], decouple: [...], chutes: [] }. Parachutes are not a
+ * stage: they are armed on their own (C, or their button).
  * Worked out from the tree each time, so docking and undocking need no bookkeeping. */
 function stagesOf(v) {
   const parts = v.parts, sec = sectionsOf(parts);
@@ -136,9 +137,33 @@ function stagesOf(v) {
   let stages = seq(-1);
   const payloads = childSecs(-1, 'payload');
   for (const P of payloads) stages.push({ ignite: engines(P), decouple: [P], chutes: [] });
-  const chutes = parts.map((p, i) => i).filter((i) => partDef(parts[i].id).chute && !parts[i].chute);
-  if (chutes.length) stages.push({ ignite: [], decouple: [], chutes });
   return stages.filter((s) => s.ignite.length || s.decouple.length || s.chutes.length);
+}
+
+// a stage in words: what it lights and what it drops ("light Cricket engine, Kick booster x2; drop Kick booster x2");
+// earlier: the stages fired before it, whose dropped parts are gone by then
+function stageWords(parts, st, earlier) {
+  const gone = new Set();
+  for (const e of earlier || []) for (const d of e.decouple) for (const j of subtree(parts, d)) gone.add(j);
+  const tally = (names) => {
+    const n = new Map();
+    for (const x of names) n.set(x, (n.get(x) || 0) + 1);
+    return [...n].map(([k, c]) => (c > 1 ? k + ' x' + c : k)).join(', ');
+  };
+  const out = [];
+  if (st.ignite.length) out.push('light ' + tally(st.ignite.map((i) => partDef(parts[i].id).name)));
+  if (st.decouple.length) {
+    // each dropped section by its engines, or by its heaviest part
+    const labels = st.decouple.map((d) => {
+      const sub = subtree(parts, d).filter((j) => j !== d && !gone.has(j));
+      const eng = sub.filter((j) => partDef(parts[j].id).engine);
+      if (eng.length) return [...new Set(eng.map((j) => partDef(parts[j].id).name))].join(' + ');
+      const big = sub.reduce((a, j) => (a < 0 || partMassKg(parts[j]) > partMassKg(parts[a]) ? j : a), -1);
+      return big >= 0 ? partDef(parts[big].id).name : 'a decoupler';
+    });
+    out.push('drop ' + tally(labels));
+  }
+  return out.join('; ');
 }
 
 // ---------- engines and propellant ----------

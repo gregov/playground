@@ -289,7 +289,9 @@ function rightPanel(v) {
   const stages = stagesOf(v);
   let c = '<div class="row"><button type="button" data-act="stage" class="warn"' + (stages.length ? '' : ' disabled') + '>Stage (Space)</button>' +
     '<button type="button" data-act="full">Full</button><button type="button" data-act="cut">Cut (X)</button></div>';
-  c += stages.slice(0, 4).map((st, i) => '<div class="stage-row"><span>' + (i ? 'Then' : 'Next') + '</span><span>' + esc(stageText(v, st)) + '</span></div>').join('');
+  // every stage still to come, in the order Space fires them
+  c += stages.length ? '<div class="stage-list">' + stages.map((st, i) => '<div class="stage-row' + (i ? '' : ' next') + '"><span>' + (i + 1) + (i ? '' : ' next') +
+    '</span><span>' + esc(stageText(v, st, stages.slice(0, i))) + '</span></div>').join('') + '</div>' : '<p class="muted">No stages left.</p>';
   const modes = [['hold', 'Hold'], ['pro', 'Pro'], ['retro', 'Retro'], ['radOut', 'Out'], ['radIn', 'In'], ['target', 'Target'], ['node', 'Node']];
   c += '<div class="grid4"><button type="button" data-act="sas" class="' + (v.sas ? 'on' : '') + '">SAS (T)</button>' +
     modes.map(([k, n]) => '<button type="button" data-sas="' + k + '" class="' + (v.sas && v.sasMode === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
@@ -298,7 +300,7 @@ function rightPanel(v) {
   if (has((d) => d.rcs)) c += '<button type="button" data-act="rcs" class="' + (v.rcs ? 'on' : '') + '">RCS (R)</button>';
   if (has((d) => d.legs)) c += '<button type="button" data-act="legs" class="' + (v.parts.some((p) => partDef(p.id).legs && p.deployed) ? 'on' : '') + '">Legs (G)</button>';
   if (has((d) => d.deploy)) c += '<button type="button" data-act="unfold" class="' + (v.parts.some((p) => partDef(p.id).deploy && p.deployed) ? 'on' : '') + '">Unfold (U)</button>';
-  if (has((d) => d.chute)) c += '<button type="button" data-act="chutes">Chutes (C)</button>';
+  if (has((d) => d.chute)) c += '<button type="button" data-act="chutes">Parachutes (C)</button>';
   c += '</div>';
   const docked = v.parts.map((p, i) => i).filter((i) => v.parts[i].dockedTo != null && v.parts[i].parent === v.parts[i].dockedTo);
   if (docked.length) c += '<div class="row">' + docked.map((i) => '<button type="button" data-undock="' + i + '">' + (partDef(v.parts[i].id).claw ? 'Let go' : 'Undock') + (docked.length > 1 ? ' ' + (i + 1) : '') + '</button>').join('') + '</div>';
@@ -317,14 +319,7 @@ function rightPanel(v) {
   setHtml($('sci'), x);
 }
 
-function stageText(v, st) {
-  const names = (list) => [...new Set(list.map((i) => partDef(v.parts[i].id).name))].join(', ');
-  const out = [];
-  if (st.ignite.length) out.push('light ' + names(st.ignite));
-  if (st.decouple.length) out.push('drop ' + st.decouple.length + ' section' + (st.decouple.length > 1 ? 's' : ''));
-  if (st.chutes.length) out.push('arm parachutes');
-  return out.join('; ');
-}
+function stageText(v, st, earlier) { return stageWords(v.parts, st, earlier); }
 
 // the maneuver node being edited on the map
 function nodePanel(v) {
@@ -358,7 +353,7 @@ function doAct(act, el) {
   switch (act) {
     case 'resume': if (v.ap) v.ap.paused = false; break;
     case 'stop': endProgram(v, 'Flight computer off.'); break;
-    case 'warpnode': simState.warp = 6; break;
+    case 'warpnode': simState.warp = WARPS.indexOf(10000); break;
     case 'ascent': ui.ascentAlt = +$('in-asc').value || 80; startProgram(v, 'ascent', { alt: ui.ascentAlt * 1000 }); break;
     case 'node': if (v.nodes.length) { planPath(v, t); startProgram(v, 'node', { chain: true }); } break;
     case 'land': startProgram(v, 'land'); break;
@@ -507,6 +502,7 @@ document.querySelectorAll('[data-hold]').forEach((b) => {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => ui.held.delete(k));
 });
 $('t-stage').onclick = () => { const v = activeVessel(); if (v) doStage(v); };
+$('t-chute').onclick = () => { doAct('chutes'); for (const id of ['ap-b', 'ctrl', 'sci']) if ($(id)) $(id)._html = null; };
 
 // ---------- the canvas: zoom, map clicks, the assembly hall ----------
 
@@ -790,7 +786,7 @@ function flightFrame(dt, now) {
     const b = bodyOf(v);
     const down = dot(sub(v.v, spinVel(b, v.r)), norm(v.r));
     if (b.atmo && !v.landed && down < -60 && len(v.r) - b.R < 8000 && v.parts.some((p) => partDef(p.id).chute && !p.chute) && !litEngines(v).some((i) => v.parts[i].flame > 0)) {
-      ui.lastWarn = now; flash('Parachutes not armed: press C (or Stage).'); sound('alarm');
+      ui.lastWarn = now; flash('Parachutes not armed: press C, or the parachute button.'); sound('alarm');
     }
   }
 }
