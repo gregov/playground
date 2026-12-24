@@ -79,16 +79,23 @@ function contractsDialog(tab) {
       html += '<div class="card' + (c.state === 'done' || c.state === 'failed' ? ' done' : '') + '"><h3>' + esc(c.title) + (c.state === 'failed' ? ' <span class="bad">(failed)</span>' : '') + '</h3>' +
         '<p>' + esc(c.desc) + '</p><div class="meta"><span class="muted">' + esc(c.client) + '</span><span class="funds">' + money(c.reward) + '</span><span class="sci">' + c.sci + ' science</span>' +
         (c.state === 'offer' ? '<span class="muted">advance ' + money(c.reward * 0.2) + '</span>' : '') + '</div>' +
-        (c.state === 'offer' ? '<div class="row"><button type="button" class="go" data-acc="' + c.id + '">Accept</button><button type="button" data-dec="' + c.id + '">Decline</button></div>' : '') + '</div>';
+        '<div class="row">' + (c.state === 'offer' ? '<button type="button" class="go" data-acc="' + c.id + '">Accept</button><button type="button" data-dec="' + c.id + '">Decline</button>' : '') +
+        (c.state !== 'done' && c.state !== 'failed' ? '<button type="button" data-brief="' + c.type + '">Briefing</button>' : '') + '</div></div>';
     }
   }
   openModal('Mission control', html, (b) => {
     b.querySelectorAll('[data-tab]').forEach((x) => (x.onclick = () => contractsDialog(x.dataset.tab)));
+    b.querySelectorAll('[data-brief]').forEach((x) => (x.onclick = () => briefingDialog(x.dataset.brief, () => contractsDialog(tab))));
     b.querySelectorAll('[data-acc]').forEach((x) => (x.onclick = () => {
       const c = game.contracts.find((k) => k.id === x.dataset.acc);
       const err = acceptContract(c);
-      if (err) flash(err); else { sound('click'); refreshOffers(); }
-      contractsDialog('offer'); refreshCenter();
+      refreshCenter();
+      if (err) { flash(err); contractsDialog('offer'); return; }
+      sound('click'); refreshOffers();
+      // the first contract of a kind comes with its briefing
+      game.briefed = game.briefed || {};
+      if (!game.briefed[c.type]) { game.briefed[c.type] = true; briefingDialog(c.type, () => contractsDialog('active')); }
+      else contractsDialog('offer');
     }));
     b.querySelectorAll('[data-dec]').forEach((x) => (x.onclick = () => {
       declineContract(game.contracts.find((k) => k.id === x.dataset.dec)); refreshOffers(); contractsDialog('offer');
@@ -148,7 +155,12 @@ function recoveryReport(r) {
 }
 
 function helpDialog() {
-  openModal("Pilot's guide", '<div class="help">' + $('help-text').innerHTML + '</div>');
+  openModal("Pilot's guide", '<div class="help">' + $('help-text').innerHTML + '</div>', (b) => {
+    const list = b.querySelector('#brief-list');
+    if (!list || !game) return;
+    list.innerHTML = Object.entries(BRIEF).map(([k, x]) => '<button type="button" data-brief="' + k + '">' + esc(x.title) + '</button>').join('');
+    list.querySelectorAll('[data-brief]').forEach((x) => (x.onclick = () => briefingDialog(x.dataset.brief, helpDialog)));
+  });
 }
 
 // ---------- the flight panels ----------
@@ -318,6 +330,7 @@ function stageText(v, st) {
 function nodePanel(v) {
   const el = $('node-ed');
   const n = v.nodes.find((x) => x.id === cam.selNode);
+  $('flight').classList.toggle('noding', !!(ui.map && n));
   if (!ui.map || !n) { el.hidden = true; return; }
   el.hidden = false;
   const dv = Math.hypot(n.pro, n.rad);
@@ -593,6 +606,7 @@ const endPointer = (e) => {
   if (hit && hit.kind === 'node') { cam.selNode = cam.selNode === hit.ref ? null : hit.ref; return; }
   if (hit && hit.kind === 'vessel') { v.target = v.target === hit.ref ? null : hit.ref; v.closest = null; flash(v.target ? 'Target: ' + vesselById(v.target).name + '.' : 'No target.'); return; }
   if (hit && hit.kind === 'body') { cam.mapFocus = hit.ref; cam.mapVessel = false; cam.mapPan = [0, 0]; return; }
+  if (hit && hit.kind === 'self') { cam.mapVessel = !cam.mapVessel; cam.mapPan = [0, 0]; flash(cam.mapVessel ? 'The map follows ' + v.name + '.' : 'The map stays on ' + BODIES[cam.mapFocus].name + '.'); return; }
   // a click on our own path makes a node there
   const tNode = pathTimeAt(v, e.clientX, e.clientY);
   if (tNode != null) { const n = addNode(v, tNode, 0, 0); cam.selNode = n.id; planPath(v, game.t); }
@@ -709,15 +723,20 @@ $('ed-redo').onclick = edRedo;
 $('ed-save').onclick = edSave;
 $('ed-launch').onclick = edLaunch;
 $('ed-open').onclick = () => {
-  const list = STOCK.map((d) => ({ ...d, stock: true })).concat(game.designs);
-  openModal('Open a design', list.map((d, i) => '<div class="card"><h3>' + esc(d.name) + (d.stock ? ' <span class="muted">stock</span>' : '') + '</h3>' +
+  const tierOf = (d) => Math.max(0, ...d.parts.map((p) => { const id = Array.isArray(p) ? p[0] : p.id; return PART[id] ? PART[id].tier : 0; }));
+  const list = STOCK.map((d) => ({ ...d, stock: true })).sort((a, c) => tierOf(a) - tierOf(c)).concat(game.designs);
+  openModal('Open a design', list.map((d, i) => '<div class="card' + (tierOf(d) > game.tier ? ' done' : '') + '"><h3>' + esc(d.name) +
+    (d.stock ? ' <span class="muted">stock, tier ' + tierOf(d) + (d.mission ? ', for ' + esc(BRIEF[d.mission].short) : '') + '</span>' : '') + '</h3>' +
     (d.note ? '<p>' + esc(d.note) + '</p>' : '') + '<div class="row"><button type="button" class="go" data-open="' + i + '">Open</button>' +
+    (d.mission ? '<button type="button" data-brief="' + d.mission + '">Briefing</button>' : '') +
     (d.stock ? '' : '<button type="button" class="warn" data-del="' + i + '">Delete</button>') + '</div></div>').join(''), (b) => {
+    b.querySelectorAll('[data-brief]').forEach((x) => (x.onclick = () => briefingDialog(x.dataset.brief, () => $('ed-open').click())));
     b.querySelectorAll('[data-open]').forEach((x) => (x.onclick = () => {
       const d = list[+x.dataset.open];
-      const locked = d.parts.some((p) => { const id = Array.isArray(p) ? p[0] : p.id; return PART[id] && PART[id].tier > game.tier; });
-      if (locked) { flash('Some parts of ' + d.name + ' are not researched yet.'); return; }
-      edPush(); loadDesign(d); closeModal(); edRefresh();
+      if (tierOf(d) > game.tier) { flash('Some parts of ' + d.name + ' are not researched yet (tier ' + tierOf(d) + ').'); return; }
+      const r = d.stock ? designSpec(d) : { spec: d.parts };
+      if (r.err) { flash(r.err); return; }
+      edPush(); loadDesign({ ...d, parts: r.spec }); closeModal(); edRefresh();
     }));
     b.querySelectorAll('[data-del]').forEach((x) => (x.onclick = () => { game.designs = game.designs.filter((k) => k !== list[+x.dataset.del]); saveGame(); closeModal(); $('ed-open').click(); }));
   });

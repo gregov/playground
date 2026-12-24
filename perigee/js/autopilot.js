@@ -572,7 +572,8 @@ function progLand(v, ap, b, up, t) {
   if (sideA > room) sideA = room;
   const want = add(mul(up, up_), mul(norm(side), horSpd > 0.05 ? sideA : 0));
   const wl = len(want);
-  const tiltMax = h < 60 ? 0.3 : Math.PI / 2;
+  // a small drift needs only a small lean: turning far for it, on a weak moon, can tumble the craft
+  const tiltMax = Math.min(h < 60 ? 0.3 : Math.PI / 2, 0.2 + horSpd * 0.05);
   // falling freely with little drift: keep the nose up, ready for the braking burn
   if (horSpd < 1) ap.killed = true;
   if (horSpd > 20) ap.killed = false;
@@ -580,7 +581,9 @@ function progLand(v, ap, b, up, t) {
   let ang = wl > a * 0.05 && !coasting ? angleOf(want) : angleOf(up);
   ang = angleOf(up) + clamp(wrapPi(ang - angleOf(up)), -tiltMax, tiltMax);
   const aligned = Math.abs(wrapPi(ang - v.heading)) < 0.3;
-  v.throttle = aligned && !coasting ? clamp(wl / a, 0, 1) : 0;
+  // off line but nose roughly up: a touch of thrust lends the engine's steering, which a weak probe core lacks
+  const noseUp = Math.cos(wrapPi(v.heading - angleOf(up))) > 0.4;
+  v.throttle = aligned && !coasting ? clamp(wl / a, 0, 1) : !coasting && noseUp && h < 3000 ? 0.06 : 0;
   return ang;
 }
 
@@ -621,19 +624,35 @@ function progDock(v, ap, t) {
   const T = vesselById(v.target);
   if (!T) { endProgram(v, 'Docked, or lost the target.'); return null; }
   syncState(T, t);
-  const mine = v.parts.findIndex((p, i) => partDef(p.id).port && p.dockedTo == null && (ap.port == null || ap.port === i));
-  if (mine < 0) { endProgram(v, 'No free docking port on this craft.'); return null; }
+  const free = (f) => v.parts.findIndex((p, i) => f(partDef(p.id)) && p.dockedTo == null && (ap.port == null || ap.port === i));
   const mpA = massProps(v), mpB = massProps(T);
-  let theirs = -1, bestD = Infinity;
-  T.parts.forEach((p, j) => {
-    if (!partDef(p.id).port || p.dockedTo != null) return;
-    const f = portFace(T, p, mpB);
-    const dd = len(sub(f.pos, v.r));
-    if (dd < bestD) { bestD = dd; theirs = j; }
-  });
-  if (theirs < 0) { endProgram(v, T.name + ' has no free docking port.'); return null; }
+  let mine = free((d) => d.port), theirs = -1, fb = null;
+  if (mine >= 0) {
+    let bestD = Infinity;
+    T.parts.forEach((p, j) => {
+      if (!partDef(p.id).port || p.dockedTo != null) return;
+      const f = portFace(T, p, mpB);
+      const dd = len(sub(f.pos, v.r));
+      if (dd < bestD) { bestD = dd; theirs = j; }
+    });
+    if (theirs >= 0) fb = portFace(T, T.parts[theirs], mpB);
+  }
+  if (!fb) {
+    // a claw grabs anything: aim it at the nearest part of the target, from where we are
+    const claw = free((d) => d.claw);
+    if (claw < 0) { endProgram(v, mine < 0 ? 'No free docking port or claw on this craft.' : T.name + ' has no free docking port.'); return null; }
+    mine = claw;
+    let c = T.r, reach = 1, bestD = Infinity;
+    for (const q of T.parts) {
+      const qc = add(T.r, toWorld(T, q.x - mpB.cx, q.y - mpB.cy));
+      const dd = len(sub(qc, v.r));
+      if (dd < bestD) { bestD = dd; c = qc; reach = Math.max(partW(q), partH(q)) / 2; }
+    }
+    const dir = norm(sub(v.r, c));
+    fb = { pos: add(c, mul(dir, reach * 0.8)), dir };
+  }
   if (!v.rcs || !v.parts.some((p) => partDef(p.id).rcs)) { endProgram(v, 'Docking needs RCS thrusters, switched on (R).'); return null; }
-  const fa = portFace(v, v.parts[mine], mpA), fb = portFace(T, T.parts[theirs], mpB);
+  const fa = portFace(v, v.parts[mine], mpA);
   // turn so our port faces theirs
   const pu = partUp(v.parts[mine]);
   const localAng = angleOf(pu) - Math.PI / 2;     // how far the port's face is turned from the nose

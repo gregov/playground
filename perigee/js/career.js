@@ -1,6 +1,8 @@
 'use strict';
 /* Perigee: the career. Money pays for parts; contracts pay money and science; science buys research tiers,
- * which unlock parts. Data and samples are worth science when brought home (data can be sent home for half). */
+ * which unlock parts. Data and samples are worth science when brought home (data can be sent home for half).
+ * Rewards are set against the cost of the stock design tuned for each kind of contract: about 1.3 to 2.5 times
+ * what it costs to fly, less what comes back (tests/perigee/economy.js checks it). */
 
 const SAVE_KEY = 'perigee.save';
 const TIERS = [
@@ -221,23 +223,25 @@ function makeContract(type) {
     Object.assign(c, { body, lo, hi, title: 'Relay satellite round ' + b.name,
       desc: 'Put a working satellite (probe core, antenna, solar panels or generator) in an orbit round ' + b.name +
         ' with periapsis and apoapsis between ' + km(lo) + ' and ' + km(hi) + '.',
-      reward: roundTo((body === 'vesper' ? 14000 : 38000) + hi / 100, 500), sci: body === 'vesper' ? 6 : 15 });
+      reward: roundTo(body === 'vesper' ? 13000 + hi / 300 : 20000 + hi / 100, 500), sci: body === 'vesper' ? 6 : 15 });
   } else if (type === 'payload') {
-    const mass = Math.round((0.6 + Math.random() * (0.8 + game.tier * 0.9)) * 10) / 10;
+    // light ones (Porter's) or, from tier 1, heavy ones of 2 t and more (Pelican's): nothing falls between
+    const heavy = game.tier >= 1 && Math.random() < 0.5;
+    const mass = Math.round((heavy ? 2 + Math.random() * 0.75 * game.tier : 0.6 + Math.random() * 0.8) * 10) / 10;
     const lo = roundTo(90e3 + Math.random() * 600e3, 10e3), hi = roundTo(lo * 1.3 + 30e3, 10e3);
     Object.assign(c, { mass, lo, hi, title: 'Launch a ' + mass + ' t payload',
       desc: c.client + ' needs their ' + mass + ' t satellite released in an orbit round Vesper between ' + km(lo) +
         ' and ' + km(hi) + '. The payload is in the assembly hall under Contracts. Losing it voids the contract.',
-      reward: roundTo(9000 + mass * 7000 + hi / 80, 500), sci: 2 });
+      reward: roundTo(12000 + mass * 11000 + hi / 150, 500), sci: 2 });
   } else if (type === 'inspect' || type === 'retrieve') {
-    const lo = roundTo(130e3 + Math.random() * 700e3, 10e3), hi = roundTo(lo + Math.random() * 900e3, 10e3);
+    const lo = roundTo(130e3 + Math.random() * 700e3, 10e3), hi = roundTo(lo + Math.random() * (type === 'inspect' ? 900e3 : 700e3), 10e3);
     const name = pick(['Pathcrest', 'Sondra', 'Kite', 'Lodestar', 'Harrow', 'Vigil']) + '-' + (2 + Math.floor(Math.random() * 30));
     Object.assign(c, { satName: name, lo, hi,
       title: (type === 'inspect' ? 'Inspect ' : 'Bring home ') + name,
       desc: type === 'inspect'
         ? 'The old satellite ' + name + ' has gone silent at ' + km(lo) + ' x ' + km(hi) + '. Fly within 50 m of it, matching its speed to under 2 m/s.'
         : 'Grab the dead satellite ' + name + ' (' + km(lo) + ' x ' + km(hi) + ') with a grapple claw and bring it down on Vesper for recovery.',
-      reward: type === 'inspect' ? roundTo(16000 + hi / 60, 500) : roundTo(42000 + hi / 40, 500), sci: type === 'inspect' ? 8 : 20 });
+      reward: type === 'inspect' ? roundTo(11000 + hi / 200, 500) : roundTo(30000 + hi / 100, 500), sci: type === 'inspect' ? 8 : 20 });
   } else if (type === 'science') {
     const opts = [];
     for (const [exp, e] of Object.entries(EXPS)) {
@@ -246,28 +250,32 @@ function makeContract(type) {
       if (!tierOk) continue;
       for (const body of ['vesper', 'lumen', 'cinder']) {
         if (body !== 'vesper' && !game.records['soi:' + body] && game.tier < 2) continue;
-        for (const sit of e.sits) if (BODY_SCI[body][sit]) opts.push({ exp, body, sit });
+        // landed on Vesper is the launch pad itself: no contract for that
+        for (const sit of e.sits) if (BODY_SCI[body][sit] && !(body === 'vesper' && sit === 'landed')) opts.push({ exp, body, sit });
       }
     }
     const o = pick(opts);
     const b = BODIES[o.body];
     Object.assign(c, o, { title: EXPS[o.exp].name + ', ' + SIT_NAME[o.sit] + ' ' + b.name,
       desc: 'Bring home (or send home) a ' + EXPS[o.exp].name.toLowerCase() + ' taken ' + SIT_NAME[o.sit] + ' ' + b.name + '.',
-      reward: roundTo(4000 + EXPS[o.exp].base * (BODY_SCI[o.body][o.sit] || 1) * 900, 500), sci: Math.round(EXPS[o.exp].base * 0.6) });
+      // a moon landing costs a big lander, whatever the instrument; space round Vesper a real rocket
+      reward: roundTo(6000 + EXPS[o.exp].base * (BODY_SCI[o.body][o.sit] || 1) * 550 +
+        (o.body === 'vesper' ? (o.sit === 'spaceHigh' ? 3000 : 0) : o.sit === 'landed' ? 25000 : 4000), 500),
+      sci: Math.round(EXPS[o.exp].base * 0.6) });
   } else if (type === 'ore') {
     const body = pick(['lumen', 'cinder', 'asteroid']);
     const amount = roundTo(300 + Math.random() * 1500, 100);
     Object.assign(c, { body, amount, title: 'Ore from ' + (body === 'asteroid' ? 'an asteroid' : BODIES[body].name),
       desc: 'Dig ' + amount.toLocaleString('en-US') + ' kg of ore ' + (body === 'asteroid' ? 'from an asteroid (grab it with a claw, then drill)' : 'on ' + BODIES[body].name) +
         ' and land it on Vesper for recovery.',
-      reward: roundTo(25000 + amount * 30, 500), sci: 10 });
+      reward: roundTo(55000 + amount * 20, 500), sci: 10 });
   } else if (type === 'refine') {
     const amount = roundTo(500 + Math.random() * 2000, 100);
     const where = pick(['lumen', 'cinder', 'vesperOrbit']);
     Object.assign(c, { where, amount, title: 'Make propellant ' + (where === 'vesperOrbit' ? 'in orbit' : 'on ' + BODIES[where].name),
       desc: 'Prove local fuel: refine ' + amount.toLocaleString('en-US') + ' kg of propellant from ore ' +
         (where === 'vesperOrbit' ? 'while in orbit round Vesper (ore from an asteroid or carried up).' : 'on the surface of ' + BODIES[where].name + '.'),
-      reward: roundTo(30000 + amount * 12, 500), sci: 12 });
+      reward: roundTo(80000 + amount * 16, 500), sci: 12 });
   } else if (type === 'station') {
     const body = game.records['orbit:lumen'] && Math.random() < 0.4 ? 'lumen' : 'vesper';
     const b = BODIES[body];
@@ -276,13 +284,13 @@ function makeContract(type) {
     Object.assign(c, { body, lo, hi, title: 'Build a station round ' + b.name,
       desc: 'Assemble in orbit round ' + b.name + ' (' + km(lo) + ' to ' + km(hi) + ') a station with a habitat module, a science lab, ' +
         'two free docking ports and at least 2 kW of power.',
-      reward: roundTo(body === 'vesper' ? 90000 : 160000, 1000), sci: 40 });
+      reward: roundTo(body === 'vesper' ? 110000 : 170000, 1000), sci: 40 });
   } else if (type === 'cargo') {
     const st = stations()[0];
     const amount = roundTo(500 + Math.random() * 1500, 100);
     Object.assign(c, { station: st.id, amount, title: 'Supplies for ' + st.name,
       desc: 'Dock a craft carrying at least ' + amount.toLocaleString('en-US') + ' kg of cargo (cargo pods) to ' + st.name + '.',
-      reward: roundTo(18000 + amount * 12, 500), sci: 4 });
+      reward: roundTo(34000 + amount * 16, 500), sci: 4 });
   }
   return c;
 }

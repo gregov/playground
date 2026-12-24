@@ -143,7 +143,10 @@
     <li><b>Research</b> turns science into new parts, tier by tier. Science comes from experiments (E), worth more
       far away. Data can be sent home by antenna for half; samples count only when landed back on Vesper.</li>
     <li>Craft that land on Vesper can be <b>recovered</b>: parts and propellant are refunded, fully near the space center.</li>
+    <li>Each kind of contract has a <b>briefing</b> with a diagram, and stock designs tuned for it (Open, in the assembly
+      hall). Mission control shows it the first time you accept one; the Briefing button brings it back.</li>
   </ul>
+  <div id="brief-list" class="row"></div>
   <h3>Building</h3>
   <p>In the assembly hall pick a part, then a green point. Decouplers split a craft into stages: the bottom one fires
     first. Watch delta-v (how much the craft can change its speed) and thrust/weight (above 1.2 to lift off).
@@ -156,6 +159,9 @@
       <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> move sideways with RCS, <kbd>G</kbd> legs, <kbd>U</kbd> unfold panels, dishes and drills,
       <kbd>C</kbd> arm parachutes.</li>
     <li><kbd>M</kbd> map, <kbd>,</kbd> <kbd>.</kbd> slower and faster time, <kbd>Esc</kbd> menu, wheel or pinch to zoom.</li>
+    <li>You can fly from the map too: the same keys, buttons and touch pads work, the dial at the bottom shows the nose,
+      prograde and the throttle, a flame shows thrust, and the path redraws as you burn. Click your craft to make the
+      map follow it.</li>
     <li>On a phone or tablet: the round buttons turn the craft and set the throttle, STAGE stages, the arrows move
       it with RCS once RCS is on; &#9881; opens the flight computer and the controls, &#9711; the map; pinch to zoom.
       In the assembly hall tap a part, then a green point; tap a part of the craft to select it for Remove.</li>
@@ -186,6 +192,7 @@
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/brief.js"></script>
 <script src="js/ui.js"></script>
 <script src="../fullscreen.js" data-turn="landscape"></script>
 <script src="../gamepad.js"></script>

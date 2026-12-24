@@ -127,6 +127,7 @@ input[type=number] { width: 90px; }
 #touch .pad.rcs { display: none; grid-template-columns: repeat(3, 40px); grid-template-areas: '. u .' 'l d r'; gap: 4px;
   bottom: 84px; right: 320px; }
 #touch.rcs .pad.rcs { display: grid; }
+#flight.noding #touch .pad { display: none; }   /* the maneuver editor needs the bottom of the screen */
 #touch .pad.rcs [data-hold=tUp] { grid-area: u; }
 #touch .pad.rcs [data-hold=tLeft] { grid-area: l; }
 #touch .pad.rcs [data-hold=tDown] { grid-area: d; }
@@ -150,6 +151,10 @@ input[type=number] { width: 90px; }
 .tier { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .tier ul { margin: 4px 0; padding-left: 18px; color: #b5c2d8; font-size: 13px; }
 .help h3 { margin: 12px 0 4px; }
+.brief h3 { margin: 12px 0 4px; font-size: 15px; }
+.brief p, .brief li { color: #c3cee0; }
+.brief ol, .brief ul { padding-left: 20px; margin: 4px 0; }
+.schematic { display: block; width: 100%; max-width: 560px; margin: 0 auto 6px; background: #08101c; border: 1px solid #1d3442; border-radius: 8px; }
 .help p, .help li { color: #c3cee0; }
 .help kbd { background: #1d2636; border: 1px solid #34425c; border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, monospace; }
 
@@ -193,7 +198,6 @@ input[type=number] { width: 90px; }
   #msgs { top: 38px; width: min(420px, 50vw); font-size: 11px; }
   #node-ed { bottom: max(6px, env(safe-area-inset-bottom)); width: min(560px, 96vw); }
   #node-ed .row button { padding: 2px 3px; }
-  #flight.map #touch .pad { display: none; }
   #touch .pad.left { left: max(10px, env(safe-area-inset-left)); }
   #touch .pad.right { right: max(10px, env(safe-area-inset-right)); }
   #touch .pad.rcs { right: max(10px, env(safe-area-inset-right)); bottom: 74px; }

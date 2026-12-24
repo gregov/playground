@@ -644,7 +644,11 @@ function drawMap(v) {
     if (o.id === v.target || cam.hover === o.id) { c.fillStyle = '#e6d6f6'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(o.name, sp[0] + 8, sp[1] - 6); }
     mapHits.push({ x: sp[0], y: sp[1], r: 9, kind: 'vessel', ref: o.id });
   }
-  if (v && !v.dead) drawPlan(c, v, t);
+  if (v && !v.dead) {
+    drawPlan(c, v, t);
+    // the craft can be flown from the map too: the dial shows nose, prograde and throttle (not over the node editor)
+    if (!v.nodes.some((n) => n.id === cam.selNode)) drawDial(v);
+  }
 }
 
 // draw a conic (in body frame) between two times, or the whole ellipse
@@ -735,11 +739,16 @@ function drawPlan(c, v, t) {
     mapHits.push({ x: sp[0], y: sp[1], r: 10, kind: 'node', ref: n.id });
     void i;
   });
-  // the craft
+  // the craft, its nose, and a flame when an engine pushes
   const sp = m2s(ap);
   c.save(); c.translate(sp[0], sp[1]); c.rotate(-v.heading + Math.PI / 2);
+  if (v.thrust > 0) {
+    const k = 8 + 14 * clamp(v.throttle, 0, 1) * (0.85 + 0.15 * Math.sin(performance.now() / 40));
+    c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(-4, 7); c.lineTo(4, 7); c.lineTo(0, 7 + k); c.closePath(); c.fill();
+  }
   c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill();
   c.restore();
+  mapHits.push({ x: sp[0], y: sp[1], r: 12, kind: 'self', ref: v.id });
   // closest approach to the target
   const T = vesselById(v.target);
   if (T && v.closest && T.body === v.body) {
