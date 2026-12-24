@@ -107,7 +107,7 @@ body.touch[data-mode=play] #pad[data-p=none]{display:none}
 
   <section class="card" id="intro-annonce" data-unlock="L'ange vient chanter au-dessus de l'&eacute;table.">
     <h2>L'annonce aux bergers</h2>
-    <p>Un ange chante la bonne nouvelle aux bergers : &laquo; Les anges dans nos campagnes &raquo;. Entre ses couplets, &eacute;coutez les cloches, puis rejouez la m&ecirc;me m&eacute;lodie.</p>
+    <p>Un ange chante la bonne nouvelle aux bergers : &laquo; Les anges dans nos campagnes &raquo;. Apr&egrave;s chaque phrase, les cloches rejouent la fin de son chant : rejouez-la &agrave; votre tour.</p>
     <p class="keys">Cloches : fl&egrave;ches gauche, haut, droite et bas, ou toucher les cloches.</p>
     <div class="row"><button class="main" type="button" data-primary data-act="play">Jouer</button><button type="button" data-act="hub">Retour</button></div>
   </section>
@@ -727,21 +727,30 @@ const paille = {
 };
 
 /* ---------- 6: the angel's song (repeat the bells) ---------- */
-// tuned to F major, the key of the angel's song
 const BELLS = [
-  {n: 'bell_gold', k: 'L', f: 523.25, rgb: '255,215,110', key: '\u2190'},
-  {n: 'bell_red', k: 'U', f: 698.46, rgb: '255,120,110', key: '\u2191'},
-  {n: 'bell_blue', k: 'R', f: 880, rgb: '120,170,255', key: '\u2192'},
-  {n: 'bell_green', k: 'D', f: 1046.5, rgb: '130,220,140', key: '\u2193'}
+  {n: 'bell_gold', k: 'L', rgb: '255,215,110', key: '\u2190'},
+  {n: 'bell_red', k: 'U', rgb: '255,120,110', key: '\u2191'},
+  {n: 'bell_blue', k: 'R', rgb: '120,170,255', key: '\u2192'},
+  {n: 'bell_green', k: 'D', rgb: '130,220,140', key: '\u2193'}
 ];
+// the bells echo the end of the line the angel just sang: each of her two lines (ANGES) tunes them to its own notes,
+// low to high from left to right, an octave above her voice; notes are [bell, beats]
+const ECHO = [
+  {f: [698.46, 880, 932.33, 1046.5], notes: [[1, 1], [1, 1], [1, 1], [3, 1], [3, 1.5], [2, .5], [1, 2]]},   // A A A C C Bb A
+  {f: [698.46, 783.99, 880, 1046.5], notes: [[2, 1], [1, 1], [2, 1], [3, 1], [2, 1.5], [1, .5], [0, 2]]}    // A G A C A G F
+];
+const ECHO_BPM = 90;
 const BX = [270, 410, 550, 690], BY = 478;
-// before each of the first four melodies the angel sings a line of "Les anges dans nos campagnes", and the Gloria at the end
+// before each of the first four melodies the angel sings a line of "Les anges dans nos campagnes", and the Gloria at the end;
+// melody r (0 to 4) is the last 3 + r notes of the line sung just before it (the fifth replays the fourth line in full)
 const annonce = {
   pad: 'dpad',
   init() {
-    Object.assign(this, {t: 0, seq: [0, 1, 2].map(() => Math.random() * 4 | 0), phase: 'sing', pt: 0, line: 0, started: false, i: 0, errors: 0, lit: [0, 0, 0, 0], msg: '', lyric: ''});
+    Object.assign(this, {t: 0, phase: 'sing', pt: 0, line: 0, started: false, i: 0, errors: 0, lit: [0, 0, 0, 0], msg: '', lyric: ''});
+    this.melody(0);
   },
-  ring(b) { this.lit[b] = .35; bellTone(BELLS[b].f); },
+  melody(r) { this.round = r; this.echo = ECHO[Math.min(r, 3) % 2]; this.seq = this.echo.notes.slice(-(3 + r)); },
+  ring(b) { this.lit[b] = .35; bellTone(this.echo.f[b]); },
   sing(notes, words) { this.pt = Math.max(2.5, playSong(notes, 132, false, .8, 'annonce')); this.started = true; this.lyric = words; },
   update(dt) {
     this.t += dt;
@@ -759,7 +768,7 @@ const annonce = {
     } else if (this.phase === 'show') {
       this.pt -= dt;
       if (this.pt <= 0) {
-        if (this.i < this.seq.length) { this.ring(this.seq[this.i++]); this.pt = .62; }
+        if (this.i < this.seq.length) { const [b, beats] = this.seq[this.i++]; this.ring(b); this.pt = beats * 60 / ECHO_BPM; }
         else { this.phase = 'input'; this.i = 0; }
       }
     } else if (this.phase === 'input') {
@@ -767,11 +776,11 @@ const annonce = {
       if (b < 0 && tap('T')) b = BX.findIndex(x => Math.abs(ptr.x - x) < 62 && ptr.y > BY - 130 && ptr.y < BY + 20);
       if (b >= 0) {
         this.ring(b);
-        if (b === this.seq[this.i]) {
+        if (b === this.seq[this.i][0]) {
           this.i++;
           if (this.i === this.seq.length) {
             if (this.seq.length === 7) { this.phase = 'gloria'; this.pt = .8; return; }
-            this.seq.push(Math.random() * 4 | 0); this.msg = 'Bravo !';
+            this.melody(this.round + 1); this.msg = 'Bravo !';
             if (this.line < VERSES.length) { this.phase = 'sing'; this.pt = 0; }
             else { this.phase = 'wait'; this.pt = 1.2; }
           }
@@ -793,7 +802,7 @@ const annonce = {
       hudText(BELLS[b].key, BX[b], BY + 30, 'center', 24);
     }
     panel(16, 14, W - 32, 44);
-    hudText(`M\u00e9lodie ${Math.min(5, this.seq.length - 2)} / 5`, 32, 36);
+    hudText(`M\u00e9lodie ${this.round + 1} / 5`, 32, 36);
     const txt = this.phase === 'input' ? '\u00c0 vous !' : sing ? 'L\u2019ange chante...' : this.msg;
     hudText(txt, W / 2, 36, 'center');
     hudText(`Erreurs : ${this.errors}`, W - 32, 36, 'right');
