@@ -7,7 +7,7 @@
  * a generator to its end. */
 
 import type { Cell, Dir, FireMode, Unit, WeaponId } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, planMove, reserveOf, seesUnit, stepUnit } from './actions.ts';
+import { type Battle, type GameEvent, denied, freeCharmed, hostilesOf, look, planMove, raiseAlarm, reserveOf, seesUnit, stepUnit } from './actions.ts';
 import {
   type Flight, type Vec3, accuracyOf, bodiesOf, bodyOf, centreOf, fly, modesOf, muzzleOf, shotCost,
 } from './ballistics.ts';
@@ -160,6 +160,8 @@ export function* shoot(battle: Battle, shooter: Unit, aim: Vec3, mode: FireMode,
   if (shooter.faction === 'squad' && isUp(shooter)) {
     mission.lastKnown[shooter.id] = { x: shooter.x, y: shooter.y, z: shooter.z, turn: mission.turn };
   }
+  const alarm = raiseAlarm(battle);
+  if (alarm.length > 0) yield beat(alarm, { kind: 'hold', seconds: 0.6 });
 }
 
 /** A unit's readiness to react: its reactions, scaled by how much of its time units it still has. */
@@ -197,6 +199,8 @@ export function onWatch(unit: Unit): boolean {
  *  and so readiness), and the exchange goes on for as long as either can. Four shots at most between two. */
 function* reactions(battle: Battle, mover: Unit): Script {
   const { mission } = battle.game;
+  // where they keep out of sight, nobody fires at the townspeople until the alarm
+  if (mover.faction === 'civilian' && mission.kind === 'infiltration' && !mission.alarm) return;
   const watchers = mission.units
     .filter((u) => isUp(u) && areFoes(u.faction, mover.faction))
     .sort((a, b) => Number(onWatch(b)) - Number(onWatch(a)) || alertness(b) - alertness(a));
@@ -216,12 +220,12 @@ function* reactions(battle: Battle, mover: Unit): Script {
   }
 }
 
-/** The hostiles take note of an operative that any of them can see. */
-export function notice(battle: Battle, operative: Unit): void {
+/** The hostiles take note of an operative that any of them can see; where they keep out of sight, that is the alarm. */
+export function notice(battle: Battle, operative: Unit): GameEvent[] {
   const { mission } = battle.game;
-  if (hostilesOf(mission).some((h) => canSeeUnit(mission.map, h, operative))) {
-    mission.lastKnown[operative.id] = { x: operative.x, y: operative.y, z: operative.z, turn: mission.turn };
-  }
+  if (!hostilesOf(mission).some((h) => canSeeUnit(mission.map, h, operative))) return [];
+  mission.lastKnown[operative.id] = { x: operative.x, y: operative.y, z: operative.z, turn: mission.turn };
+  return raiseAlarm(battle);
 }
 
 export interface WalkOptions {
@@ -255,7 +259,10 @@ export function* walk(battle: Battle, unit: Unit, steps: readonly Step[], option
       yield beat(burnt, { kind: 'hold', seconds: 0.25 }, wasSeen || seen(to));
     }
     yield* tripMines(battle, unit);
-    if (unit.faction === 'squad') notice(battle, unit);
+    if (unit.faction === 'squad') {
+      const alarm = notice(battle, unit);
+      if (alarm.length > 0) yield beat(alarm, { kind: 'hold', seconds: 0.6 });
+    }
     yield* reactions(battle, unit);
     if (!isUp(unit) || mission.outcome) return;
     if (unit.faction === 'squad' && events.some((e) => e.type === 'spotted' || e.type === 'objective')) return;

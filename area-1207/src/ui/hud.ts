@@ -16,7 +16,7 @@ import { ACCENTS, type Atlas, accentEdge, accentOf, figureOf } from '../render/s
 export function outcomeTitle(kind: MissionKind | undefined, outcome: 'won' | 'lost' | 'withdrawn'): string {
   if (kind === 'defence') return outcome === 'won' ? 'The base has held' : outcome === 'lost' ? 'The base has fallen' : 'The base is abandoned';
   if (kind === 'terror' && outcome === 'won') return 'The town is safe';
-  if (kind === 'outpost' && outcome === 'won') return 'Outpost destroyed';
+  if ((kind === 'outpost' || kind === 'infiltration') && outcome === 'won') return 'Outpost destroyed';
   return outcome === 'won' ? 'Site secured' : outcome === 'lost' ? 'Squad lost' : 'Squad withdrawn';
 }
 
@@ -718,6 +718,8 @@ export class Hud {
         'Whoever was on the landing zone is aboard. The town is left to them.'],
       outpost: ['The outpost is silent. Its control room is in the unit\'s hands.', 'Nobody is answering from underground. The transport waits, then goes.',
         'Whoever reached the lift is on the way up. Everyone else stays below.'],
+      infiltration: ['The shop is closed for good, and what was behind it is in the unit\'s hands.', 'Nobody is answering from the shop. The transport waits, then goes.',
+        'Whoever was on the landing zone is aboard. The shop opens again in the morning.'],
       defence: ['The base is the unit\'s again. The hangars will need some work.', 'The base is theirs.', 'The lift has gone up for the last time. The base is theirs.'],
     };
     const line = LINES[summary.kind][won ? 0 : summary.outcome === 'lost' ? 1 : 2];

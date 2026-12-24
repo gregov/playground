@@ -31,6 +31,7 @@ piece has the exact shape the game needs.
 | `units/civilian-male.webp`, `civilian-female.webp`, `civilian-boy.webp`, `civilian-girl.webp`, `civilian-old-male.webp`, `civilian-old-female.webp` | 8 facings × 3 rows each | the townspeople, one sheet to a kind; shirt and trousers painted over in eight colours, and the hair of all but the old in one of five (blond, red, dark blond, brown as drawn, black: `civilianHair`, `HAIR` in `src/render/art.ts`). All are cut at the scale of `civilian-male`, except the boy and the girl, who are made three quarters the size of the grown-ups (`SIZE` in `scripts/import-art/entry.ts`). Which kind each person is is picked by their id (`src/render/civilians.ts`): three in ten each grown man and woman, one in ten each of the others |
 | `units/platform-cannon.webp`, `platform-rockets.webp` | 8 facings × 3 rows | the heavy weapon platforms |
 | `units/fallen.webp` | 6 kinds × 2 poses | the bodies |
+| `units/fallen-extended.webp` | 11 kinds × 2 poses | the same six, then the bodies the first sheet lacks: four townspeople (a woman, a girl, an old woman, an old man) and an investigator; only those five are taken |
 | `battlefield/floors.webp` | 5 × 4 | all the floors |
 | `battlefield/walls-building.webp` | 4 × 4: each wall north, then west | concrete, plaster, window, broken window, door, open door, plank, low stone; painted over its template |
 | `battlefield/hull-fence-hedge.webp` | 5 × 2: north along the top row, west along the bottom | their craft's hull, hatch and open hatch, the fence, the hedge; painted over its template |

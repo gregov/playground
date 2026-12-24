@@ -222,7 +222,7 @@ A site is a place a squad can be sent to. It appears on the map with a marker an
 | Wreck | a craft brought down over land, by your fighters or by a base's missiles | a day or two (30 to 60 hours) | a crashed craft and what is left of its crew |
 | Landed craft | a craft that landed on an errand, and was seen doing it | until it takes off again: some hours | a whole craft with its whole crew |
 | Terror | a barge has come down in a town | about half a day | a town, its people, and the others hunting them |
-| Outpost | one of their outposts has been found | until it is destroyed | rooms dug out of the rock, under the ground |
+| Outpost | one of their outposts has been found | until it is destroyed | rooms dug out of the rock, under the ground; within 40 km of a city, rooms hidden behind a shop front in the town |
 | Base under attack | a raider has landed at one of your bases | until it is dealt with: the clock stops | your own base, room for room |
 
 Send a transport to the site. When it is holding over it, the panel offers **Begin the assault**. The
@@ -408,6 +408,9 @@ An outpost is found in two ways:
 
 A found outpost is a site that does not go away. Destroying it loosens their hold on the region by a
 good deal and is worth 250 points.
+
+An outpost within 40 km of a city is not dug under the ground: it is hidden in the town, behind one of
+its shops. Going in is a mission of its own: see [an outpost hidden in a town](#an-outpost-hidden-in-a-town).
 
 ### Raids on your bases
 
@@ -826,6 +829,7 @@ always the one that wins it:
 | Wreck or landed craft | neutralise its crew; locate the craft; get an operative inside; find its power source (if it has one) |
 | Terror | neutralise them; keep the townspeople alive |
 | Outpost | neutralise its garrison; find its control room |
+| Outpost hidden in a town | find the way in; get inside before they raise the alarm; neutralise its garrison; find its control room; let no townsperson come to harm |
 | Base defence | drive them out of the base |
 
 The mission is **won** when every hostile is dead, knocked out or taken over, and **lost** when the
@@ -857,11 +861,46 @@ burnt on the way in, and the farmhouse beside it.*
 a lift in the middle of the south row; the control room, with the power source, is in the middle of the
 north row.
 
+**An outpost hidden in a town** is three rooms behind a row of four shops, on a street at night. See
+[an outpost hidden in a town](#an-outpost-hidden-in-a-town).
+
 **Your own base**, when it is raided, is its plan room for room, five cells to a cell of the plan,
 with doors where rooms meet. Underground, the lift is the way out.
 
 **Night.** When it is dark at the site, your squad sees further than seven cells only what is lit: by a
 street lamp, a landing light, the glow of their consoles, or a fire. The others see in the dark.
+
+### An outpost hidden in a town
+
+Within 40 km of a city, their outpost is hidden behind a row of shops. One of the shops is a front, with
+a hatch in its back wall; the rooms behind are under an ordinary roof, with no windows. Across the street
+is a park, and at its far end the transport is down in the dark, with no lights on the landing mat. It is
+always night.
+
+**Two go in.** A town at night is no place for a squad in armour: two of the transport's squad walk
+onto the ground, investigators first; the others stay aboard and come home with the transport. The two
+start kneeling, out of sight, and told to hold their fire.
+
+**Finding the way in.** Their patrols (two skitters) set out through the shop, walk along the shops'
+side of the street and into the alleys, and come back the same way. Watch where they come and go. The
+order to find the way in is met as soon as one of yours sees their hatch, one of their walls or their
+deck: through the shop's door or its window will do.
+
+**The alarm.** Until it is raised they keep to their posts and their rounds, and leave the townspeople
+be. It is raised when one of them sees one of yours, when a gun is fired, or when something blows up
+or catches fire. A stun baton and smoke make no noise. Once it is raised, the whole garrison comes out
+hunting, knowing where your two are, and the townspeople are fair game to them.
+
+**Clearing the street.** Townspeople keep away from smoke: anyone within four cells of it moves off,
+as far as they can. A smoke grenade thrown in front of the shop clears the pavement, and hides your
+two from anyone who would look.
+
+**Going in.** One of yours standing on their deck while the alarm has not been raised meets the order
+to get inside before the alarm. Inside, the garrison (warders) stands guard: two in the control room,
+with the power source, and one in each of the other rooms.
+
+**What it is worth.** As any outpost: 250 points for destroying it. Getting inside before the alarm
+is worth 100 more, and no townsperson harmed 50 more. Each townsperson killed costs 50 here, not 10.
 
 ### Controls
 
@@ -1237,8 +1276,10 @@ lost costs 40 points.
 | A power source | +50 |
 | Each townsperson saved | +8 |
 | An outpost destroyed | +250 |
+| An outpost hidden in a town: inside before the alarm | +100 |
+| An outpost hidden in a town: no townsperson harmed | +50 |
 | A raid on the base beaten off | +100 |
-| Each townsperson killed | −10 |
+| Each townsperson killed | −10 (−50 in a town where their outpost is hidden) |
 | Each operative lost | −20 (−30 for an officer) |
 | Each platform lost | −40 |
 | The transport lost | −100 |
@@ -1345,8 +1386,9 @@ one more every three months after that. The level adds or takes away (see
 ### Townspeople
 
 In a town under attack, a dozen people are about, in the streets and in the houses. The others go for
-them; after the others' turn, anyone who can see one of them runs from it. Your squad's reaction fire
-leaves townspeople alone, but a shot aimed at a hostile can still hit one, and so can a grenade.
+them; after the others' turn, anyone who can see one of them runs from it, and so does anyone within
+four cells of smoke. Your squad's reaction fire leaves townspeople alone, but a shot aimed at a hostile
+can still hit one, and so can a grenade.
 
 ![Five townspeople](images/townspeople.png)
 *People of the town: unarmed, and quick to run. Hair is blond, red, dark blond, brown or black, except among the old, who are grey or white.*

@@ -7,10 +7,10 @@ import type {
   PlatformKind, Soldier, SoldierStats, Unit, UnitKind, VestId,
 } from '../state/types.ts';
 import { type Rng, makeRng } from '../state/rng.ts';
-import { F, FLOORS, KINDS, O, OBJECTS, WAY_OUT } from './tiles.ts';
+import { F, FLOORS, KINDS, O, OBJECTS, W, WAY_OUT } from './tiles.ts';
 import { ARMS, GEAR, VESTS, carried, isUp, makeItem } from './items.ts';
 import { idx } from './grid.ts';
-import { type SiteOptions, baseSite, generateSite, outpostSite } from './mapgen.ts';
+import { type SiteOptions, baseSite, generateSite, infiltrationSite, outpostSite } from './mapgen.ts';
 import { RANKS, rankIndex } from './ranks.ts';
 import { FAIR, type Level, levelOf } from './levels.ts';
 import { COLOURS, PLATFORM_ARMS } from './roster.ts';
@@ -242,6 +242,15 @@ function objectivesFor(kind: MissionKind, core: boolean): Objective[] {
   const clear = (text: string): Objective => ({ id: 'clear', text, done: false });
   if (kind === 'terror') return [clear('Neutralise them'), { id: 'civilians', text: 'Keep the townspeople alive', done: false }];
   if (kind === 'outpost') return [clear('Neutralise its garrison'), { id: 'core', text: 'Find its control room', done: false }];
+  if (kind === 'infiltration') {
+    return [
+      { id: 'ingress', text: 'Find the way into their outpost', done: false },
+      { id: 'quiet', text: 'Get inside before they raise the alarm', done: false },
+      clear('Neutralise its garrison'),
+      { id: 'core', text: 'Find its control room', done: false },
+      { id: 'unharmed', text: 'Let no townsperson come to harm', done: false },
+    ];
+  }
   if (kind === 'defence') return [clear('Drive them out of the base')];
   return [
     clear('Neutralise its crew'),
@@ -289,13 +298,25 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
   const kind = options.kind ?? 'wreck';
   const night = options.site?.night ?? false;
   const site = kind === 'outpost' ? outpostSite(seed, night)
+    : kind === 'infiltration' ? infiltrationSite(seed)
     : kind === 'defence' ? baseSite(options.facilities ?? [], seed)
     : generateSite(seed, options.site);
   const rng = makeRng((seed ^ 0x9e3779b9) >>> 0);
   const counter = { nextItem: 1 };
-  const units: Unit[] = squad.slice(0, site.spawns.length).map((load, n) => operative(counter, load, n, site.spawns[n]!, site.facing));
-  // the platforms come down last, at the back of the landing zone
-  (options.platforms ?? []).forEach((p, n) => {
+  // a town at night is no place for a squad in armour: two go in, investigators first
+  const goers = kind === 'infiltration'
+    ? [...squad.filter((l) => l.soldier.investigator), ...squad.filter((l) => !l.soldier.investigator)].slice(0, INFILTRATORS)
+    : squad;
+  const units: Unit[] = goers.slice(0, site.spawns.length).map((load, n) => operative(counter, load, n, site.spawns[n]!, site.facing));
+  // they came in the dark, and wait low, out of sight, told not to fire at what walks past
+  if (kind === 'infiltration') {
+    for (const unit of units) {
+      unit.kneeling = true;
+      unit.holdFire = true;
+    }
+  }
+  // the platforms come down last, at the back of the landing zone; none into a town where an outpost is hidden
+  (kind === 'infiltration' ? [] : options.platforms ?? []).forEach((p, n) => {
     const at = site.spawns[site.spawns.length - 1 - n];
     if (at && !units.some((u) => u.x === at.x && u.y === at.y)) units.push(platformUnit(counter, p.kind, p.clips, 50 + n, at, site.facing));
   });
@@ -312,6 +333,10 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
     const ways = site.posts.length > 0 ? site.posts : site.waypoints;
     const kinds = [...Array<'warder'>(crew.warders).fill('warder'), ...Array<'skitter'>(crew.skitters).fill('skitter'), ...Array<'drifter'>(crew.drifters ?? 0).fill('drifter')];
     kinds.forEach((k, n) => units.push(hostile(counter, rng, nextId++, k, ways[n % ways.length]!, rng.int(0, 7) as Dir, null, level)));
+  } else if (kind === 'infiltration') {
+    // the garrison stands guard inside; their patrols set out through the shop and come back the same way
+    for (const post of site.posts.slice(0, crew.warders)) units.push(hostile(counter, rng, nextId++, 'warder', post, rng.int(0, 7) as Dir, post, level));
+    for (const home of site.patrols.slice(0, crew.skitters)) units.push(hostile(counter, rng, nextId++, 'skitter', home, rng.int(0, 7) as Dir, home, level));
   } else {
     for (const post of site.posts.slice(0, crew.warders)) units.push(hostile(counter, rng, nextId++, 'warder', post, rng.int(0, 7) as Dir, post, level));
     for (const start of starts.slice(0, crew.skitters)) units.push(hostile(counter, rng, nextId++, 'skitter', start, rng.int(0, 7) as Dir, null, level));
@@ -335,7 +360,7 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
   }
   // the people of the town
   let civilianId = 100;
-  for (const at of site.civilians.slice(0, options.civilians ?? (kind === 'terror' ? 12 : 0))) {
+  for (const at of site.civilians.slice(0, options.civilians ?? (kind === 'terror' ? 12 : kind === 'infiltration' ? 10 : 0))) {
     if (occupied.has(`${at.x},${at.y},${at.z}`)) continue;
     occupied.add(`${at.x},${at.y},${at.z}`);
     units.push(civilian(rng, civilianId++, at));
@@ -378,6 +403,16 @@ export const SKIRMISH_KITS: Kit[] = [
   { hands: [{ kind: 'heavyGun', clip: 'heavyHE' }, null], belt: [{ kind: 'sidearm' }, { kind: 'sidearmClip' }], pack: [{ kind: 'heavyAP' }] },
   { hands: [{ kind: 'carbine', clip: 'carbineClip' }, null], belt: [{ kind: 'carbineClip' }, { kind: 'grenade' }, { kind: 'mine' }], pack: [{ kind: 'baton' }] },
 ];
+
+/** How many go into a town where one of their outposts is hidden. */
+export const INFILTRATORS = 2;
+
+/** What an investigator takes into a town at night: a pistol, the stun baton, smoke, and the motion sensor. */
+export const INVESTIGATOR_KIT: Kit = {
+  hands: [{ kind: 'sidearm', clip: 'sidearmClip' }, null],
+  belt: [{ kind: 'sidearmClip' }, { kind: 'baton' }, { kind: 'smoke' }, { kind: 'smoke' }],
+  pack: [{ kind: 'sensor' }],
+};
 
 /** A mission on its own, with a squad made up for the occasion: a skirmish. */
 export function newGame(seed: number): GameState {
@@ -522,6 +557,8 @@ export function summarize(mission: Mission): Summary {
   const saved = mission.outcome === 'won' ? people.filter((u) => u.health > 0).length : 0;
   const civiliansLost = people.filter((u) => u.health <= 0).length;
   const kind = mission.kind ?? 'wreck';
+  const hidden = kind === 'infiltration';
+  const met = (id: ObjectiveId): number => (mission.objectives.some((o) => o.id === id && o.done) ? 1 : 0);
   const lines: ScoreLine[] = [
     { label: 'Skitters neutralised', count: killed('skitter'), points: killed('skitter') * 15 },
     { label: 'Warders neutralised', count: killed('warder'), points: killed('warder') * 25 },
@@ -533,8 +570,10 @@ export function summarize(mission: Mission): Summary {
     { label: 'Their alloy recovered', count: back.alloys, points: back.alloys },
     { label: 'Power source recovered', count: back.cores, points: back.cores * 50 },
     { label: 'Townspeople saved', count: saved, points: saved * 8 },
-    { label: 'Townspeople killed', count: civiliansLost, points: -civiliansLost * 10 },
-    { label: 'Outpost destroyed', count: kind === 'outpost' && mission.outcome === 'won' ? 1 : 0, points: 250 },
+    { label: 'Townspeople killed', count: civiliansLost, points: -civiliansLost * (hidden ? 50 : 10) },
+    { label: 'Outpost destroyed', count: (kind === 'outpost' || hidden) && mission.outcome === 'won' ? 1 : 0, points: 250 },
+    { label: 'Inside before the alarm', count: met('quiet'), points: 100 },
+    { label: 'No townsperson harmed', count: mission.outcome === 'won' ? met('unharmed') : 0, points: 50 },
     { label: 'The base held', count: kind === 'defence' && mission.outcome === 'won' ? 1 : 0, points: 100 },
     { label: 'Operatives lost', count: lostOps.length, points: -(lostOps.length * 20 + officers * 10) },
     { label: 'Platforms lost', count: lostPlatforms, points: -lostPlatforms * 40 },
@@ -571,6 +610,13 @@ export function objectiveMet(mission: Mission, id: ObjectiveId): boolean {
   const { map } = mission;
   if (id === 'clear') return !mission.units.some((u) => u.faction === 'hostile' && isUp(u));
   if (id === 'civilians') return !mission.units.some((u) => u.faction === 'hostile' && isUp(u)) && mission.units.some((u) => u.faction === 'civilian' && u.health > 0);
+  if (id === 'unharmed') {
+    return !mission.units.some((u) => u.faction === 'hostile' && isUp(u))
+      && mission.units.every((u) => u.faction !== 'civilian' || u.health >= u.stats.health);
+  }
+  if (id === 'quiet') {
+    return !mission.alarm && mission.units.some((u) => u.faction === 'squad' && isUp(u) && map.floor[idx(map, u.x, u.y, u.z)] === F.Hull);
+  }
   if (id === 'enter') {
     return mission.units.some(
       (u) => u.faction === 'squad' && u.kind === 'operative' && isUp(u) && map.floor[idx(map, u.x, u.y, u.z)] === F.Hull,
@@ -580,10 +626,19 @@ export function objectiveMet(mission: Mission, id: ObjectiveId): boolean {
 }
 
 /** Where an order to find something was met: the first cell of the craft that has been seen (its deck before its
- *  roof), or the power source's. null for the orders that are not about a place, or if it has not been seen. */
+ *  roof), or the power source's; for an outpost behind a shop front, the first of its hatches, walls or deck seen.
+ *  null for the orders that are not about a place, or if it has not been seen. */
 export function objectiveCell(mission: Mission, id: ObjectiveId): Cell | null {
-  if (id !== 'locate' && id !== 'core') return null;
   const { map } = mission;
+  if (id === 'ingress') {
+    const theirs = (wall: number): boolean => wall === W.Hull || wall === W.HullDoor || wall === W.HullDoorOpen;
+    for (let i = 0; i < map.floor.length; i++) {
+      const seen = map.explored[i]!;
+      if (((seen & 1) && map.floor[i] === F.Hull) || ((seen & 2) && theirs(map.wallN[i]!)) || ((seen & 4) && theirs(map.wallW[i]!))) return cellOf(map, i);
+    }
+    return null;
+  }
+  if (id !== 'locate' && id !== 'core') return null;
   let roof = -1;
   for (let i = 0; i < map.floor.length; i++) {
     if ((map.explored[i]! & 1) === 0) continue;

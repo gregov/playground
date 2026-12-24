@@ -20,6 +20,7 @@ export const SHEETS: Record<string, string> = {
   'platform-cannon': 'units/platform-cannon.webp',
   'platform-rockets': 'units/platform-rockets.webp',
   fallen: 'units/fallen.webp',
+  'fallen-extended': 'units/fallen-extended.webp',
   floors: 'battlefield/floors.webp',
   walls: 'battlefield/walls-building.webp',
   'hull-fence-hedge': 'battlefield/hull-fence-hedge.webp',

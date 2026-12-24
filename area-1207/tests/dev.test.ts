@@ -17,7 +17,8 @@ test('every kind of mission starts, with the squad on the ground and the crew at
       for (const months of [0, 6, 14]) {
         const game = devMission(1207, { kind, craft, landed: months > 0, night: months === 6, months });
         assert.equal(game.mission.kind, kind);
-        assert.equal(game.mission.units.filter((u) => u.faction === 'squad').length, 4, `${kind} ${craft}: the squad`);
+        // into a town where one of their outposts is hidden, two go in
+        assert.equal(game.mission.units.filter((u) => u.faction === 'squad').length, kind === 'infiltration' ? 2 : 4, `${kind} ${craft}: the squad`);
         assert.ok(game.mission.units.some((u) => u.faction === 'hostile'), `${kind} ${craft}: somebody to fight`);
         assert.ok(openBattle(game), `${kind} ${craft}: a battle opens`);
       }

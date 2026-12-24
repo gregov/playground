@@ -44,7 +44,7 @@ So `dist/` is committed, and has to be rebuilt (`npm run build`) whenever the so
 Add `?seed=1207` to the address to get the same campaign, or the same skirmish, every time.
 
 A hidden **developer menu** (`src/engine/dev.ts`) opens with the ` key on the title screen or the pause menu: it starts any kind
-of mission on its own (a craft that crashed or landed, a town, an outpost, a raid on the base; by day or night, at a month
+of mission on its own (a craft that crashed or landed, a town, an outpost, an outpost hidden in a town, a raid on the base; by day or night, at a month
 of the campaign), or a campaign taken up at a stage of its development, with the research, rooms, aircraft, people and
 stores it would have by then.
 

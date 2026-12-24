@@ -5,7 +5,7 @@
  *
  * The names below say which sprite serves which part of the game: they are shared with the import. */
 
-import type { Dir, Figure, ItemKind, UnitKind } from '../state/types.ts';
+import type { Dir, Figure, ItemKind, Unit, UnitKind } from '../state/types.ts';
 import { F, O, W } from '../engine/tiles.ts';
 import { ART } from '../art/index.ts';
 import { type Sprite, spriteOf } from './pix.ts';
@@ -242,9 +242,33 @@ export function withArt(atlas: Atlas, palette: Palette): Atlas {
   const flames = [artSprite('flames:0'), artSprite('flames:1')];
   const smoke = [artSprite('smoke:0'), artSprite('smoke:1'), artSprite('smoke:0', true)];
 
+  // the townspeople the first sheet has no body for, and the investigators, from the second
+  const BODIES: Partial<Record<CivilianType, string>> = {
+    female: 'civilian-female', girl: 'civilian-girl', 'old-female': 'civilian-old-female', 'old-male': 'civilian-old-male',
+  };
+  const fallen = (unit: Unit): Sprite[] => {
+    let name: string | undefined;
+    let swaps: Swap[] = [];
+    if (unit.kind === 'operative' && unit.investigator) name = 'investigator';
+    else if (unit.kind === 'civilian') {
+      // in their own clothes, and their own hair unless they are old, as they were standing
+      const type = civilianType(unit.id);
+      name = BODIES[type] ?? 'civilian';
+      swaps = [{ ...SHIRT, to: palette.shirts[unit.id % palette.shirts.length]! }, { ...TROUSERS, to: palette.legs[unit.id % palette.legs.length]! }];
+      const hair = type.startsWith('old-') ? null : civilianHair(unit.id);
+      if (hair) swaps.push({ ...HAIR, to: hair });
+    }
+    if (!name) return corpses[unit.kind];
+    const poses = [0, 1].flatMap((row) => [false, true].map((mirror) =>
+      once(`fallen:${name}:${row}:${mirror}:${swaps.map((s) => s.to).join()}`, () => artSprite(`fallen:${name}:${row}`, mirror, swaps))));
+    const found = poses.filter((s): s is Sprite => s !== null);
+    return found.length ? found : corpses[unit.kind];
+  };
+
   return {
     ...atlas,
     corpses,
+    fallen,
     items: pile ? { ...atlas.items, pile } : atlas.items,
     lying: (kind: ItemKind): Sprite => lying.get(kind) ?? atlas.lying(kind),
     bareHands: artSprite('operative:0:0') !== null,

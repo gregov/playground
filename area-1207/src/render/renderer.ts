@@ -313,7 +313,7 @@ export class Renderer {
             const bodies = fallen.get(i);
             if (bodies) {
               for (const body of bodies) {
-                const poses = atlas.corpses[body.kind];
+                const poses = atlas.fallen(body);
                 blit(poses[body.id % poses.length]!, lit, wx, wy);
               }
             }

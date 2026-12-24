@@ -9,7 +9,7 @@ import { crewAt, newCampaign } from './campaign.ts';
 import { CRAFT, INTRUDERS } from './fleet.ts';
 import { here } from './here.ts';
 import { FAIR } from './levels.ts';
-import { type Loadout, SKIRMISH_KITS, missionFor, recruit } from './mission.ts';
+import { INVESTIGATOR_KIT, type Loadout, SKIRMISH_KITS, missionFor, recruit } from './mission.ts';
 import { RANKS } from './ranks.ts';
 import { starterKits } from './roster.ts';
 import { makeCraft, monthOf, note } from './world.ts';
@@ -27,7 +27,8 @@ export interface DevMission {
 }
 
 export const DEV_MISSION_NAMES: Record<MissionKind, string> = {
-  wreck: 'A craft on the ground', terror: 'A town under attack', outpost: 'An outpost, underground', defence: 'A raid on the base',
+  wreck: 'A craft on the ground', terror: 'A town under attack', outpost: 'An outpost, underground',
+  infiltration: 'An outpost hidden in a town', defence: 'A raid on the base',
 };
 
 /** A mission of the kind asked for, with the squad of a skirmish. */
@@ -40,10 +41,19 @@ export function devMission(seed: number, spec: DevMission): GameState {
     soldier.rank = RANKS[id === 0 ? 2 : 1];
     return { soldier, kit: SKIRMISH_KITS[id]!, vest: 'field' as const };
   });
-  const cause = spec.kind === 'terror' ? 'terror' : spec.kind === 'outpost' ? 'outpost' : spec.landed ? 'landing' : 'crash';
+  // into a town where one of their outposts is hidden: two investigators, in front of the four
+  if (spec.kind === 'infiltration') {
+    for (const id of [4, 5]) {
+      const soldier = recruit(names, id, taken, 1, true);
+      soldier.rank = RANKS[1];
+      loads.unshift({ soldier, kit: INVESTIGATOR_KIT, vest: 'field' });
+    }
+  }
+  const hidden = spec.kind === 'outpost' || spec.kind === 'infiltration';
+  const cause = spec.kind === 'terror' ? 'terror' : hidden ? 'outpost' : spec.landed ? 'landing' : 'crash';
   const crew = crewAt({ kind: spec.craft, cause }, FAIR, spec.months);
   const { mission, rng } = missionFor(seed, loads, spec.kind === 'defence' ? { ...crew, warders: crew.warders + 1, skitters: crew.skitters + 2 } : crew, {
-    hold: ['carbineClip', 'carbineClip', 'grenade'], kind: spec.kind, alloys: spec.kind === 'outpost' ? 60 : INTRUDERS[spec.craft].alloys,
+    hold: ['carbineClip', 'carbineClip', 'grenade'], kind: spec.kind, alloys: hidden ? 60 : INTRUDERS[spec.craft].alloys,
     ...(spec.kind === 'defence' ? { facilities: starterBase() } : {}),
     site: { terrain: spec.kind === 'terror' ? 'town' : 'farmland', craft: { kind: spec.craft, landed: spec.landed }, night: spec.night },
   });

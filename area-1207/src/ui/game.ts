@@ -297,6 +297,7 @@ export class Game {
         wreck: 'The squad is on the ground. The craft is somewhere to the north, and it is not empty.',
         terror: 'The squad is on the ground. They are somewhere in the town, and so are the people who live there: mind where you fire.',
         outpost: 'The squad is down the lift. Their garrison is in the rooms ahead; the control room is at the far end.',
+        infiltration: 'Two of the unit are in the park, in the dark. One of the shops across the street is theirs: watch where their patrols come and go. Smoke clears the street; a shot, a blast, or being seen raises the alarm.',
         defence: 'They are in the hangars. Everyone who can hold a gun is at the lift and in the quarters.',
       };
       this.hud.log(OPENING[mission.kind ?? 'wreck']);
@@ -1506,6 +1507,11 @@ export class Game {
         }
         case 'released':
           if (event.unitIds.length > 0) this.note('Those the squad took over are theirs again.', 'warn');
+          break;
+        case 'alarm':
+          this.sfx.alarm();
+          this.hud.banner('The alarm is up', 'bad');
+          this.note('They know the squad is here. Their whole garrison is coming out to hunt, and the townspeople are fair game to them now.', 'bad');
           break;
         case 'panic': {
           const unit = unitOf(event.unitId);

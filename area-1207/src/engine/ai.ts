@@ -9,7 +9,7 @@
 
 import type { Cell, Dir, Faction, FireMode, Unit } from '../state/types.ts';
 import {
-  type Battle, type GameEvent, hostilesOf, look, planMove, reachOf, shutHatches, squadOf, turnUnit,
+  type Battle, type GameEvent, hostilesOf, look, planMove, raiseAlarm, reachOf, shutHatches, squadOf, turnUnit,
 } from './actions.ts';
 import { type Body, accuracyOf, bodiesOf, bodyOf, modeOf, modesOf, muzzleOf, roughChance, shotCost } from './ballistics.ts';
 import { senior, startOfTurn } from './body.ts';
@@ -50,12 +50,14 @@ const temperOf = (unit: Unit): Temper => TEMPERS[unit.kind === 'warder' || unit.
 const apart = (a: Cell, b: Cell): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) + Math.abs(a.z - b.z) * 2;
 const isSeen = (battle: Battle, unit: Unit): boolean => unit.faction === 'squad' || battle.spotted.has(unit.id);
 
-/** The units of the other side that anyone on this side can see. What one sees, all know. */
+/** The units of the other side that anyone on this side can see. What one sees, all know. Where they keep out of
+ *  sight, in a town where one of their outposts is hidden, they leave the townspeople be until the alarm. */
 export function foesInSight(battle: Battle, side: Faction): Unit[] {
   const { mission } = battle.game;
   const own = mission.units.filter((u) => u.faction === side && isUp(u));
+  const covert = mission.kind === 'infiltration' && !mission.alarm;
   return mission.units.filter(
-    (foe) => areFoes(side, foe.faction) && isUp(foe) && own.some((u) => canSeeUnit(mission.map, u, foe)),
+    (foe) => areFoes(side, foe.faction) && !(covert && foe.faction === 'civilian') && isUp(foe) && own.some((u) => canSeeUnit(mission.map, u, foe)),
   );
 }
 
@@ -238,7 +240,7 @@ function* face(battle: Battle, unit: Unit, dir: Dir): Script {
 }
 
 /** With nothing to fire: get as far as it can from the nearest threat. */
-function* backAway(battle: Battle, unit: Unit, foes: readonly Unit[]): Script {
+function* backAway(battle: Battle, unit: Unit, foes: readonly Cell[]): Script {
   if (foes.length === 0) return;
   const nearest = (cell: Cell): number => Math.min(...foes.map((f) => apart(cell, f)));
   let far = { cell: null as Cell | null, dist: nearest(unit) };
@@ -268,6 +270,11 @@ function* roam(battle: Battle, unit: Unit, start: number): Script {
       for (const [id, s] of Object.entries(mission.lastKnown)) if (s === sighting) delete mission.lastKnown[Number(id)];
     } else goal = sighting;
   }
+  if (!goal && temper.patrols && unit.post && mission.waypoints.length > 0) {
+    // a patrol from a post: out to one of the places on its round, and home again
+    if (!unit.goal || apart(unit, unit.goal) <= 1) unit.goal = apart(unit, unit.post) <= 1 ? battle.rng.pick(mission.waypoints) : unit.post;
+    goal = unit.goal;
+  }
   if (!goal && temper.patrols && mission.waypoints.length > 0) {
     if (!unit.goal || apart(unit, unit.goal) <= 1) unit.goal = battle.rng.pick(mission.waypoints);
     goal = unit.goal;
@@ -295,6 +302,8 @@ function* act(battle: Battle, unit: Unit): Script {
     const foes = foesInSight(battle, unit.faction);
     for (const foe of foes) mission.lastKnown[foe.id] = { x: foe.x, y: foe.y, z: foe.z, turn: mission.turn };
     if (foes.length > 0) {
+      const alarm = raiseAlarm(battle);
+      if (alarm.length > 0) yield beat(alarm, { kind: 'hold', seconds: 0.6 });
       yield* fight(battle, unit, foes);
       return;
     }
@@ -311,17 +320,21 @@ export function* hostileTurn(battle: Battle): Script {
   }
 }
 
-/** The people of a town, after the hostiles have moved: anyone who can see one of them runs from it, as far as
- *  they can; the others stay where they are, or wander a step or two. */
+/** The people of a town, after the hostiles have moved: anyone who can see one of them, or is near smoke, runs from
+ *  it, as far as they can; the others stay where they are, or wander a step or two. Where the others keep out of sight,
+ *  nobody knows to run from them until the alarm. */
 export function* civilianTurn(battle: Battle): Script {
   const { mission } = battle.game;
+  const { map } = mission;
   const people = mission.units.filter((u) => u.faction === 'civilian' && isUp(u));
   if (people.length === 0) return;
   startOfTurn(battle, 'civilian');
-  const hostiles = hostilesOf(mission);
+  const hostiles = mission.kind === 'infiltration' && !mission.alarm ? [] : hostilesOf(mission);
+  const smoke = Object.keys(map.smoke).map((k) => cellOf(map, Number(k)));
   for (const person of people) {
     if (mission.outcome || !isUp(person)) continue;
-    const seen = hostiles.filter((h) => canSeeUnit(mission.map, person, h) || apart(person, h) <= 3);
+    const seen: Cell[] = hostiles.filter((h) => canSeeUnit(map, person, h) || apart(person, h) <= 3);
+    seen.push(...smoke.filter((c) => c.z === person.z && apart(person, c) <= 4));
     if (seen.length > 0) yield* backAway(battle, person, seen);
     else if (battle.rng.chance(0.3)) {
       const options = candidates(battle, person, 0, 8);
@@ -402,5 +415,8 @@ export function* endTurn(battle: Battle): Script {
   yield beat([{ type: 'newTurn', turn: mission.turn }, ...round, ...start, ...look(battle)], { kind: 'hold', seconds: 0.2 });
   if (mission.outcome) return;
   yield* panicPhase(battle, 'squad');
-  for (const operative of squadOf(mission)) notice(battle, operative);
+  for (const operative of squadOf(mission)) {
+    const alarm = notice(battle, operative);
+    if (alarm.length > 0) yield beat(alarm, { kind: 'hold', seconds: 0.6 });
+  }
 }

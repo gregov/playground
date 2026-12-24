@@ -425,6 +425,32 @@ await portraits('investigator-portrait', 'portrait-investigator');
     keep(`fallen:${KINDS[n]}:${r}`, shrink(s, b, w, h), w, h, ox, oy, sprite, FINE);
   }));
 }
+{
+  // a second sheet of them: the first one's six again, then those it lacks, each measured against the code's body of its
+  // kind, at this sheet's own scale (found from the six it has in common with the first)
+  const s = await open('fallen-extended');
+  const boxes = grid(s, 2, 11);
+  const k = median(KINDS.map((kind) => solid(atlas.corpses[kind][0]!).w)) / median(boxes.flatMap((row) => row.slice(0, 6)).map((b) => b.w));
+  const MORE: readonly (readonly [column: number, name: string, kind: UnitKind])[] = [
+    [6, 'civilian-female', 'civilian'], [7, 'civilian-girl', 'civilian'], [8, 'civilian-old-female', 'civilian'],
+    [9, 'civilian-old-male', 'civilian'], [10, 'investigator', 'operative'],
+  ];
+  report.push(`fallen-extended: 2 rows of 11, ${(1 / k).toFixed(1)} sheet pixels to a game pixel; the last ${MORE.length} kept`);
+  boxes.forEach((row, r) => {
+    for (const [n, name, kind] of MORE) {
+      const b = row[n]!;
+      const sprite = atlas.corpses[kind][0]!;
+      const c = solid(sprite);
+      const [w, h] = sized(b, k * FINE);
+      const ox = (sprite.ox + c.x) * FINE + Math.round((c.w * FINE - w) / 2);
+      const oy = (sprite.oy + c.y) * FINE + Math.round((c.h * FINE - h) / 2);
+      // drawn smaller than the first sheet, its edges took more of the key: none of these has pink or violet of its own
+      const px = shrink(s, b, w, h);
+      depink(px, w, h, true);
+      keep(`fallen:${name}:${r}`, px, w, h, ox, oy, sprite, FINE);
+    }
+  });
+}
 
 /* ---------- floors ---------- */
 

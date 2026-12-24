@@ -178,11 +178,11 @@ export interface Unit {
   fellOn?: number;
 }
 
-export type ObjectiveId = 'locate' | 'enter' | 'core' | 'clear' | 'civilians';
+export type ObjectiveId = 'locate' | 'enter' | 'core' | 'clear' | 'civilians' | 'ingress' | 'quiet' | 'unharmed';
 
 /** What a mission is: a craft on the ground (crashed or landed), a town they have come to frighten, one of
- *  their outposts underground, or the unit's own base under attack. */
-export type MissionKind = 'wreck' | 'terror' | 'outpost' | 'defence';
+ *  their outposts underground, one hidden in a town behind a shop front, or the unit's own base under attack. */
+export type MissionKind = 'wreck' | 'terror' | 'outpost' | 'infiltration' | 'defence';
 
 export interface Objective {
   id: ObjectiveId;
@@ -229,6 +229,9 @@ export interface Mission {
    *  the mission goes on, with nobody to fight, until it is found. Those knocked out stay down meanwhile, and one taken
    *  over with the psi lens stays the squad's. */
   cleared?: boolean;
+  /** An outpost hidden in a town: they have found out the squad is there. Until then they keep to their posts and their
+   *  rounds, and leave the townspeople be; from then on they all come hunting. */
+  alarm?: boolean;
 }
 
 /** A game with a mission under way: what the tactical rules work on. */

@@ -11,7 +11,7 @@ import { GUIDE_START } from './guide.ts';
 import { capacityOf, held, refreshBase, starterBase } from './base.ts';
 import { CRAFT, INTRUDERS } from './fleet.ts';
 import { GEAR } from './items.ts';
-import { type Loadout, type ScoreLine, missionFor, ratingOf, recovery, recruit, summarize } from './mission.ts';
+import { INFILTRATORS, type Loadout, type ScoreLine, missionFor, ratingOf, recovery, recruit, summarize } from './mission.ts';
 import { promote } from './ranks.ts';
 import { cleanName, drawHold, drawKit, drawPlatforms, learn, putBack, starterKits } from './roster.ts';
 import { edgeFrom } from './tech.ts';
@@ -161,15 +161,21 @@ function assaultFrom(campaign: Campaign, world: World, craftId: number): Mission
   const craft = craftById(world, craftId);
   const site = craft?.target?.kind === 'site' ? siteById(world, craft.target.id) : undefined;
   if (!craft || craft.status !== 'onStation' || !site) return 'No transport over a site';
-  const squad = squadFor(world, craft);
+  // an outpost by a city is not dug under the ground but hidden behind a shop front in the town
+  const kind: MissionKind = site.cause === 'terror' ? 'terror'
+    : site.cause === 'outpost' ? (terrainAt(site) === 'town' ? 'infiltration' : 'outpost') : 'wreck';
+  const aboard = squadFor(world, craft);
+  // into such a town only two go, investigators first, and no platform: the others stay with the transport, kit and all
+  const squad = kind === 'infiltration'
+    ? [...aboard.filter((s) => s.investigator), ...aboard.filter((s) => !s.investigator)].slice(0, INFILTRATORS)
+    : aboard;
   if (squad.length === 0) return 'Nobody left to send';
   // what each of them is to carry comes off the shelves now; what is short stays behind
   const loads: (Loadout & { short: string[] })[] = squad.map((soldier) => ({ soldier, ...drawKit(world, soldier.kit, soldier.vest) }));
   const short = [...new Set(loads.flatMap((l) => l.short))];
   if (short.length > 0) note(world, `Short at take-off: ${short.join(', ').toLowerCase()}.`, 'warn');
   const hold = drawHold(world, craft);
-  const platforms = drawPlatforms(world, craft);
-  const kind: MissionKind = site.cause === 'terror' ? 'terror' : site.cause === 'outpost' ? 'outpost' : 'wreck';
+  const platforms = kind === 'infiltration' ? [] : drawPlatforms(world, craft);
   const alloys = site.cause === 'outpost' ? 60 : INTRUDERS[site.kind].alloys * (site.cause === 'crash' ? 1 : 2);
   const { mission } = missionFor(site.seed, loads, crewAt(site, world.level, monthsIn(world)), {
     edge: edgeFrom(world), hold, alloys, level: world.level, kind, platforms,
@@ -397,7 +403,7 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
       if (region) region.infiltration += 3;
       note(world, `${city} has been left to them. ${mission.outcome === 'lost' ? 'The squad and the transport are lost.' : 'The squad pulled out.'}`, 'bad');
     }
-  } else if (mission.kind === 'outpost') {
+  } else if (mission.kind === 'outpost' || mission.kind === 'infiltration') {
     if (mission.outcome === 'won') {
       world.tally.won++;
       sway(world, site?.region ?? null, 20);

@@ -11,7 +11,7 @@
  * breaks what is standing close by. Smoke fills the cells round it; fire sets them alight. */
 
 import type { Cell, Item, Mission, Unit } from '../state/types.ts';
-import { type Battle, type GameEvent, denied, look } from './actions.ts';
+import { type Battle, type GameEvent, denied, look, raiseAlarm } from './actions.ts';
 import { type Vec3, bodyOf, centreOf, muzzleOf, trace } from './ballistics.ts';
 import { bodyPlace, harm, putDown } from './body.ts';
 import { type Script, beat } from './combat.ts';
@@ -178,9 +178,10 @@ export function explode(battle: Battle, by: Unit | null, at: Vec3, blast: Blast)
     return [{ type: 'smoked', at: centre }, ...look(battle)];
   }
 
+  // a fire or an explosion is heard: where they keep out of sight, it is the alarm
   const events: GameEvent[] = [];
   if (blast.kind === 'fire') {
-    events.push({ type: 'ignited', at: centre });
+    events.push({ type: 'ignited', at: centre }, ...raiseAlarm(battle));
     const lit = new Set<number>();
     for (const c of cells) {
       if (c.d > blast.radius + 0.2 || (c.d > 0.6 && !open(battle, centre, c.mid))) continue;
@@ -194,7 +195,7 @@ export function explode(battle: Battle, by: Unit | null, at: Vec3, blast: Blast)
     return events;
   }
 
-  events.push({ type: 'blast', at: centre });
+  events.push({ type: 'blast', at: centre }, ...raiseAlarm(battle));
   // people: the nearest first, so that the order of the news makes sense
   const near = mission.units
     .filter((u) => u.health > 0)

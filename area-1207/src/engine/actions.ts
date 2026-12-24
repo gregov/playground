@@ -58,6 +58,8 @@ export type GameEvent =
   | { type: 'psi'; unitId: number; target: number; how: 'panic' | 'control'; success: boolean }
   /** Those the squad took over go back to the other side. */
   | { type: 'released'; unitIds: number[] }
+  /** An outpost hidden in a town: they know the squad is there, and the whole garrison comes hunting. */
+  | { type: 'alarm' }
   /** The turn passes to the other side, and comes back. */
   | { type: 'side'; side: Faction }
   | { type: 'newTurn'; turn: number }
@@ -141,6 +143,22 @@ export function freeCharmed(mission: Mission): number[] {
   }
   if (freed.some((u) => u.id === mission.selectedId)) mission.selectedId = squadOf(mission)[0]?.id ?? null;
   return freed.map((u) => u.id);
+}
+
+/** In a town where one of their outposts is hidden they keep to their posts and their rounds, until something gives the
+ *  squad away: one of them sees someone of the squad, a gun is fired, something goes off. Then they all come hunting,
+ *  knowing where everyone of the squad is. Once only; nothing on any other mission. */
+export function raiseAlarm(battle: Battle): GameEvent[] {
+  const { mission } = battle.game;
+  if (mission.kind !== 'infiltration' || mission.alarm || mission.outcome) return [];
+  mission.alarm = true;
+  for (const unit of mission.units) {
+    if (unit.faction !== 'hostile') continue;
+    unit.post = null;
+    unit.goal = null;
+  }
+  for (const unit of squadOf(mission)) mission.lastKnown[unit.id] = { x: unit.x, y: unit.y, z: unit.z, turn: mission.turn };
+  return [{ type: 'alarm' }];
 }
 
 /** Does one unit see another, to react to it or push at it with the psi lens? With a clear line to it; or, for one of

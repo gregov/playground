@@ -2,7 +2,7 @@
  * a barn, a fenced field and a raised bank; forest, jungle, desert, snow, mountains), with the landing
  * zone to the south and somewhere to the north the craft that came down or landed. A terror site is a
  * town. Underground there are two more: one of their outposts, and the unit's own base, built from its
- * plan. Same seed, same site. Each one is lit for the night by its lamps, landing lights and consoles. */
+ * plan; and one of their outposts is hidden in a town, behind a shop front. Same seed, same site. Each one is lit for the night by its lamps, landing lights and consoles. */
 
 import type { Dir, Facility, IntruderKind, MapState } from '../state/types.ts';
 import { type Rng, hash2, makeRng } from '../state/rng.ts';
@@ -27,6 +27,8 @@ export interface Site {
   civilians: Cell[];
   /** Is the power source still in one piece? A crash can break it. */
   core: boolean;
+  /** Where their patrols set out from and come back to: only an outpost hidden in a town has them. */
+  patrols: Cell[];
 }
 
 /** What the ground is like where a site is. */
@@ -106,6 +108,7 @@ class Builder {
   readonly mustReach: Cell[] = [];
   readonly posts: Cell[] = [];
   readonly waypoints: Cell[] = [];
+  readonly patrols: Cell[] = [];
   readonly rng: Rng;
 
   constructor(rng: Rng) {
@@ -833,7 +836,7 @@ function finish(b: Builder, spawns: Cell[], options: SiteOptions): { site: Site;
   const civilians = b.civilians.filter(usable);
   light(b.map, options.night ?? false);
   const ok = allReachable(b.map, spawns[0]!, [...b.mustReach, ...waypoints, ...civilians]);
-  return { site: { map: b.map, spawns, facing: 0, posts: b.posts, waypoints, civilians, core: b.core }, ok };
+  return { site: { map: b.map, spawns, facing: 0, posts: b.posts, waypoints, civilians, core: b.core, patrols: b.patrols }, ok };
 }
 
 /** Marks what is lit: round every lamp, landing light and console, as far as each one reaches, on its own level. */
@@ -1100,6 +1103,119 @@ function outpost(seed: number, night: boolean): { site: Site; ok: boolean } {
   // the guards nearest the power source come first
   b.posts.sort((p, q) => Math.abs(p.y - 5) + Math.abs(p.x - 15) - (Math.abs(q.y - 5) + Math.abs(q.x - 15)));
   return finish(b, spawns, { night });
+}
+
+/* ---------- an outpost behind a shop front ---------- */
+
+/** One of their outposts, hidden in a town: three rooms behind a row of shops, and one of the shops a front, with a
+ *  hatch in its back wall. Outside, a street with its lamps, its cars and its people; across it, a park with the landing
+ *  zone. Their patrols go out through the shop and come back the same way: that is how it is found. Always at night. */
+export function infiltrationSite(seed: number): Site {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const { site, ok } = infiltration((seed + attempt * 7919) >>> 0);
+    if (ok || attempt === 19) return site;
+  }
+  throw new Error('unreachable');
+}
+
+function infiltration(seed: number): { site: Site; ok: boolean } {
+  const rng = makeRng(seed);
+  const b = new Builder(rng);
+  b.terrain = 'town';
+  ground(b, seed);
+
+  // the outpost: rows 1 to 10, cut into three rooms, under a roof; from outside, a building with no windows
+  const cuts = [rng.int(9, 11), rng.int(19, 21)] as const;
+  const room = (x: number): number => (x < cuts[0] ? 0 : x < cuts[1] ? 1 : 2);
+  const zone = (x: number, y: number): number => (x >= 1 && x <= 28 && y >= 1 && y <= 10 ? 1 + room(x) : 0);
+  for (let y = 1; y <= 10; y++) {
+    for (let x = 1; x <= 28; x++) {
+      b.floor(x, y, 0, F.Hull);
+      b.floor(x, y, 1, F.Roof);
+    }
+  }
+  b.reserve(0, 0, SITE_W, 11);
+  const doors = new Set([`${cuts[0]},${rng.int(3, 8)},W`, `${cuts[1]},${rng.int(3, 8)},W`]);
+  wallUp(b, zone, W.Hull, doors, W.HullDoor);
+  for (let x = 1; x <= 28; x++) {
+    b.edge(x, 1, 0, 0, W.Plaster);
+    b.edge(x, 10, 0, 4, W.Plaster);
+  }
+  for (let y = 1; y <= 10; y++) {
+    b.edge(1, y, 0, 6, W.Plaster);
+    b.edge(28, y, 0, 2, W.Plaster);
+  }
+
+  // the shops in front of it, the alleys between them, and which shop is theirs
+  const shops = [1, 8, 16, 23];
+  const front = rng.int(0, 3);
+  for (const [n, x0] of shops.entries()) {
+    shop(b, { x: x0, y: 11, w: 6, h: 6 });
+    if (n === front) b.civilians.pop(); // nobody minds their shop
+  }
+  for (const x of [0, 7, 14, 15, 22, 29]) {
+    for (let y = 11; y <= 16; y++) b.floor(x, y, 0, F.Paving);
+    b.reserve(x, 11, 1, 6);
+    if (x > 0 && x < 29 && rng.chance(0.6)) b.obj(x, rng.int(11, 13), 0, rng.pick([O.Crate, O.Barrel]));
+  }
+  const hatch = shops[front]! + rng.int(2, 4);
+  b.edge(hatch, 11, 0, 0, W.HullDoor);
+  for (const [x, y] of [[hatch, 11], [hatch, 12], [hatch + 1, 12], [hatch, 10]] as const) b.obj(x, y, 0, O.None);
+  b.patrols.push({ x: hatch, y: 12, z: 0 }, { x: hatch + 1, y: 12, z: 0 });
+
+  // the control room is the one furthest from the hatch: the power source, and consoles round it
+  const centres = [(1 + cuts[0] - 1) >> 1, (cuts[0] + cuts[1] - 1) >> 1, (cuts[1] + 28) >> 1];
+  const far = [0, 1, 2].sort((p, q) => Math.abs(centres[q]! - hatch) - Math.abs(centres[p]! - hatch))[0]!;
+  const cx = centres[far]!;
+  b.obj(cx, 4, 0, O.Core);
+  for (const [dx, dy] of [[-3, 2], [3, 2], [-3, 7], [3, 7], [0, 8]] as const) b.obj(cx + dx, dy, 0, O.Console);
+  b.posts.push({ x: cx - 1, y: 5, z: 0 }, { x: cx + 2, y: 6, z: 0 });
+  b.mustReach.push({ x: cx, y: 6, z: 0 });
+  // the other rooms: machines and stores along the north wall, a console, and a guard
+  for (const n of [0, 1, 2]) {
+    if (n === far) continue;
+    const lo = n === 0 ? 1 : cuts[n - 1]!;
+    const hi = n === 2 ? 28 : cuts[n]! - 1;
+    for (let x = lo + 1; x < hi; x++) if (rng.chance(0.45)) b.obj(x, 1, 0, rng.pick([O.Machine, O.Crate, O.Crate, O.Barrel]));
+    b.obj(lo + 1, rng.int(4, 6), 0, O.Console);
+    b.posts.push({ x: centres[n]!, y: rng.int(4, 7), z: 0 });
+    b.mustReach.push({ x: centres[n]!, y: 8, z: 0 });
+  }
+
+  // the street: pavements either side of the road, lamps, a few cars
+  for (let x = 0; x < SITE_W; x++) {
+    b.floor(x, 17, 0, F.Paving);
+    b.floor(x, 18, 0, F.Road);
+    b.floor(x, 19, 0, F.Road);
+    b.floor(x, 20, 0, F.Paving);
+  }
+  b.reserve(0, 17, SITE_W, 4);
+  for (const x of [4, 12, 20, 27]) b.obj(x, 17, 0, O.Lamp);
+  for (let n = rng.int(2, 3); n > 0; n--) {
+    const x = rng.int(1, SITE_W - 2);
+    const y = rng.int(18, 19);
+    if (b.objAt(x, y, 0) === O.None) b.obj(x, y, 0, O.Car);
+  }
+  // the park across it: the transport is down in the dark at its far end, with no lights on the mat; low walls and
+  // hedges along the park's edge
+  const x0 = rng.int(8, 18);
+  b.reserve(x0, 25, 6, 5, 1);
+  for (let y = 25; y < SITE_H; y++) for (let x = x0; x < x0 + 6; x++) b.floor(x, y, 0, F.Pad);
+  const spawns: Cell[] = [];
+  for (let y = 29; y >= 27; y--) for (const dx of [1, 2, 3, 4]) spawns.push({ x: x0 + dx, y, z: 0 });
+  const path = [x0 + 1, x0 + 2];
+  for (const x of [1, 9, 17, 25]) b.obj(x, 20, 0, O.Lamp);
+  hedgerows(b, new Array<number>(SITE_W).fill(21), path);
+  vegetation(b, spawns);
+
+  // people: on the pavements, in the park, in the alleys
+  for (let n = 0; n < 5; n++) b.civilians.push({ x: rng.int(1, SITE_W - 2), y: rng.pick([17, 20]), z: 0 });
+  for (let n = 0; n < 2; n++) b.civilians.push({ x: rng.int(2, SITE_W - 3), y: rng.int(22, 27), z: 0 });
+  b.civilians.push({ x: rng.pick([7, 14, 22]), y: rng.int(14, 16), z: 0 });
+  // where a patrol walks to before it turns for home: along the shops' side of the street, and into the alleys
+  for (const c of [{ x: 2, y: 17 }, { x: 11, y: 17 }, { x: 19, y: 17 }, { x: 27, y: 17 }, { x: rng.pick([7, 22]), y: 15 }]) b.waypoints.push({ ...c, z: 0 });
+  b.mustReach.push(...b.patrols);
+  return finish(b, spawns, { night: true });
 }
 
 /* ---------- the unit's own base ---------- */

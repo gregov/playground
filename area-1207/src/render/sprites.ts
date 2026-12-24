@@ -3,7 +3,7 @@
  * Each function paints one thing into a Pix, in pixels relative to its cell's top corner. */
 
 import type { CivilianType } from './civilians.ts';
-import type { Dir, Figure, ItemKind, UnitKind } from '../state/types.ts';
+import type { Dir, Figure, ItemKind, Unit, UnitKind } from '../state/types.ts';
 import { GEAR } from '../engine/items.ts';
 import { makeRng } from '../state/rng.ts';
 import { F, O, W } from '../engine/tiles.ts';
@@ -1335,6 +1335,9 @@ export interface Atlas {
   platform(kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite;
   /** What lies on the ground when a unit falls: one or more poses, picked by the unit. */
   corpses: Record<UnitKind, Sprite[]>;
+  /** The poses of one who has fallen: their kind's, or, where the art has them, a townsperson's of their own kind and in
+   *  their own clothes, an investigator's in a suit. */
+  fallen(unit: Unit): Sprite[];
   /** A dark line for the far edges of raised ground, so that a bank stands out from the grass behind it. */
   ledge: Sprite[];
   /** The markers drawn over the site, at `res` of their pixels to one of the game's: the renderer asks for them at
@@ -1515,6 +1518,9 @@ export function buildAtlas(): Atlas {
     hostile,
     civilian,
     corpses: { operative: [corpse('operative')], skitter: [corpse('skitter')], warder: [corpse('warder')], drifter: [corpse('drifter')], civilian: [corpse('civilian')], platform: [corpse('platform')] },
+    fallen(unit: Unit): Sprite[] {
+      return this.corpses[unit.kind];
+    },
     platform: (kind: 'cannon' | 'rockets', facing: Dir, frame: number): Sprite => {
       const key = (kind === 'cannon' ? 0 : 1) * 24 + facing * 3 + frame;
       let sprite = machines.get(key);
