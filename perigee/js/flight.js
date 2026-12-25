@@ -198,7 +198,7 @@ function physicsStep(v, dt, t) {
     if (sp > 0.01) force = add(force, mul(vAir, -q * cda / sp));
     if (sp > 1) chuteSwing(v, mp, q, vAir, dt, t);
     heatStep(v, dt, A.rho, sp, vAir);
-    chuteStep(v, dt, sp, A.rho);
+    chuteStep(v, dt, sp, A.rho, dot(vAir, norm(v.r)) < -1);   // armed chutes wait for the fall: never on the pad or the way up
     // aerodynamic turning: fins keep the nose into the wind, a shield-first capsule keeps its shield there
     if (sp > 1) aeroTorque(v, mp, q, vAir, dt);
     // unfolded arrays break in strong wind
@@ -294,11 +294,11 @@ function chuteSwing(v, mp, q, vAir, dt, t) {
   v.omega += (rate - v.omega) * (1 - Math.exp(-dt * 4 * k));
 }
 
-function chuteStep(v, dt, sp, rho) {
+function chuteStep(v, dt, sp, rho, falling) {
   for (const p of v.parts) {
     const d = partDef(p.id);
     if (!d.chute) continue;
-    if (p.chute === 'armed' && rho > CHUTE_RHO && sp < d.chute.safe) { p.chute = 'open'; p.chuteT = 0; flash('Parachute open.'); }
+    if (p.chute === 'armed' && falling && rho > CHUTE_RHO && sp < d.chute.safe) { p.chute = 'open'; p.chuteT = 0; flash('Parachute open.'); }
     if (p.chute === 'open') {
       p.chuteT = (p.chuteT || 0) + dt;
       if (p.full) p.fullT = (p.fullT || 0) + dt;
@@ -535,7 +535,7 @@ function stage(v, t) {
   for (const i of st.ignite) { v.parts[i].lit = true; }
   if (st.ignite.length && v.throttle === 0 && st.ignite.some((i) => !partDef(v.parts[i].id).engine.solid)) v.throttle = 1;
   for (const i of st.chutes) v.parts[i].chute = 'armed';
-  if (st.chutes.length) flash('Parachutes armed: they open below 250 m/s, in the thick air under about 12 km.');
+  if (st.chutes.length) flash('Parachutes armed: they open when falling below 250 m/s, in the thick air under about 12 km.');
   // each cut renumbers the parts: mark the decouplers first, then find each again
   st.decouple.forEach((i, k) => { v.parts[i].cutNow = k + 1; });
   for (let k = 1; k <= st.decouple.length; k++) {
