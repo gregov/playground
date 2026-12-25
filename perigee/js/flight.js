@@ -594,7 +594,7 @@ function separate(v, i, t, push) {
 // a fairing comes off in two halves, thrown out sideways; returns v
 function dropFairing(v, i, t) {
   const F = v.parts[i], sh = fairingCover(v.parts).shells.get(i);
-  const mpOld = massProps(v);
+  const mpOld = massProps(v), r0 = v.r;     // the halves are placed from where the whole craft was
   v.parts = splitParts(v.parts, i)[0];
   const mpNew = massProps(v);
   v.r = add(v.r, toWorld(v, mpNew.cx - mpOld.cx, mpNew.cy - mpOld.cy));
@@ -604,7 +604,7 @@ function dropFairing(v, i, t) {
       w: sh.w / 2, h, nose: partH(F), m: partDef(F.id).mass / 2 };
     const at = toWorld(v, F.x + side * sh.w / 4 - mpOld.cx, sh.lo + h / 2 - mpOld.cy);
     debris.push({ id: 'v' + nextVesselId++, name: v.name, parts: [half], body: v.body, heading: v.heading, omega: -side * 0.5,
-      throttle: 0, nodes: [], data: [], temp: v.temp, kind: 'craft', r: add(v.r, at), v: add(v.v, toWorld(v, side * 3, 0)), life: 40 });
+      throttle: 0, nodes: [], data: [], temp: v.temp, kind: 'craft', r: add(r0, at), v: add(v.v, toWorld(v, side * 3, 0)), life: 40 });
   }
   v.orbit = null;
   if (v.landed) syncState(v, t);
