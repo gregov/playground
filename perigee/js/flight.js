@@ -189,18 +189,22 @@ function physicsStep(v, dt, t) {
     const q = 0.5 * A.rho * sp * sp;
     v.q = q;
     let cda = 0;
-    for (const p of v.parts) {
+    const cover = fairingCover(v.parts);
+    v.parts.forEach((p, i) => {
+      if (cover.covered.has(i)) return;     // under a fairing: its shell takes the air
       const d = partDef(p.id);
+      // a fairing's drag grows with its shell's face
+      if (cover.shells.has(i)) { cda += d.drag * (cover.shells.get(i).w / partW(p)) ** 2; return; }
       cda += d.drag != null ? d.drag : 0.08;
       if (d.chute && p.chute === 'open') cda += chuteArea(v, p, d, t);
       if (d.shield) cda += 0.9;
-    }
+    });
     if (sp > 0.01) force = add(force, mul(vAir, -q * cda / sp));
     if (sp > 1) chuteSwing(v, mp, q, vAir, dt, t);
-    heatStep(v, dt, A.rho, sp, vAir);
-    chuteStep(v, dt, sp, A.rho, dot(vAir, norm(v.r)) < -1);   // armed chutes wait for the fall: never on the pad or the way up
+    heatStep(v, dt, A.rho, sp, vAir, cover);
+    chuteStep(v, dt, sp, A.rho, dot(vAir, norm(v.r)) < -1, cover);   // armed chutes wait for the fall: never on the pad or the way up
     // aerodynamic turning: fins keep the nose into the wind, a shield-first capsule keeps its shield there
-    if (sp > 1) aeroTorque(v, mp, q, vAir, dt);
+    if (sp > 1) aeroTorque(v, mp, q, vAir, dt, cover);
     // unfolded arrays break in strong wind
     for (const p of v.parts) if (partDef(p.id).deploy && p.deployed && q > 3000 && !partDef(p.id).drill) {
       p.deployed = false; p.broken = true; flash(partDef(p.id).name + ' torn off by the wind.');
@@ -218,13 +222,13 @@ function physicsStep(v, dt, t) {
   groundContact(v, mp, t);
 }
 
-function aeroTorque(v, mp, q, vAir, dt) {
+function aeroTorque(v, mp, q, vAir, dt, cover) {
   const ext = extents(v, mp);
   const L = (ext.hi - ext.lo) / 2;
   const area = Math.PI * Math.max(...v.parts.map((p) => footprint(p)[0])) ** 2 / 4;
   const fins = v.parts.filter((p) => partDef(p.id).fins).length;
   const bottom = v.parts.reduce((a, p) => (p.y < a.y ? p : a), v.parts[0]);
-  const capsuleOnly = partDef(bottom.id).shield && !v.parts.some((p) => partDef(p.id).engine);
+  const capsuleOnly = partDef(bottom.id).shield && !cover.covered.has(v.parts.indexOf(bottom)) && !v.parts.some((p) => partDef(p.id).engine);
   let aoa = wrapPi(v.heading - angleOf(vAir));
   let k;
   if (capsuleOnly) { aoa = wrapPi(aoa - Math.PI); k = 0.6; }
@@ -234,15 +238,18 @@ function aeroTorque(v, mp, q, vAir, dt) {
   v.omega *= Math.exp(-dt * Math.min(2, q / 20000));     // air damps the spin
 }
 
-function heatStep(v, dt, rho, sp, vAir) {
+function heatStep(v, dt, rho, sp, vAir, cover) {
   const qf = KHEAT * Math.sqrt(rho / 0.5) * sp ** 3;       // W/m2 at the leading part
   v.heatFlux = qf;
   const aoa = Math.abs(wrapPi(v.heading - angleOf(vAir)));  // 0 nose first, pi tail first
   const tailFirst = aoa > Math.PI * 3 / 4;
   const sorted = [...v.parts].sort((a, b) => a.y - b.y);
-  const lead = tailFirst ? sorted[0] : aoa < Math.PI / 4 ? sorted[sorted.length - 1] : null;
+  let lead = tailFirst ? sorted[0] : aoa < Math.PI / 4 ? sorted[sorted.length - 1] : null;
+  // a part under a fairing is out of the heat: the shell takes it, over its whole width
+  if (lead && cover.covered.has(v.parts.indexOf(lead))) lead = v.parts[cover.covered.get(v.parts.indexOf(lead))];
   const leadDef = lead ? partDef(lead.id) : null;
-  const area = Math.PI * (lead ? partW(lead) : 1.25) ** 2 / 4;
+  const shell = lead && cover.shells.get(v.parts.indexOf(lead));
+  const area = Math.PI * (shell ? shell.w : lead ? partW(lead) : 1.25) ** 2 / 4;
   let heat = qf * area * 0.5;
   if (leadDef && leadDef.shield && lead.res.ablator > 0) {
     const taken = heat * 0.92;
@@ -254,7 +261,7 @@ function heatStep(v, dt, rho, sp, vAir) {
   const T = v.temp || 290;
   const cool = 0.8 * SIGMA * 4 * (T ** 4 - 290 ** 4);
   v.temp = T + (heat - cool) * dt / C;
-  const limit = lead ? (leadDef.maxTemp || PART_TEMP) : Math.min(...v.parts.map((p) => partDef(p.id).maxTemp || PART_TEMP));
+  const limit = lead ? (leadDef.maxTemp || PART_TEMP) : Math.min(...v.parts.filter((p, i) => !cover.covered.has(i)).map((p) => partDef(p.id).maxTemp || PART_TEMP));
   v.tempLimit = limit;
   if (v.temp > limit) destroyVessel(v, v.name + ' burned up on the way down.', true);
 }
@@ -294,10 +301,10 @@ function chuteSwing(v, mp, q, vAir, dt, t) {
   v.omega += (rate - v.omega) * (1 - Math.exp(-dt * 4 * k));
 }
 
-function chuteStep(v, dt, sp, rho, falling) {
-  for (const p of v.parts) {
+function chuteStep(v, dt, sp, rho, falling, cover) {
+  for (const [i, p] of v.parts.entries()) {
     const d = partDef(p.id);
-    if (!d.chute) continue;
+    if (!d.chute || cover.covered.has(i)) continue;     // a parachute under a fairing waits for it to go
     if (p.chute === 'armed' && falling && rho > CHUTE_RHO && sp < d.chute.safe) { p.chute = 'open'; p.chuteT = 0; flash('Parachute open.'); }
     if (p.chute === 'open') {
       p.chuteT = (p.chuteT || 0) + dt;
@@ -450,9 +457,10 @@ function systemsStep(v, dt, t) {
   const shadow = inShadow(b, v.r, t);
   const sun = sunDir(t);
   let gen = 0, use = 0;
-  for (const p of v.parts) {
+  const cover = fairingCover(v.parts);
+  for (const [i, p] of v.parts.entries()) {
     const d = partDef(p.id);
-    if (d.solar && !shadow && !p.broken) {
+    if (d.solar && !shadow && !p.broken && !cover.covered.has(i)) {
       if (d.fixed) {
         // a flat panel faces sideways, away from the part it sits on
         const n = norm(toWorld(v, p.flip ? -1 : 1, 0));
@@ -547,6 +555,7 @@ function stage(v, t) {
 
 // cut part i (and what hangs from it) away from craft v; returns v
 function separate(v, i, t, push) {
+  if (partDef(v.parts[i].id).fairing) return dropFairing(v, i, t);
   const mpOld = massProps(v);
   const p = v.parts[i];
   const [kept, cut] = splitParts(v.parts, i);
@@ -579,6 +588,27 @@ function separate(v, i, t, push) {
     debris.push({ ...other, life: 40 });
   }
   if (v.landed) syncState(v, t);
+  return v;
+}
+
+// a fairing comes off in two halves, thrown out sideways; returns v
+function dropFairing(v, i, t) {
+  const F = v.parts[i], sh = fairingCover(v.parts).shells.get(i);
+  const mpOld = massProps(v);
+  v.parts = splitParts(v.parts, i)[0];
+  const mpNew = massProps(v);
+  v.r = add(v.r, toWorld(v, mpNew.cx - mpOld.cx, mpNew.cy - mpOld.cy));
+  const h = F.y + partH(F) / 2 - sh.lo;
+  for (const side of [-1, 1]) {
+    const half = { id: F.id, x: 0, y: 0, rot: 0, flip: side > 0, parent: -1, node: null, res: {}, half: side,
+      w: sh.w / 2, h, nose: partH(F), m: partDef(F.id).mass / 2 };
+    const at = toWorld(v, F.x + side * sh.w / 4 - mpOld.cx, sh.lo + h / 2 - mpOld.cy);
+    debris.push({ id: 'v' + nextVesselId++, name: v.name, parts: [half], body: v.body, heading: v.heading, omega: -side * 0.5,
+      throttle: 0, nodes: [], data: [], temp: v.temp, kind: 'craft', r: add(v.r, at), v: add(v.v, toWorld(v, side * 3, 0)), life: 40 });
+  }
+  v.orbit = null;
+  if (v.landed) syncState(v, t);
+  flash('Fairing dropped.');
   return v;
 }
 

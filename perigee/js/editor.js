@@ -114,7 +114,7 @@ const edToScreen = (V, x, y) => [V.ox + x * V.s, V.oy - y * V.s];
 function edNodes(held) {
   const d = partDef(held);
   const out = [];
-  if (!ed.parts.length) return [{ parent: -1, node: null, x: 0, y: 0 }];
+  if (!ed.parts.length) return d.fairing ? [] : [{ parent: -1, node: null, x: 0, y: 0 }];
   const kids = childrenOf(ed.parts);
   ed.parts.forEach((q, i) => {
     const qd = partDef(q.id);
@@ -123,6 +123,9 @@ function edNodes(held) {
       (node === 'bottom' && q.node === 'top') || (node === 'top' && q.node === 'bottom');
     // a docking port's face stays free; only a port that starts the craft takes a part on its back
     const stackOk = !qd.port || q.parent < 0;
+    // a fairing goes only on top, and nothing goes on a fairing
+    if (qd.fairing) return;
+    if (d.fairing) { if (!taken('top') && !qd.port) out.push({ parent: i, node: 'top', x: q.x, y: q.y + h / 2 }); return; }
     if (d.attach !== 'side' && stackOk) {
       if (!taken('bottom')) out.push({ parent: i, node: 'bottom', x: q.x, y: q.y - h / 2 });
       if (!taken('top') && !qd.port) out.push({ parent: i, node: 'top', x: q.x, y: q.y + h / 2 });
@@ -273,6 +276,7 @@ function drawEditor() {
   const mp = ed.parts.length ? massProps({ parts: ed.parts }) : null;
   ed.parts.forEach((p, i) => drawPart(c, p, V.s, {
     hilite: i === ed.sel ? '#ffd34d' : i === ed.hoverPart && !ed.held ? 'rgba(255,255,255,0.4)' : null }));
+  drawShells(c, ed.parts, V.s, true);
   // the ghost of the part about to go on
   if (ed.held && ed.hover) {
     const tmp = ed.parts.map((p) => ({ ...p }));
@@ -306,7 +310,7 @@ function drawEditor() {
     for (const [i, n] of num) {
       const p = ed.parts[i], [w] = footprint(p);
       const x = (p.x + (p.x < -0.01 ? -1 : 1) * (w / 2) ) * V.s + (p.x < -0.01 ? -12 : 12), y = -p.y * V.s;
-      c.fillStyle = partDef(p.id).decoupler ? '#e3b23c' : '#ff7b3a';
+      c.fillStyle = partDef(p.id).decoupler || partDef(p.id).fairing ? '#e3b23c' : '#ff7b3a';
       c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
       c.fillStyle = '#111'; c.fillText(String(n), x, y + 4);
     }

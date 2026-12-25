@@ -403,7 +403,9 @@ function autoStage(v, t) {
   const anyLive = litEngines(v).some((i) => !dry.includes(i));
   if (!dry.length && anyLive) return;
   const drops = st.decouple.some((d) => subtree(v.parts, d).some((j) => dry.includes(j)));
-  if (drops || (st.ignite.length && !anyLive)) { stage(v, t); v.lastAutoStage = t; flash('Flight computer: staging.'); }
+  // a fairing comes off when the stage under it runs dry, just before that stage is dropped
+  const fairingOnly = !st.ignite.length && st.decouple.every((d) => partDef(v.parts[d].id).fairing);
+  if (drops || (st.ignite.length && !anyLive) || (fairingOnly && dry.length)) { stage(v, t); v.lastAutoStage = t; flash('Flight computer: staging.'); }
 }
 
 // one tick of the running program: sets heading (returned) and throttle; null heading means "leave it"

@@ -30,6 +30,9 @@ const PARTS = [
   // ---- structure and aerodynamics ----
   { id: 'cone', name: 'Nose cone', cat: 'Structure', tier: 0, cost: 120, mass: 0.04, w: 1.25, h: 1.5, attach: 'stack', side: false,
     drag: 0.05, nose: true, desc: 'Cuts drag on a stack.' },
+  { id: 'fairing', name: 'Fairing', cat: 'Structure', tier: 0, cost: 400, mass: 0.15, w: 1.25, h: 1.5, attach: 'stack', side: false,
+    drag: 0.05, fairing: true,
+    desc: 'Goes on top: one smooth shell over everything down to the first decoupler, heat shield included. While on, it takes the drag and the heat, and the parachutes and panels inside stay shut. Dropped on its own stage, in two halves.' },
   { id: 'dec', name: 'Stack decoupler', cat: 'Structure', tier: 0, cost: 220, mass: 0.05, w: 1.25, h: 0.25, attach: 'stack', side: false,
     decoupler: true, desc: 'Drops what is below it when staged.' },
   { id: 'dec2', name: 'Wide decoupler', cat: 'Structure', tier: 1, cost: 450, mass: 0.15, w: 2.5, h: 0.3, attach: 'stack', side: false,

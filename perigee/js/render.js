@@ -92,6 +92,15 @@ function shapePart(c, p, d, w, h, s) {
     if (d.dead || d.payload) { c.fillStyle = '#2a4b7c'; c.fillRect(-w * 1.1, -h * 0.1, w * 0.55, h * 0.2); c.fillRect(w * 0.55, -h * 0.1, w * 0.55, h * 0.2); }
     return;
   }
+  if (d.fairing) {
+    // a dropped half: the left one, mirrored for the right (its nose, p.nose metres tall, curves to the seam on the right)
+    const nh = (p.nose || partH(p)) * s;
+    c.beginPath();
+    if (p.half) { c.moveTo(-w / 2, h / 2); c.lineTo(-w / 2, -h / 2 + nh); c.quadraticCurveTo(-w / 2, -h / 2 + nh * 0.45, w / 2, -h / 2); c.lineTo(w / 2, h / 2); }
+    else { c.moveTo(-w / 2, h / 2); c.quadraticCurveTo(-w / 2, -h * 0.05, 0, -h / 2); c.quadraticCurveTo(w / 2, -h * 0.05, w / 2, h / 2); }
+    c.closePath(); c.fillStyle = '#eeeeea'; c.fill(); c.stroke();
+    return;
+  }
   if (d.nose) { c.beginPath(); c.moveTo(0, -h / 2); c.quadraticCurveTo(w / 2, -h * 0.1, w / 2, h / 2); c.lineTo(-w / 2, h / 2); c.quadraticCurveTo(-w / 2, -h * 0.1, 0, -h / 2); c.fillStyle = '#e9e9e9'; c.fill(); c.stroke(); return; }
   if (d.decoupler) {
     rect(-w / 2, -h / 2, w, h, '#2d2f33');
@@ -199,9 +208,37 @@ function drawVessel(c, v, s, opts) {
   c.translate(-mp.cx * s, mp.cy * s);
   // parachute canopies first, behind
   for (const p of v.parts) if (partDef(p.id).chute && p.chute === 'open') drawCanopy(c, p, s, v);
-  for (const p of v.parts) drawPart(c, p, s, opts && opts.hilite && opts.hilite(p));
+  // parts under a fairing are hidden by its shell
+  const cover = fairingCover(v.parts);
+  v.parts.forEach((p, i) => { if (!cover.covered.has(i) && !cover.shells.has(i)) drawPart(c, p, s, opts && opts.hilite && opts.hilite(p)); });
+  drawShells(c, v.parts, s, false, cover);
   for (const p of v.parts) if (p.flame > 0) drawFlame(c, p, s, v);
   c.restore();
+}
+
+// a fairing's shell: one white skin from the foot of its section up to its own nose. In the assembly hall it is drawn
+// see-through, so the parts inside still show.
+function drawShells(c, parts, s, ghost, cover) {
+  for (const [f, sh] of (cover || fairingCover(parts)).shells) {
+    const F = parts[f], hw = sh.w / 2 * s, x = F.x * s;
+    const tip = -(F.y + partH(F) / 2) * s, shoulder = -(F.y - partH(F) / 2) * s, foot = -sh.lo * s;
+    c.save();
+    c.beginPath();
+    c.moveTo(x - hw, foot); c.lineTo(x - hw, shoulder);
+    c.quadraticCurveTo(x - hw, lerp(shoulder, tip, 0.55), x, tip);
+    c.quadraticCurveTo(x + hw, lerp(shoulder, tip, 0.55), x + hw, shoulder);
+    c.lineTo(x + hw, foot); c.closePath();
+    c.lineWidth = Math.max(1, s * 0.03); c.strokeStyle = '#2a2d33';
+    if (ghost) { c.fillStyle = 'rgba(240,240,236,0.25)'; c.fill(); c.setLineDash([6, 4]); c.stroke(); }
+    else {
+      const g = c.createLinearGradient(x - hw, 0, x + hw, 0);
+      g.addColorStop(0, '#b9bcc0'); g.addColorStop(0.45, '#f4f4f0'); g.addColorStop(1, '#a9acb1');
+      c.fillStyle = g; c.fill(); c.stroke();
+      // the seam where the halves part
+      c.beginPath(); c.moveTo(x, tip + s * 0.1); c.lineTo(x, foot); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.stroke();
+    }
+    c.restore();
+  }
 }
 
 // the canopy trails up the airflow from where it is tied on (straight up the part when there is no wind)

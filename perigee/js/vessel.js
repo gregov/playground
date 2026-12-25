@@ -107,11 +107,37 @@ function sectionsOf(parts) {
   });
 }
 
+/* A fairing sits on top of the stack and shelters its whole section, down to the first decoupler: the parts under its
+ * shell feel no air and no heat, and their parachutes and panels stay shut until it is dropped.
+ * covered: sheltered part -> its fairing; shells: fairing -> { lo, w }, the shell's foot and width in craft metres. */
+function fairingCover(parts) {
+  const covered = new Map(), shells = new Map();
+  const fairings = parts.map((p, i) => i).filter((i) => partDef(parts[i].id).fairing && !parts[i].spent && !parts[i].half);
+  if (!fairings.length) return { covered, shells };
+  const sec = sectionsOf(parts);
+  for (const f of fairings) {
+    const F = parts[f];
+    let lo = F.y - partH(F) / 2, w = partW(F);
+    parts.forEach((p, i) => {
+      if (i === f || sec[i] !== sec[f] || p.spent) return;
+      covered.set(i, f);
+      const [pw, ph] = footprint(p);
+      lo = Math.min(lo, p.y - ph / 2);
+      w = Math.max(w, 2 * (Math.abs(p.x - F.x) + pw / 2) + 0.1);
+    });
+    shells.set(f, { lo, w });
+  }
+  return { covered, shells };
+}
+
 /* The stages still to come, first first: each { ignite: [...], decouple: [...], chutes: [] }. Parachutes are not a
- * stage: they are armed on their own (C, or their button).
+ * stage: they are armed on their own (C, or their button). A fairing is dropped on a stage of its own, just before its
+ * section lets go of the stage below (or after its section's engines light, when nothing hangs below).
  * Worked out from the tree each time, so docking and undocking need no bookkeeping. */
 function stagesOf(v) {
   const parts = v.parts, sec = sectionsOf(parts);
+  const fairings = (S) => parts.map((p, i) => i).filter((i) => sec[i] === S && partDef(parts[i].id).fairing && !parts[i].spent && !parts[i].half)
+    .map((f) => ({ ignite: [], decouple: [f], chutes: [] }));
   const engines = (S) => parts.map((p, i) => i).filter((i) => sec[i] === S && partDef(parts[i].id).engine && !parts[i].lit);
   const childSecs = (S, kind) => parts.map((p, i) => i).filter((i) => {
     const p = parts[i];
@@ -129,14 +155,15 @@ function stagesOf(v) {
     for (const R of radial) ign.push(...engines(R));
     if (below.length) {
       for (const b of below) out = out.concat(seq(b));
+      out.push(...fairings(S));
       out.push({ ignite: ign, decouple: below, chutes: [] });
-    } else out.push({ ignite: ign, decouple: [], chutes: [] });
+    } else out.push({ ignite: ign, decouple: [], chutes: [] }, ...fairings(S));
     if (radial.length) out.push({ ignite: [], decouple: radial, chutes: [] });
     return out;
   };
   let stages = seq(-1);
   const payloads = childSecs(-1, 'payload');
-  for (const P of payloads) stages.push({ ignite: engines(P), decouple: [P], chutes: [] });
+  for (const P of payloads) stages.push(...fairings(P), { ignite: engines(P), decouple: [P], chutes: [] });
   return stages.filter((s) => s.ignite.length || s.decouple.length || s.chutes.length);
 }
 
@@ -155,6 +182,7 @@ function stageWords(parts, st, earlier) {
   if (st.decouple.length) {
     // each dropped section by its engines, or by its heaviest part
     const labels = st.decouple.map((d) => {
+      if (partDef(parts[d].id).fairing) return 'fairing';
       const sub = subtree(parts, d).filter((j) => j !== d && !gone.has(j));
       const eng = sub.filter((j) => partDef(parts[j].id).engine);
       if (eng.length) return [...new Set(eng.map((j) => partDef(parts[j].id).name))].join(' + ');

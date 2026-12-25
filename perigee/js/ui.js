@@ -389,7 +389,8 @@ function doAct(act, el) {
 }
 
 function toggleParts(v, f, key) {
-  const list = v.parts.filter((p) => f(partDef(p.id)) && !p.broken);
+  const cover = fairingCover(v.parts);       // nothing unfolds under a fairing
+  const list = v.parts.filter((p, i) => f(partDef(p.id)) && !p.broken && !cover.covered.has(i));
   const on = !list.some((p) => p[key]);
   for (const p of list) p[key] = on;
 }
