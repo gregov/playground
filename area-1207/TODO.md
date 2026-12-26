@@ -279,3 +279,60 @@ Large items are marked **(big)**.
 - [x] **Escalation**: more kinds of intruder and of hostile as the months go by, bigger crews, and
       missions with a purpose (surveying, harvesting, terror, building a base, infiltrating a region,
       hunting for the unit's base).
+
+## Art: using what is drawn
+
+Survey of 2026-12-26: the sheets are all imported, but the large pictures show in one or two places only, and
+the moments that matter (a finding, a report, the end) are text. Easiest first.
+
+- [ ] **Research complete**: the project's `tech-large:` card (448 x 324) above the text in `showFinding`
+      (`ui/worldHud.ts`). Today only the Project panel and the archive show it.
+- [ ] **Mission report**: head portraits beside *Did not come back*, *Wounded* and *Promoted*; what was
+      recovered as `item-large:` pictures, the bodies and live ones as their `tech:` cards (`showReport`).
+- [ ] **The end of a campaign**: a memorial in `showEnd`, a head portrait in their colour for each operative
+      lost, with name, rank and kills; on a win, the survivors in front, whole (`portrait:body`).
+- [ ] **Title screen**: one of
+      - `public/cover.webp` behind the logo, or as a splash while the atlas loads. It is painted, not pixel
+        art, and its soldiers are in green, not the operatives' armour: check it sits well first.
+      - a parade under the logo: operatives, investigators and hostiles walking across, from their walk
+        cycles.
+- [ ] **An intro to a new campaign**: three or four panels with a line each (the crash, the radar, the
+      hangar, the squad) before the base is placed, drawn like the manual's figures (`npm run figures`), or
+      the figures in `docs/images/` themselves.
+- [ ] **Infiltration briefing**: the three sheets in `missions-experimental/` (infiltration, extraction,
+      outpost-breach) as cards before an infiltration mission, one per phase. Their words are painted in:
+      crop or redo them; bring them down from 2720 x 1530 (about 2 MB together); copy them into `assets/`,
+      as that folder is not tracked.
+- [ ] **Attract mode** (big): after a while idle on the title, a seeded town site with the camera panning,
+      townspeople walking and hostiles patrolling (`civilianTurn`, `hostileTurn` in `engine/ai.ts`). With the
+      squad playing too it needs a squad AI, which there is none of: how much of the hostiles' could serve
+      is not checked.
+- [ ] **Tips while waiting**: while a site is grown, a manual figure or an `item-large:` picture with a line
+      of advice.
+- [ ] **Leftover cells** (small, optional): the teal and amber glows of `cars-and-effects.webp` as a halo
+      for the logo or a beacon's pulse. The props' and nature's stairs and ramps, and
+      `assets/reference/aircraft/`, are not worth it.
+- [ ] **Native port**: whichever of these are done, in `playground-native/area` too (UI only: parity tests
+      unaffected).
+
+## Cutscenes
+
+Decided on 2026-12-26 (first written down for another game by mistake). In the game's own picture, with no new
+sheets: the camera or the globe moves, the game waits, and any key or click skips it. With `instant` on
+(`ui/game.ts`, the text mode and `npm run play`) they are left out. Best value first.
+
+- [ ] **A great discovery**: about 5 seconds before *Research complete*. The laboratory in the base's plan lights
+      up as the view closes in on it, then a card: the project's `tech-large:` picture, its name and what it
+      opens. Only for the projects that open a new stage (a new armour, weapon, craft or the way to the end), to
+      be chosen from `engine/tech.ts`; the others keep the dialog. Goes with *Research complete* above.
+- [ ] **A squad lost**: about 3 seconds before the report. The camera draws back from the last one to fall, the
+      ground going dark, with what brought them down over it, then the summary (`showSummary` in `ui/game.ts`).
+      Today the summary comes at once.
+- [ ] **A call**: about 3 seconds looking at the place when a town is attacked, an outpost is found or the base is
+      raided (`terror`, `outpostFound` and `baseAttack` in `ui/world.ts`). The globe goes there and closes in
+      (`glideTo` and `zoom` in `render/globe.ts`), with a card: the town, the hour, what is at stake. Today the
+      globe only turns to it, with a line in the log. Only the first time for each kind of event in a campaign, so
+      that it seldom interrupts: no option for it.
+- [ ] **Behind the title**: the camera drifting slowly over a town, by day or by night, in place of the turning
+      globe. Nobody moves, so no AI is needed: it is the first step of *Attract mode* above. The title must show
+      as soon as it does now: the globe first, the town once it is grown.
