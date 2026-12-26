@@ -25,6 +25,7 @@ is still to be redone.
 npm install
 npm run dev       # play at the address Vite prints
 npm test          # the rules, checked by Node's own test runner
+npm run play      # build, then play through every screen in headless Chromium: fails on the first error, leaves a picture of each
 npm run build     # type-check, then write the static site to dist/
 npm run preview   # serve dist/ locally
 npm run art       # after a change to the sheets in assets/sheets/: cut them again into src/art/, then build
@@ -38,7 +39,9 @@ browsers do not load script modules from `file://`.
 
 In the playground the folder is served as plain files, with no build step: the home page links to
 `dist/index.html`, and `index.html` here forwards to `dist/` when it finds it is not being run by Vite.
-So `dist/` is committed, and has to be rebuilt (`npm run build`) whenever the source changes. The
+So `dist/` is committed, and has to be rebuilt (`npm run build`) whenever the source changes. Do it last, on
+what goes to main, and leave it out of other branches: its file names change from build to
+build, so two branches would always clash. The
 "All games" buttons lead where `VITE_HOME_URL` in `.env.production` says; without it they are left out.
 
 Add `?seed=1207` to the address to get the same campaign, or the same skirmish, every time.

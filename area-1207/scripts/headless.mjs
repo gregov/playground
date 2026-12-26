@@ -46,12 +46,11 @@ function chromium() {
   return join(cache, shell, folder, os === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell');
 }
 
-/** Opens the page in headless Chromium, waits for it to finish, and returns everything it put on globalThis.out. */
-export async function run(html, { seconds = 120 } = {}) {
+/** Starts headless Chromium for `use`, which gets: `open(url)`; `evaluate(expression)`, its value, awaited; `errors`,
+ *  what the page threw so far; `send`, any call of the DevTools protocol; and `work`, a folder that goes with it. */
+export async function inBrowser(use) {
   const work = mkdtempSync(join(tmpdir(), 'area-1207-page-'));
   const profile = join(work, 'profile');
-  const file = join(work, 'page.html');
-  writeFileSync(file, html);
   const chrome = spawn(chromium(), ['--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   try {
     // Chromium picks a free port and writes it into the profile
@@ -73,6 +72,8 @@ export async function run(html, { seconds = 120 } = {}) {
         pending.delete(msg.id);
       } else if (msg.method === 'Runtime.exceptionThrown') {
         errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
+      } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {   // only after Log.enable
+        errors.push(`${msg.params.entry.text} ${msg.params.entry.url ?? ''}`);
       }
     });
     const send = (method, params = {}) => new Promise((r) => {
@@ -82,19 +83,12 @@ export async function run(html, { seconds = 120 } = {}) {
     });
     const evaluate = async (expression) =>
       (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
+    const open = (url) => send('Page.navigate', { url });
 
     await send('Runtime.enable');
-    await send('Page.navigate', { url: `file://${file}` });
-    for (let i = 0; i < seconds * 10 && !errors.length && !(await evaluate('globalThis.done === true')); i++) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    if (errors.length) throw new Error(`the page failed:\n${errors.join('\n')}`);
-    const keys = await evaluate('globalThis.out ? Object.keys(globalThis.out) : null');
-    if (!keys) throw new Error(`the page did not finish within ${seconds} seconds`);
-    const out = {};
-    for (const key of keys) out[key] = await evaluate(`globalThis.out[${JSON.stringify(key)}]`);
+    const result = await use({ open, evaluate, errors, send, work });
     ws.close();
-    return out;
+    return result;
   } finally {
     // wait for it to go: until it has, it is still writing into the profile that is about to be removed
     if (chrome.exitCode === null && chrome.signalCode === null) {
@@ -104,6 +98,24 @@ export async function run(html, { seconds = 120 } = {}) {
     }
     rmSync(work, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+/** Opens the page in headless Chromium, waits for it to finish, and returns everything it put on globalThis.out. */
+export function run(html, { seconds = 120 } = {}) {
+  return inBrowser(async ({ open, evaluate, errors, work }) => {
+    const file = join(work, 'page.html');
+    writeFileSync(file, html);
+    await open(`file://${file}`);
+    for (let i = 0; i < seconds * 10 && !errors.length && !(await evaluate('globalThis.done === true')); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    if (errors.length) throw new Error(`the page failed:\n${errors.join('\n')}`);
+    const keys = await evaluate('globalThis.out ? Object.keys(globalThis.out) : null');
+    if (!keys) throw new Error(`the page did not finish within ${seconds} seconds`);
+    const out = {};
+    for (const key of keys) out[key] = await evaluate(`globalThis.out[${JSON.stringify(key)}]`);
+    return out;
+  });
 }
 
 /** The bytes of a data URL. */
