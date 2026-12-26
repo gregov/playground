@@ -142,6 +142,7 @@ src/
   ui/
     app.ts                 the top: which screen is showing, saving and loading
     shell.ts               title screen, a new campaign's choices, the list of saves, the pause menu, the hidden developer menu
+    titleTown.ts           behind the title: the camera drifting over a town grown at random, by day or by night
     guide.ts               the guide's panel
     fold.ts                what a small screen keeps folded away: the More button, and panels opened by their heading
     world.ts, worldHud.ts  the world map: its controller and its panels and dialogs

@@ -333,6 +333,6 @@ sheets: the camera or the globe moves, the game waits, and any key or click skip
       (`glideTo` and `zoom` in `render/globe.ts`), with a card: the town, the hour, what is at stake. Today the
       globe only turns to it, with a line in the log. Only the first time for each kind of event in a campaign, so
       that it seldom interrupts: no option for it.
-- [ ] **Behind the title**: the camera drifting slowly over a town, by day or by night, in place of the turning
+- [x] **Behind the title**: the camera drifting slowly over a town, by day or by night, in place of the turning
       globe. Nobody moves, so no AI is needed: it is the first step of *Attract mode* above. The title must show
       as soon as it does now: the globe first, the town once it is grown.

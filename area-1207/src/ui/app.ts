@@ -17,6 +17,7 @@ import { Game } from './game.ts';
 import { Agent } from './agent.ts';
 import { Shell, type ShellAction } from './shell.ts';
 import { WorldScreen } from './world.ts';
+import { TitleTown } from './titleTown.ts';
 import { here } from '../engine/here.ts';
 import { fightOpen, monthOf } from '../engine/world.ts';
 import type { Cue } from '../audio/music.ts';
@@ -40,8 +41,10 @@ export class App {
   private readonly settings = loadSettings();
   /** Quick mode, from the page's address (?mode=quick): the front page has a card for each. */
   private readonly quick = new URLSearchParams(location.search).get('mode') === 'quick';
-  /** A world to turn slowly behind the title screen. */
+  /** A world to turn slowly behind the title screen, until the town that takes its place there is grown. */
   private readonly backdrop = newCampaign(1207);
+  private readonly titleTown: TitleTown;
+  private townSown = false;
   private mode: 'world' | 'tactical' = 'world';
   private rng: Rng | null = null;
   private last = 0;
@@ -55,6 +58,7 @@ export class App {
     this.shell = new Shell(shellRoot, this.quick, (action, arg) => this.act(action, arg));
     // one set of sprites, for the site and for the archive's pictures
     const atlas = buildAtlas();
+    this.titleTown = new TitleTown(canvas, atlas);
     this.tactical = new Game(canvas, tacticalRoot, atlas, this.sfx, this.settings, {
       blocked,
       save: (announce) => this.save(announce),
@@ -419,10 +423,20 @@ export class App {
     };
   }
 
+  /** Behind the title: the globe at first, so that the title shows at once; the town once it is grown, a moment
+   *  later. */
+  private titleFrame(dt: number): void {
+    if (this.titleTown.ready) return this.titleTown.frame(dt);
+    this.world.frame(dt, true);
+    if (this.townSown) return;
+    this.townSown = true;
+    setTimeout(() => this.titleTown.grow(this.newSeed()), 50);
+  }
+
   private frame(now: number): void {
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
     this.last = now;
-    if (!this.campaign) this.world.frame(dt, true);
+    if (!this.campaign) this.titleFrame(dt);
     else if (this.mode === 'tactical') this.tactical.frame(dt);
     else if (this.base.open) this.base.frame(dt);
     else this.world.frame(dt);
