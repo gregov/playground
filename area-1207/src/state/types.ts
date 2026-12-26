@@ -225,7 +225,13 @@ export interface Mission {
   level: number;
   /** What kind of mission it is. */
   kind: MissionKind;
-  /** Rounds in a row with no shot fired and nobody in sight. Past a point, the others come looking. */
+  /** Quick mode: the last of them down wins, and they come looking when nothing happens. Absent: the classic game. */
+  quick?: true;
+  /** Every one of them is down, but the order to find their power source (or their control room) is still open:
+   *  the mission goes on, with nobody to fight, until it is found. Those knocked out stay down meanwhile, and one taken
+   *  over with the psi lens stays the squad's. */
+  cleared?: boolean;
+  /** Quick mode: rounds in a row with no shot fired and nobody in sight. Past a point, the others come looking. */
   quiet?: number;
   /** An outpost hidden in a town: they have found out the squad is there. Until then they keep to their posts and their
    *  rounds, and leave the townspeople be; from then on they all come hunting. */
@@ -355,12 +361,12 @@ export interface Job {
   held?: boolean;
 }
 
-/** One of the unit's bases: where it is, what is dug there, who works there, what is on its shelves, what is on its way
- *  to it, and what its laboratories and workshop have in hand. */
 /** A chore a base sees to by itself (engine/stewards.ts): buying in what is short, keeping the scientists busy, and
  *  standing down the wounded. */
 export type Steward = 'shelves' | 'labs' | 'rota';
 
+/** One of the unit's bases: where it is, what is dug there, who works there, what is on its shelves, what is on its way
+ *  to it, and what its laboratories and workshop have in hand. */
 export interface Base extends LonLat {
   id: number;
   name: string;
@@ -388,8 +394,8 @@ export interface Base extends LonLat {
   people?: { scientists: Person[]; engineers: Person[] };
   /** How many names have been given out here: the next one is picked from this. */
   named?: number;
-  /** The chores the player has taken on here; the rest are seen to. */
-  manual?: Steward[];
+  /** The chores seen to here without being asked. All of them to begin with in quick mode, none in the classic game. */
+  auto?: Steward[];
   /** Those stood down to mend, who has their seat meanwhile, and in which transport. */
   standIns?: { resting: number; standIn: number; craft: number }[];
 }
@@ -592,6 +598,8 @@ export interface Dispatch {
 }
 
 export interface World {
+  /** Quick mode, for this campaign and its missions. Absent: the classic game. */
+  quick?: true;
   /** Milliseconds since 1970, universal time. */
   time: number;
   /** When the campaign began. */

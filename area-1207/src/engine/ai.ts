@@ -388,11 +388,11 @@ function* panicPhase(battle: Battle, side: Faction): Script {
 /** Rounds with no contact before the others leave their posts and come looking. */
 const PATIENCE = 2;
 
-/** Counts the rounds in which nothing happens. After a few, every hostile leaves its post and knows where the squad
+/** Quick mode. Counts the rounds in which nothing happens. After a few, every hostile leaves its post and knows where the squad
  *  is, so that nobody has to be hunted for. Not where they do not know yet that the squad is there. */
 function hunt(battle: Battle): GameEvent[] {
   const { mission } = battle.game;
-  if (mission.kind === 'infiltration' && !mission.alarm) return [];
+  if (!mission.quick || (mission.kind === 'infiltration' && !mission.alarm)) return [];
   const contact = foesInSight(battle, 'squad').some((u) => u.faction === 'hostile') || foesInSight(battle, 'hostile').some((u) => u.faction === 'squad');
   mission.quiet = contact ? 0 : (mission.quiet ?? 0) + 1;
   if (mission.quiet < PATIENCE) return [];

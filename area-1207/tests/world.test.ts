@@ -363,7 +363,6 @@ test('a squad that pulls out comes home, and the wreck stays where it is', () =>
 
 test('at the end of the month the regions pay by how it went, and the base takes its pay, upkeep and leases', () => {
   const { world, rng } = fresh();
-  here(world).manual = ['shelves', 'labs', 'rota']; // nothing bought but by hand
   const before = Object.fromEntries(world.regions.map((r) => [r.id, r.funding]));
   world.regions.find((r) => r.id === 'weu')!.mood = 10;
   world.regions.find((r) => r.id === 'afr')!.mood = -10;

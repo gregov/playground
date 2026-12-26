@@ -144,7 +144,7 @@ export interface JournalEntry {
 /** Events too small to be worth an entry: a footstep, a turn on the spot, ground coming into view. */
 const UNRECORDED = new Set<GameEvent['type']>(['step', 'turn', 'revealed']);
 /** Events everyone knows of, seen or not. */
-const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted', 'hunt']);
+const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted', 'cleared', 'hunt']);
 
 export class Game {
   /** How the mission's place sounds, and where their power source is (a cell index, or -1): worked out on entering. */
@@ -227,6 +227,8 @@ export class Game {
   private drag: { x: number; y: number; moved: boolean; button: number; touch: boolean } | null = null;
   /** A walk is for the whole squad: with Shift held at the click, or with the Squad button on (for a touch screen). */
   private shiftHeld = false;
+  /** The Squad button. Quick mode remembers it, and has it on to begin with. */
+  private squadMode = false;
   /** For a click made by a program: the whole squad or one operative, whatever the settings say. */
   private whole: boolean | null = null;
   /** For a walk for the whole squad given by a program: who among the others goes. */
@@ -252,6 +254,7 @@ export class Game {
   /** Puts a mission on screen, new or loaded. */
   enter(battle: Battle, view: ViewState | null, restored = false): void {
     this.battle = battle;
+    if (battle.game.mission.quick) this.squadMode = this.settings.squadMoves;
     this.resetArmed = false;
     if (!restored) {
       // a mission begun, or taken up again from a save: a new journal, and the turn's start known only if it is now
@@ -521,7 +524,8 @@ export class Game {
       over: mission.outcome !== null && this.script === null,
       canReset: this.canReset,
       resetArmed: this.resetArmed,
-      squadMode: this.settings.squadMoves,
+      squadMode: this.squadMode,
+      quick: mission.quick ?? false,
       canWatch: selected !== undefined && keepCost(selected, 'snap') <= selected.tu,
       squadOk: !hostileInView(battle),
     });
@@ -829,7 +833,7 @@ export class Game {
     if (plan.affordable === plan.steps.length) {
       this.hoverOk = true;
       const following = hostileInView(battle) ? 0 : this.followers(selected).length;
-      const squad = following === 0 ? '' : this.settings.squadMoves ? ` The squad follows (${following}). Shift+click: alone.` : ` Shift+click: the squad follows (${following}).`;
+      const squad = following === 0 ? '' : this.squadMode ? ` The squad follows (${following}).${mission.quick ? ' Shift+click: alone.' : ''}` : ` Shift+click: the squad follows (${following}).`;
       this.hud.readout(`${where}: ${plan.total} TU to walk there, ${selected.tu - plan.total} left.${squad}${this.fromThere(battle, selected, plan, cell)}`, 'good');
     } else if (plan.affordable > 0) {
       this.hoverOk = true;
@@ -1555,8 +1559,15 @@ export class Game {
           break;
         case 'side':
           this.theirTurn = event.side !== 'squad';
+          // with every one of them down, their turn is only the clock going round
+          if (mission.cleared) break;
           this.sfx.hostileTurn();
           this.hud.banner('Hostile activity', 'bad');
+          break;
+        case 'cleared':
+          this.sfx.objective();
+          this.hud.banner('The site is clear', 'good');
+          this.note(`The last of them is down. Still to do: ${event.text.toLowerCase()}. The mission ends when it is found; those knocked out stay down meanwhile.`, 'warn');
           break;
         case 'hunt':
           this.sfx.alarm();
@@ -1801,9 +1812,12 @@ export class Game {
       }
       case 'squadMode':
         this.sfx.click();
-        this.settings.squadMoves = !this.settings.squadMoves;
-        saveSettings(this.settings);
-        this.hud.log(this.settings.squadMoves ? 'Walks are for the whole squad now, while no hostile is in view. Squad again for one at a time.' : 'Walks are for one operative again.');
+        this.squadMode = !this.squadMode;
+        if (this.battle?.game.mission.quick) {
+          this.settings.squadMoves = this.squadMode;
+          saveSettings(this.settings);
+        }
+        this.hud.log(this.squadMode ? 'Walks are for the whole squad now, while no hostile is in view. Squad again for one at a time.' : 'Walks are for one operative again.');
         this.afterChange();
         return;
       case 'closeReport':
@@ -2131,8 +2145,8 @@ export class Game {
     if (this.pending === 'throw') this.toss(target);
     else if (this.aim) this.fire();
     else if (!this.armed) {
-      // the squad together while it is safe to; with a hostile in view a plain click is for one
-      const together = this.whole ?? (this.settings.squadMoves ? !this.shiftHeld && !hostileInView(battle) : this.shiftHeld);
+      // in quick mode Shift is for one operative, and so is a plain click with a hostile in view
+      const together = this.whole ?? (battle.game.mission.quick && this.squadMode ? !this.shiftHeld && !hostileInView(battle) : this.shiftHeld || this.squadMode);
       if (together) this.squadTo(target);
       else this.walkTo(target);
     }
@@ -2312,7 +2326,7 @@ export class Game {
       Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut',
       PageUp: 'levelUp', BracketRight: 'levelUp', PageDown: 'levelDown', BracketLeft: 'levelDown',
     };
-    const action = code === 'KeyG' && shift ? 'hold' : code === 'KeyN' && shift ? 'overwatch' : code === 'Backspace' ? 'resetTurn' : actions[code];
+    const action = code === 'KeyG' && shift ? 'hold' : code === 'KeyN' && shift && this.battle?.game.mission.quick ? 'overwatch' : code === 'Backspace' ? 'resetTurn' : actions[code];
     if (action) {
       this.act(action);
       return true;

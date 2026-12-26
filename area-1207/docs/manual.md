@@ -6,6 +6,9 @@ operatives, four scientists and four engineers. Watch the radar, bring the intru
 squad to whatever is left, and let the laboratories find out where the others come from before the
 money runs out.
 
+There are two ways to play: the classic game, which this manual describes, and
+[quick mode](#12-quick-mode), with less to look after and shorter missions.
+
 The game is played on three screens, and you move between them all the time:
 
 - **The world map.** A globe with a running clock. Contacts appear on the radar; you send fighters
@@ -34,6 +37,7 @@ debt, or when the last of your bases falls.
 9. [The others, close up](#9-the-others-close-up)
 10. [Reference tables](#10-reference-tables)
 11. [Advice](#11-advice)
+12. [Quick mode](#12-quick-mode)
 
 ---
 
@@ -47,6 +51,9 @@ debt, or when the last of your bases falls.
 | Continue | takes up whichever save was made last |
 | Load | the list of saves: the autosave and ten named slots |
 | Skirmish | a single mission on the ground with a squad made up for it, to learn the tactics without a campaign |
+| Quick mode, or Classic mode | the same game in the other mode, with saves of its own |
+
+Continue and Load are there once there is a save.
 
 ### Choosing a level
 
@@ -65,7 +72,7 @@ level.
 
 ### The guide
 
-Tick **the guide** on the new-campaign screen if this is your first campaign. It takes you through
+Tick **Show me how, a step at a time** on the new-campaign screen if this is your first campaign. It takes you through
 the game a step at a time: running the clock, sending a fighter after a contact and fighting it,
 sending the squad to the wreck, moving and shooting on the ground, finishing the mission, then the
 base, arming a fighter, starting research and buying equipment. Each step says what to do and moves on
@@ -92,12 +99,22 @@ you leave the page. That is the **autosave**. From the menu (Esc) you can also s
 slots; each slot shows the date in the game and when it was saved. **Continue** takes up the most
 recent save, whichever it was.
 
+### On a phone
+
+A small screen shows what is needed most, and keeps the rest a tap away.
+
+- **More** opens the other buttons, and **Less** puts them away. On the ground they are the other hand, the belt and
+  pack, Card, Keep, Hold fire, Turn, Squad, Done and Reset turn, and they fold away by themselves when an order needs a
+  target. On the map they are the funds, Docs, Funding, Graphs and New base.
+- **Orders** (on the ground) and **Hangars** (on the map) show a count; tap one to open it.
+- Pinch to zoom, drag to move the view.
+
 ### The menu and settings
 
 Esc opens the menu at any time; the game stands still while it is open. It has Resume, Save, Load,
 *Withdraw the squad* (on the ground, once nothing is playing out: press it twice if anyone would be left
-behind, or to give up a base) and *Leave for the title screen*, and these
-settings:
+behind, or to give up a base) the manual, *Title screen* to leave, and two
+lists that open when pressed: the controls, and these settings:
 
 | Setting | Values | What it changes |
 | --- | --- | --- |
@@ -131,7 +148,7 @@ What follows is one sensible way through the first weeks. Nothing in it is requi
    the site, *Begin the assault*.
 5. **Clear the site carefully.** Move in short hops, keep time units back for reaction fire, kneel
    behind cover, and let the hostiles come to you. The mission is won when the crew is dead, knocked
-   out or taken alive. *Look at the site* on the report lets
+   out or taken alive, and their power source has been found. *Look at the site* on the report lets
    you walk the map with nothing left to do; *Report* (where *End turn* was) or Esc brings the report,
    and the way home, back.
 6. **Back at the base (B):** put the AIM-9X Sidewinder from the shelves into one of a Kestrel's two
@@ -628,18 +645,12 @@ transport, or stand them down. If nobody is picked for a transport, the fittest 
 another one go. The roster's head says how full each transport is. With no transport at the base, a squad
 and a hold are made up for a Heron, for whichever comes.
 
-**The rota.** With *Rota: auto*, at the roster's head, anyone picked for a squad who is below three quarters of
-their health is stood down while the transport is at home, and the fittest operative on no squad takes the seat
-with their own kit. The seat goes back to its owner once they have fully mended. The seat of someone who died
-goes to the best of the reserve. With nobody fit in reserve, nothing changes: keep two or three operatives more
-than there are seats. Press the button to do it by hand.
-
 **Kits.** Each operative has a kit: one thing in each hand, up to four small things on the belt, up to
 five things in the pack, and a vest. What goes in a kit is spoken for at once: it stays on the base's
 shelves, but nobody else can be given it, and it cannot be sold or sent elsewhere. Only what is free
 can be handed out, and the lists show how much of each thing is. At take-off the kit is drawn from the
 shelves, and whatever comes home goes back on them. A kit keeps asking for what was used up or lost:
-until the shelves are stocked again (see *Restock*, on the Workshop tab), that place in it shows red, as short, and what is short stays
+until the shelves are stocked again, that place in it shows red, as short, and what is short stays
 behind at take-off (a gun that is short is made up with a carbine). An operative sent to another base
 takes their kit along. The carbine, its clips and the field vest are standard issue and never run
 short.
@@ -699,11 +710,6 @@ the head of the laboratories, Dr. Varga, who has opinions; once it is known, wha
 is told there too; a project that can be started has its *Start it* there. Below the tree are the
 projects in hand and the scientists, by name.
 
-**The laboratories see to themselves.** With *Labs: auto*, every scientist at a bench is kept on a project: the
-one in hand, or else the shortest that can be started. To choose for them, press *Start it* on a project: they
-all go on it, and what they were on is taken up again afterwards, with the work done on it kept. Moving
-scientists yourself, or stopping a project, turns this off; the button turns it on again.
-
 The laboratories work on several projects at once, each with the scientists you give it. A project
 takes its number of *scientist-days*: 70 scientist-days is 7 days with ten scientists, or 70 with one.
 Progress is told in a word, from how soon it will be done at the rate it is going: *poor* (more than
@@ -736,10 +742,6 @@ worked on at one base at a time, but what is learned is known everywhere.
 | Where they come from | 200 | 2 power sources; *Their power source* and the skitter and warder autopsies | **the campaign is won** |
 
 ### The Workshop tab
-
-**Restock.** With *Restock: auto*, whatever can be bought and is short is ordered every hour: what the kits and
-the holds ask for, the rounds the fighters are missing, and one full spare load of each weapon fitted. It never
-takes the funds below 200K, and never buys a platform. What the workshop makes is not restocked.
 
 The workshop makes what research has made possible: several jobs at once, each with the engineers you
 give it and a number to make. A new job takes every engineer free at a bench; engineers who come free
@@ -841,10 +843,10 @@ always the one that wins it:
 
 | Mission | Orders |
 | --- | --- |
-| Wreck or landed craft | neutralise its crew; locate the craft; get an operative inside; bonus: find its power source (if it has one) |
+| Wreck or landed craft | neutralise its crew; locate the craft; get an operative inside; find its power source (if it has one) |
 | Terror | neutralise them; keep the townspeople alive |
-| Outpost | neutralise its garrison; bonus: find its control room |
-| Outpost hidden in a town | find the way in; get inside before they raise the alarm; neutralise its garrison; bonus: find its control room; let no townsperson come to harm |
+| Outpost | neutralise its garrison; find its control room |
+| Outpost hidden in a town | find the way in; get inside before they raise the alarm; neutralise its garrison; find its control room; let no townsperson come to harm |
 | Base defence | drive them out of the base |
 
 The mission is **won** when every hostile is dead, knocked out or taken over, and **lost** when the
@@ -922,8 +924,8 @@ is worth 100 more, and no townsperson harmed 50 more. Each townsperson killed co
 | Do this | To |
 | --- | --- |
 | Click an operative | select them |
-| Click a tile | the whole squad goes, the selected operative first, while no hostile is in view (see *Moving*); with one in view, only the selected operative walks there. On a touch screen, the first tap shows the route and the second walks it |
-| Shift+click a tile | one operative walks there alone. With **Squad** turned off it is the other way round |
+| Click a tile | walk there. On a touch screen, the first tap shows the route and the second walks it |
+| Shift+click a tile, or Squad then click | the whole squad goes: the selected operative walks there and the others follow, while no hostile is in view (see *Moving*) |
 | Click a hostile | fire at it with the gun in the hand in use, using the kind of shot marked `›` |
 | The boxes along the bottom | every order the operative can be given for what it carries, with its price in time units: a box for each hand, and one for each thing on the belt or in the pack that has an order of its own (the sidearm, a grenade, the medkit). An order for the other hand makes it the hand in use; one for something on the belt or in the pack first takes it into a free hand, and its price counts that in. Click a hand's name to make it the hand in use |
 | Z, X, V | arm a snap shot, an aimed shot or a burst: the next click fires it, at a hostile or at any tile. The keys go by the hand in use, or the other hand if only that one can do it |
@@ -935,7 +937,6 @@ is worth 100 more, and no townsperson harmed 50 more. Each townsperson killed co
 | I, Card, or a click on the portrait | the operative's card: how they stand against their best, their wounds and armour, and what they carry, to move between hands, belt, pack and the ground underfoot. ‹ and › step through the squad |
 | G | Keep: how many time units walking leaves untouched, named on the button: none, or enough for a snap shot, an aimed shot or a burst. The end of the time bar they take is striped: blue while all of it is there (on watch), amber once what is left falls short |
 | Shift+G | Hold fire: the operative fires at nobody of their own accord until told otherwise |
-| Shift+N | Overwatch: stay here until the next turn, turned to the nearest hostile in view, with a snap shot kept ready; the next operative is picked |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | K | kneel or stand |
 | O | open or shut the door beside you |
@@ -1028,10 +1029,10 @@ into the dark: that is how a closed door is walked through.
   through the air if that is shorter. A flier shot out of the air falls to the floor below.
 - **Townspeople** in your way, in a doorway or on a stair, step aside: you trade places with them, for
   4 more time units, wherever they could make the same step the other way.
-- **The whole squad.** While no hostile is in view, a click on a tile moves everyone: the selected operative walks there first, then each of the others, the nearest first, to a free cell
+- **The whole squad.** While no hostile is in view, Shift+click a tile (or turn on **Squad** and click):
+  the selected operative walks there first, then each of the others, the nearest first, to a free cell
   near where it stopped, as far as their time units go, keeping back what Keep says. Anyone marked done
-  (N) or on overwatch stays where they are. Shift+click moves the selected operative alone; the **Squad** button
-  turns this round, and the game remembers it. Everyone stops as soon as a hostile comes into view, or something is found.
+  (N) stays where they are. Everyone stops as soon as a hostile comes into view, or something is found.
 - **When there is no way**, the readout and the log say why: someone standing in the way (*The way is
   blocked by Novak*), something in the cell, nothing to stand on, or ground nobody has seen yet.
 - **From where you would stand.** While a walk is being planned, with hostiles in view, the readout says
@@ -1092,13 +1093,6 @@ or anything else, has eaten into what was kept, they are only as quick as their 
 Alertness is reactions multiplied by the share of time units still unspent. Hostiles keep plenty back,
 so an operative who has walked most of their time units away and kept nothing seldom beats one to it;
 and one that has spent everything is helpless until its next turn.
-
-**Overwatch** (Shift+N, or its button) is the quick way to leave someone on guard: they stay where they are,
-turn to the nearest hostile in view if the time units allow, keep a snap shot back, and are done for the turn.
-
-**They come looking.** After two rounds with nobody in sight and no shot fired, every hostile leaves its post
-and comes for the squad: the screen says *They are coming*. In a town where their outpost is hidden, not before
-the alarm.
 
 **Hold fire** (Shift+G, or its button) tells an operative to fire at nobody of their own accord, in
 either side's turn, and not to answer if fired on: for when one of them is to be taken alive, or a
@@ -1278,10 +1272,11 @@ lost costs 40 points.
 ### Ending a mission
 
 - **Won:** the site is secured. Everything on it comes home: your wounded, the dead, those knocked out,
-  their alloy, the power source, and all the gear lying about, theirs and yours. The mission ends as the
-  last of them falls. Their power source comes home whether anyone found it or not; seen by one of yours
-  before the end (their control room, in an outpost), it is worth 25 points more. A craft that lost its
-  power source in the crash has none.
+  their alloy, the power source, and all the gear lying about, theirs and yours. A site is not secured
+  until their power source has been found (their control room, in an outpost): with the last of them
+  down and it still to find, the mission goes on with nobody to fight, until one of the squad sees it.
+  The log says so. Those knocked out stay down meanwhile, and one taken over with the psi lens stays
+  yours. A craft that lost its power source in the crash has none to find.
 - **Pulling out** (*Withdraw the squad* in the menu): only those standing on the landing zone go home,
   with what they carry and what lies there. Everyone else is left behind and lost.
 - **Lost:** if the whole squad falls, the transport is lost with it.
@@ -1296,7 +1291,6 @@ lost costs 40 points.
 | Each of their weapons recovered | +5 |
 | Each piece of their alloy | +1 |
 | A power source | +50 |
-| A power source found before the last of them falls | +25 |
 | Each townsperson saved | +8 |
 | An outpost destroyed | +250 |
 | An outpost hidden in a town: inside before the alarm | +100 |
@@ -1548,3 +1542,38 @@ need them.
 - Bring a medkit on every mission. A wound left alone bleeds every turn.
 - The landing zone is the way home. If a mission goes wrong, get the survivors back onto it and
   withdraw.
+
+---
+
+## 12. Quick mode
+
+The same game for shorter sittings. It has its own card on the front page, and a button on the title screen. A campaign
+stays in the mode it was started in, and each mode has its own autosave and its own ten slots. All that is not said here
+is as in the rest of this manual.
+
+### What the base does by itself
+
+Three chores are done every hour the clock runs, at each base. Each has a button that leaves it to you, or hands it
+back.
+
+| Chore | Button | What it does |
+| --- | --- | --- |
+| Restocking | *Restock*, in the Workshop | orders what can be bought and is short: what the kits and the holds ask for, the rounds the fighters are missing, and one spare load of each weapon fitted. It never takes the funds below 200K, and never buys a platform. What the workshop makes is not restocked |
+| Scientists | *Labs*, in Research | keeps every scientist at a bench on a project: the one in hand, or else the shortest that can be started. *Start it* puts them all on the project you pick; the one before is taken up again afterwards, with the work done on it kept. Moving scientists yourself, or stopping a project, turns this off |
+| The wounded | *Rota*, in Squad | stands down anyone in a squad below three quarters of their health while the transport is at home, and gives the seat to the fittest operative on no squad. It goes back once they have fully mended. The seat of someone who died goes to the best of the reserve |
+
+With nobody fit in reserve, the rota changes nothing: keep two or three operatives more than there are seats.
+
+### Shorter missions
+
+- **The last of them down wins the mission.** Their power source comes home whether it was found or not. Seen by one of
+  yours before the end (their control room, in an outpost), it is worth 25 points more.
+- **They come looking.** After two rounds with nobody in sight and no shot fired, every hostile leaves its post and comes
+  for the squad: the screen says *They are coming*. In a town where their outpost is hidden, not before the alarm.
+- **The squad walks together.** While no hostile is in view, a click on a tile moves everyone, the selected operative
+  first; anyone marked done stays. Shift+click moves one operative alone. The **Squad** button turns this round, and the
+  game remembers it. With a hostile in view, a click is for the selected operative only.
+- **Overwatch** (Shift+N, or its button) leaves someone on guard: they stay where they are, turn to the nearest hostile
+  in view if the time units allow, keep a snap shot back, and are done for the turn.
+
+Since they come to you, take cover early and leave someone on overwatch before ending a turn.

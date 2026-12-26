@@ -126,7 +126,7 @@ export function* shoot(battle: Battle, shooter: Unit, aim: Vec3, mode: FireMode,
     return;
   }
   shooter.tu -= cost;
-  mission.quiet = 0;
+  if (mission.quick) mission.quiet = 0;
   if (reaction && shooter.faction === 'squad') shooter.exp.reactions++;
   const turned: GameEvent[] = [];
   const dir = dirTowards(Math.floor(aim.x) - shooter.x, Math.floor(aim.y) - shooter.y);

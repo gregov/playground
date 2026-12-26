@@ -2,6 +2,8 @@
  * the log, and the dialogs that stop the clock: an interception, a transport over a site, the
  * report of a mission, the reckoning at the end of a month. */
 
+import { foldHead, foldPress, moreButton } from './fold.ts';
+import { isAuto } from '../engine/stewards.ts';
 import type { Craft, Dogfight, MonthReport, Site, Stance, World } from '../state/types.ts';
 import { costBreakdown } from '../engine/base.ts';
 import type { AssaultReport } from '../engine/campaign.ts';
@@ -74,24 +76,30 @@ export const meter = (share: number, fill: string): string =>
 
 const TEMPLATE = `
 <div class="absolute inset-0 flex flex-col gap-2 p-2 font-mono text-[11px] uppercase tracking-widest text-phos">
-  <header class="bevel pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 short:py-1">
-    <span class="text-amber">Area 1207</span>
+  <header class="bevel pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 max-sm:gap-x-2 max-sm:gap-y-1.5 max-sm:px-2 short:py-1">
+    <span class="hidden text-amber sm:inline">Area 1207</span>
     <!-- as in the base's header: the menu, and the archive and manual, beside the title -->
     <span class="flex items-center gap-1">
       <button class="btn" data-act="menu" title="Pause: save, load, settings (Esc)">Menu</button>
-      <button class="btn" data-act="docs" data-ref="docs" title="Docs: the archive and the player's manual, in the base">Docs</button>
+      <button class="btn hidden sm:inline-flex" data-act="docs" data-ref="docs" title="Docs: the archive and the player's manual, in the base">Docs</button>
     </span>
     <span data-ref="clock" class="text-ice tabular-nums"></span>
-    <span class="hidden sm:inline">Funds <b data-ref="funds" class="font-normal text-ice tabular-nums"></b></span>
+    <span class="extra-sm max-sm:order-1">Funds <b data-ref="funds" class="font-normal text-ice tabular-nums"></b></span>
     <span class="hidden lg:inline short:hidden" title="The score so far, and this month's rating as it stands">Score <b data-ref="score" class="font-normal text-ice tabular-nums"></b></span>
     <!-- every button on the right, as in the base and on the ground: what this screen shows, then the clock -->
-    <span class="ml-auto flex flex-wrap items-center gap-1" data-ref="speeds">
+    <span class="contents items-center gap-1 sm:ml-auto sm:flex sm:flex-wrap" data-ref="speeds">
+      <span class="extra-sm contents gap-1 max-sm:order-1 max-sm:flex max-sm:flex-wrap">
+      <button class="btn sm:hidden" data-act="docs">Docs</button>
       <button class="btn" data-act="funding" title="What each region pays, and how that changed last month">Funding</button>
       <button class="btn" data-act="graphs" data-arg="0" title="Month by month: activity, income and the accounts">Graphs</button>
       <button class="btn" data-act="newBase" data-ref="newBase" aria-pressed="false" title="Dig another base: choose where on the globe">New base</button>
-      <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      ${SPEED_NAMES.map((name, n) => `<button class="btn" data-act="speed" data-arg="${n}" title="${n === 0 ? 'Stop the clock (Space)' : `Each second, the clock moves on by ${name} (${n})`}">${
-        n === 0 ? '❚❚' : `<span class="short:hidden">${name}</span><span class="hidden short:inline">${SHORT_NAMES[n]}</span>`}</button>`).join('')}
+      </span>
+      <span class="mx-1 hidden h-5 w-px bg-edge-hi sm:block"></span>
+      <span class="contents max-sm:order-2 max-sm:flex max-sm:w-full max-sm:gap-1">
+      ${SPEED_NAMES.map((name, n) => `<button class="btn max-sm:flex-1 max-sm:!px-1" data-act="speed" data-arg="${n}" title="${n === 0 ? 'Stop the clock (Space)' : `Each second, the clock moves on by ${name} (${n})`}">${
+        n === 0 ? '❚❚' : `<span class="max-sm:hidden short:hidden">${name}</span><span class="hidden max-sm:inline short:inline">${SHORT_NAMES[n]}</span>`}</button>`).join('')}
+      </span>
+      ${moreButton('ml-auto sm:!hidden')}
       <!-- at the far right, and as wide as the base's own way back to the map in the same place: one button that
            takes you down into the base and back up to the map -->
       <button class="btn btn-go w-16" data-act="base" title="Down into the base: build, take people on, research, equip the squad (B)">Base</button>
@@ -105,16 +113,16 @@ const TEMPLATE = `
   </section>
 
   <div data-ref="panels" class="flex min-h-0 flex-1 items-start justify-between gap-2">
-    <aside class="pointer-events-auto flex w-44 flex-col gap-2 sm:w-52">
-      <section class="bevel px-2 py-1.5">
-        <h2 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">Hangars</h2>
-        <div data-ref="craft" class="flex flex-col gap-1"></div>
+    <aside class="pointer-events-auto flex w-40 flex-col gap-2 sm:w-52">
+      <section class="fold bevel px-2 py-1.5 max-sm:py-0.5">
+        ${foldHead('Hangars', 'craftReady')}
+        <div data-ref="craft" class="fold-body flex flex-col gap-1"></div>
       </section>
       <section data-ref="fightsBox" class="bevel hidden px-2 py-1.5">
         <h2 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">Interceptions put away</h2>
         <div data-ref="fights" class="flex flex-col gap-1"></div>
       </section>
-      <section class="bevel px-2 py-1.5 short:hidden">
+      <section class="bevel px-2 py-1.5 max-sm:hidden short:hidden">
         <h2 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">Roster</h2>
         <div data-ref="roster" class="flex flex-col gap-1 normal-case tracking-normal"></div>
       </section>
@@ -128,8 +136,8 @@ const TEMPLATE = `
     </aside>
   </div>
 
-  <ul data-ref="log" class="pointer-events-none m-0 flex list-none flex-col gap-0.5 p-0 normal-case tracking-normal [text-shadow:0_1px_0_#000,0_0_4px_#000] short:[&>li:nth-last-child(n+3)]:hidden"></ul>
-  <footer class="bevel pointer-events-auto p-1.5 short:hidden">
+  <ul data-ref="log" class="pointer-events-none m-0 flex list-none flex-col gap-0.5 p-0 normal-case tracking-normal [text-shadow:0_1px_0_#000,0_0_4px_#000] short:[&>li:nth-last-child(n+3)]:hidden max-sm:[&>li:nth-last-child(n+3)]:hidden"></ul>
+  <footer class="max-sm:has-[[data-ref=readout]:empty]:hidden bevel pointer-events-auto p-1.5 short:hidden">
     <div data-ref="readout" class="bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal"></div>
   </footer>
 </div>
@@ -201,6 +209,7 @@ export class WorldHud {
     const press = (button: HTMLElement): void => {
       if ((button as HTMLButtonElement).disabled) return;
       (button as HTMLButtonElement).blur();
+      if (foldPress(root, button)) return;
       onCommand(button.dataset.act!, Number(button.dataset.arg ?? 0));
     };
     root.addEventListener('pointerdown', (event) => {
@@ -260,6 +269,7 @@ export class WorldHud {
         <span class="truncate text-[10px] normal-case tracking-normal text-phos-dim">${line}</span>${extra}
       </button>`;
 
+    this.ref('craftReady').textContent = `${world.craft.filter((c) => craftLine(world, c) === 'Ready').length}/${world.craft.length} ready`;
     this.fill('craft', world.craft.map((craft) => {
       const def = CRAFT[craft.kind];
       const bars = `${meter(craft.fuel / def.fuel, 'bg-amber')}${meter(craft.hull / def.hull, 'bg-alert')}`;
@@ -694,7 +704,7 @@ export class WorldHud {
       <p class="m-0 text-amber">${project.name}</p>
       <p class="bevel-in m-0 p-3 normal-case leading-relaxed tracking-normal">${project.finding}</p>
       ${list.length ? `<p class="m-0 normal-case tracking-normal text-phos-dim">Now possible: ${list.join('; ')}.</p>` : ''}
-      <p class="m-0 normal-case tracking-normal text-phos-dim">${next ? `The scientists have gone on to: ${next}.` : 'The scientists who were on it are free for another project.'}</p>
+      <p class="m-0 normal-case tracking-normal text-phos-dim">${next && isAuto(here(world), 'labs') ? `The scientists have gone on to: ${next}.` : 'The scientists who were on it are free for another project.'}</p>
       ${actions(`<button class="btn" data-act="base" title="Into the base, to put the next project in hand (B)">To the base</button>
         <button class="btn btn-go" data-act="closeDialog">Continue</button>`)}`, 'report');
   }

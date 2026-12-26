@@ -24,6 +24,14 @@ export interface GuideStep {
   button?: string;
   /** The step after this one; null for the end. */
   then: (campaign: Campaign) => string | null;
+  /** What is different about it in quick mode. */
+  quick?: { text: (campaign: Campaign) => string; button?: string; done?: undefined };
+}
+
+/** The step a campaign has reached, as its mode has it. */
+export function guideStep(campaign: Campaign): GuideStep | undefined {
+  const step = campaign.guide ? GUIDE[campaign.guide] : undefined;
+  return step?.quick && campaign.world?.quick ? { ...step, ...step.quick } : step;
 }
 
 export const GUIDE_START = 'welcome';
@@ -89,9 +97,10 @@ export const GUIDE: Record<string, GuideStep> = {
   },
   turn: {
     part: 'On the ground',
-    text: () => 'A click moves the whole squad while nobody is in sight; Shift+click, one operative. OVERWATCH keeps a shot ready. When everyone has done what they can, end the turn: press Enter, or END TURN at the bottom right. Then the others move. Anyone who kept time units back, and sees one of them, may fire on their own.',
+    text: () => 'When everyone has done what they can, end the turn: press Enter, or END TURN at the bottom right. Then the others move. Anyone who kept time units back, and sees one of them, may fire on their own.',
     done: (c) => c.mission === null || c.mission.turn > 1,
     then: (c) => (c.mission ? 'shoot' : 'home'),
+    quick: { text: () => 'A click moves the whole squad while nobody is in sight; Shift+click, one operative. OVERWATCH keeps a shot ready. When everyone has done what they can, end the turn: press Enter, or END TURN at the bottom right. Then the others move. Anyone who kept time units back, and sees one of them, may fire on their own.' },
   },
   shoot: {
     part: 'On the ground',
@@ -119,15 +128,17 @@ export const GUIDE: Record<string, GuideStep> = {
   },
   research: {
     part: 'The base',
-    text: () => 'Now RESEARCH (4). The tree shows every project and what it follows. The scientists keep themselves busy, on the shortest project first. To choose for them, pick one that can be started and press START IT: they all go on it. Some need something brought home from a site, and use it up; the panel says what.',
-    button: 'Go on',
+    text: () => 'Now RESEARCH (4). The tree shows every project and what it follows. Pick one that can be started and start it: every free scientist goes on it. Some need something brought home from a site, and use it up; the panel says what. Several can run at once.',
+    done: (c) => here(c.world!).research.length > 0,
     then: () => 'buy',
+    quick: { text: () => 'Now RESEARCH (4). The tree shows every project and what it follows. The scientists keep themselves busy, on the shortest project first. To choose for them, pick one that can be started and press START IT: they all go on it. Some need something brought home from a site, and use it up; the panel says what.', button: 'Go on', done: undefined },
   },
   buy: {
     part: 'The base',
-    text: () => 'Last, the WORKSHOP (5). Its list holds everything the base keeps: the workshop makes what research has made possible, and the rest is bought in there, and comes in a day or two. What the kits and the fighters are short of is ordered by itself; the rest is up to you. What is not needed, and not in a kit, can be sold.',
-    button: 'Go on',
+    text: () => 'Last, the WORKSHOP (5). Its list holds everything the base keeps: the workshop makes what research has made possible, and the rest is bought in there, and comes in a day or two. Buy something: grenades, say. What is not needed, and not in a kit, can be sold.',
+    done: (c) => c.world!.ledger.purchases > 0 || here(c.world!).arrivals.some((a) => a.what === 'goods'),
     then: () => 'end',
+    quick: { text: () => 'Last, the WORKSHOP (5). Its list holds everything the base keeps: the workshop makes what research has made possible, and the rest is bought in there, and comes in a day or two. What the kits and the fighters are short of is ordered by itself; the rest is up to you. What is not needed, and not in a kit, can be sold.', button: 'Go on', done: undefined },
   },
   end: {
     part: 'The base',
@@ -141,7 +152,7 @@ export const GUIDE: Record<string, GuideStep> = {
 export function followGuide(campaign: Campaign, view: GuideView): boolean {
   let moved = false;
   for (let n = 0; n < 4; n++) {
-    const step = campaign.guide ? GUIDE[campaign.guide] : undefined;
+    const step = guideStep(campaign);
     if (!step?.done || !campaign.world || !step.done(campaign, view)) break;
     campaign.guide = step.then(campaign);
     moved = true;
@@ -151,6 +162,6 @@ export function followGuide(campaign: Campaign, view: GuideView): boolean {
 
 /** The button of a step without a test has been pressed. */
 export function guideButton(campaign: Campaign): void {
-  const step = campaign.guide ? GUIDE[campaign.guide] : undefined;
+  const step = guideStep(campaign);
   if (step && !step.done) campaign.guide = step.then(campaign);
 }

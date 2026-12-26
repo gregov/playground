@@ -5,14 +5,19 @@
  * wounds and items on the ground) is brought up to date as it is read. */
 
 import type { Base, Campaign, Craft, FireMode, Item, Kit, Mission, SaveFile, Soldier, Unit, ViewState, World } from './types.ts';
-import { freeCharmed } from '../engine/actions.ts';
 import { AIR_WEAPONS, CRAFT } from '../engine/fleet.ts';
 import { itemById } from '../engine/tech.ts';
 import { FIRST_COLOURS } from '../engine/roster.ts';
 
+/** Quick mode keeps its saves apart, so that neither mode's autosave writes over the other's. */
+let shelf = 'area-1207';
+export function useSavesOf(mode: 'classic' | 'quick'): void {
+  shelf = mode === 'quick' ? 'area-1207.quick' : 'area-1207';
+}
+
 /** Where each slot is kept. Slot 0, the autosave, is where the single save used to be. */
-const keyOf = (slot: number): string => (slot === 0 ? 'area-1207.save' : `area-1207.slot.${slot}`);
-const INDEX_KEY = 'area-1207.slots';
+const keyOf = (slot: number): string => (slot === 0 ? `${shelf}.save` : `${shelf}.slot.${slot}`);
+const indexKey = (): string => `${shelf}.slots`;
 /** The player's slots, after the autosave. */
 export const SLOTS = 10;
 
@@ -51,13 +56,6 @@ export function deserialize(text: string | null): SaveFile | null {
     if (mission) {
       mission.level ??= 1;
       mission.kind ??= 'wreck';
-      // from when a site had to be searched after the last of them fell: that is the end of it now
-      const old = mission as typeof mission & { cleared?: boolean };
-      if (old.cleared) {
-        freeCharmed(mission);
-        mission.outcome ??= 'won';
-        delete old.cleared;
-      }
     }
     return { version: 5, savedAt: Number(file.savedAt) || 0, game: file.game, view: file.view ?? null, ...(file.name ? { name: String(file.name) } : {}) };
   } catch {
@@ -286,7 +284,7 @@ function infoOf(slot: number, file: SaveFile): SlotInfo {
 
 function readIndex(store: Storage): Record<number, SlotInfo> {
   try {
-    const raw = JSON.parse(store.getItem(INDEX_KEY) ?? '{}') as Record<number, SlotInfo>;
+    const raw = JSON.parse(store.getItem(indexKey()) ?? '{}') as Record<number, SlotInfo>;
     return raw && typeof raw === 'object' ? raw : {};
   } catch {
     return {};
@@ -302,7 +300,7 @@ export function saveGame(game: Campaign, view: ViewState | null, slot = 0, name?
     store.setItem(keyOf(slot), text);
     const index = readIndex(store);
     index[slot] = infoOf(slot, JSON.parse(text) as SaveFile);
-    store.setItem(INDEX_KEY, JSON.stringify(index));
+    store.setItem(indexKey(), JSON.stringify(index));
     return true;
   } catch {
     return false; // full or refused: the game goes on, unsaved
@@ -345,7 +343,7 @@ export function listSaves(): (SlotInfo | null)[] {
   });
   if (changed) {
     try {
-      store.setItem(INDEX_KEY, JSON.stringify(index));
+      store.setItem(indexKey(), JSON.stringify(index));
     } catch {
       /* the list is shown all the same */
     }
@@ -382,7 +380,7 @@ export interface Settings {
   /** Picking an operative from the roster, with Tab or by number: the view goes to them every time, or only when
    *  they are off the screen, so that what was being looked at stays in view. */
   centreOnPick: 'always' | 'off-screen';
-  /** A click on the ground moves the whole squad while no hostile is in view; Shift+click, one operative. */
+  /** Quick mode: a click on the ground moves the whole squad while no hostile is in view; Shift+click, one operative. */
   squadMoves: boolean;
 }
 

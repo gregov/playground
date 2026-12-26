@@ -90,7 +90,7 @@ On the map:
 `state()` on the ground gives:
 
 - `codename`, `kind` (wreck, terror, outpost, defence), `turn`, `side` (whose turn), `outcome` (null while it
-  goes on; won, lost or withdrawn), `size`,
+  goes on; won, lost or withdrawn), `quick` (see Quick mode), `cleared` (every hostile down, something still to be found), `size`,
   `night`, `selectedId`, `busy` (something still playing out).
 - `squad`: each operative in full: `id`, `name`, `rank`, place and `facing`, `kneeling`, `tu`/`tuMax`,
   `energy`/`energyMax`, `health`/`healthMax`, `stun`, `morale`, `wounds` by part of the body, `bleeding`
@@ -107,7 +107,7 @@ On the map:
 is one of: `spotted` (a hostile came into view), `fired`, `hit` (damage, a wound, or stun), `died`, `out`
 (knocked out), `woke`, `bleed`, `healed` (with `revived: true` for one brought back), `handled`, `struck`,
 `thrown`, `blast`, `thud`, `smashed`, `ignited`, `smoked`, `tripped`, `scanned`, `panic`, `psi`, `released`,
-`objective`, `hunt` (two rounds with no contact: they come for the squad), `side`, `newTurn`, `ended`, `denied` (an order refused). Pass the last `seq` seen as
+`objective`, `cleared`, `hunt` (quick mode: they come for the squad), `side`, `newTurn`, `ended`, `denied` (an order refused). Pass the last `seq` seen as
 `since` to get only what is new.
 
 ## The map in text
@@ -134,8 +134,14 @@ low, `w` a window, `D` a closed door, `d` an open door. Only letters and plain s
   get up with 5 health, no wound, and half their time units: they can move and act at once. `reviveTurns` in their state counts
   what is left; on the screen, a green ring blinks round their body. Someone has to be right next to the body.
 - A hostile knocked out (the stun baton, `act(id, 'strike')`) can be taken alive if the site is secured.
-- The mission is won when the hostiles are down, and lost with the squad. `act(id, 'overwatch')` leaves someone on
-  guard for the turn. Withdrawing (from the pause menu) takes home only those on the landing zone.
+- The mission is won when the hostiles are down and, if their craft still has its power source, it has been
+  found; it is lost with the squad. Withdrawing (from the pause menu) takes home only those on the landing zone.
+
+## Quick mode
+
+The page with `?mode=quick` plays by other rules, with saves of its own: the last hostile down wins the mission at once;
+after two rounds with no contact every hostile comes for the squad; `act(id, 'overwatch')` leaves someone on guard with a
+snap shot kept back. The bases restock, keep their scientists busy and rest the wounded by themselves.
 
 ## A first session
 

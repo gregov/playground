@@ -391,6 +391,31 @@ kbd {
         </a>
       </li>
 
+      <!-- ============ Area 1207, quick mode: the same build, by its address ============ -->
+      <li>
+        <a class="card area" href="area-1207/dist/index.html?mode=quick" aria-labelledby="aq-title" aria-describedby="aq-desc">
+          <div class="cover">
+            <!-- the game's cover picture -->
+            <img src="area-1207/dist/cover.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
+          </div>
+          <div class="body">
+            <p class="genre">Strategy and squad tactics, faster</p>
+            <h2 id="aq-title">Area <span>1207</span> Quick</h2>
+            <p class="desc" id="aq-desc">The same war in shorter sittings. The base restocks itself, the scientists find their own work, the wounded are rested, and hostiles come to you: the last kill ends the mission.</p>
+            <ul class="chips">
+              <li>1 player</li>
+              <li>Turn-based</li>
+              <li>Mouse, touch or gamepad</li>
+              <li class="saved" id="aq-turn" hidden></li>
+            </ul>
+            <div class="go">
+              <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
+              <kbd aria-hidden="true">8</kbd>
+            </div>
+          </div>
+        </a>
+      </li>
+
       <!-- ============ Marées d'Acier ============ -->
       <li>
         <a class="card tides" href="marees-d-acier/index.html" aria-labelledby="ma-title" aria-describedby="ma-desc">
@@ -411,7 +436,7 @@ kbd {
             </ul>
             <div class="go">
               <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
-              <kbd aria-hidden="true">8</kbd>
+              <kbd aria-hidden="true">9</kbd>
             </div>
           </div>
         </a>
@@ -436,7 +461,7 @@ kbd {
             </ul>
             <div class="go">
               <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
-              <kbd aria-hidden="true">9</kbd>
+              <kbd aria-hidden="true">0</kbd>
             </div>
           </div>
         </a>
@@ -461,7 +486,6 @@ kbd {
             </ul>
             <div class="go">
               <span class="cta">Play <svg viewBox="0 0 7 8" aria-hidden="true"><path d="M0 0 7 4 0 8Z"/></svg></span>
-              <kbd aria-hidden="true">0</kbd>
             </div>
           </div>
         </a>
@@ -542,12 +566,13 @@ kbd {
   const run = document.getElementById('rk-best');
   const season = document.getElementById('ts-season');
   const mission = document.getElementById('ar-turn');
+  const quick = document.getElementById('aq-turn');
   const tides = document.getElementById('ma-round');
   const decay = document.getElementById('sd-cycle');
   const creche = document.getElementById('cr-steps');
   const pastorale = document.getElementById('pa-steps');
   const showSaved = () => {
-    let score = 0, parts = 0, chase = 0, match = 0, day = 0, round = 0, cycle = 0, cycles = 0, steps = 0, santons = 0;
+    let score = 0, parts = 0, chase = 0, match = 0, day = 0, quickDay = 0, round = 0, cycle = 0, cycles = 0, steps = 0, santons = 0;
     try {
       score = +localStorage.getItem('neon-whiskers-best') || 0;
       chase = +localStorage.getItem('run-kitty-run-best') || 0;
@@ -557,10 +582,12 @@ kbd {
       const spirit = JSON.parse(localStorage.getItem('esprit-d-equipe.season.v1') || 'null');
       if (spirit && Number.isInteger(spirit.matchIndex) && spirit.matchIndex >= 0 && spirit.matchIndex < 5) match = spirit.matchIndex + 1;
       // a campaign in progress: the save holds the whole game, and with it the day it has got to
-      const area = JSON.parse(localStorage.getItem('area-1207.save') || 'null');
-      if (area && area.game && area.game.world && Number.isFinite(area.game.world.time) && Number.isFinite(area.game.world.started)) {
-        day = Math.floor((area.game.world.time - area.game.world.started) / 86400000) + 1;
-      }
+      const dayOf = (key) => {
+        const world = JSON.parse(localStorage.getItem(key) || 'null')?.game?.world;
+        return world && Number.isFinite(world.time) && Number.isFinite(world.started) ? Math.floor((world.time - world.started) / 86400000) + 1 : 0;
+      };
+      day = dayOf('area-1207.save');
+      quickDay = dayOf('area-1207.quick.save');
       // a game of Marées d'Acier under way: the round it has got to, of 15
       const tide = JSON.parse(localStorage.getItem('marees-d-acier.save.v1') || 'null');
       if (tide && tide.phase === 'play' && Number.isInteger(tide.round) && tide.round >= 1 && tide.round <= 15) round = tide.round;
@@ -587,6 +614,8 @@ kbd {
     if (match) season.textContent = `Match ${match} of 5`;
     mission.hidden = !day;
     if (day) mission.textContent = `Day ${day}`;
+    quick.hidden = !quickDay;
+    if (quickDay) quick.textContent = `Day ${quickDay}`;
     tides.hidden = !round;
     if (round) tides.textContent = `Round ${round} of 15`;
     decay.hidden = !cycle;

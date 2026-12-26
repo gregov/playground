@@ -20,7 +20,7 @@ import { ALL_KINDS, BELT_SIZE, GEAR, PACK_SIZE, VEST_NAMES } from '../engine/ite
 import { badge } from './hud.ts';
 import {
   GOODS, ITEMS, HEAD_OF_RESEARCH, PROJECTS, type ProjectDef, SALE, STORE_NAMES, atWork, buy, canMake, canResearch, dropJob, dropProject, freeEngineers,
-  freeScientists, itemById, progressWord, projectById, sell, setEngineers, setQuantity, setScientists, startJob,
+  freeScientists, itemById, progressWord, projectById, sell, setEngineers, setQuantity, setScientists, startJob, startProject,
 } from '../engine/tech.ts';
 import { craftLine } from './worldHud.ts';
 import type { Sfx } from '../audio/sfx.ts';
@@ -121,6 +121,7 @@ const STEWARDS: Record<Steward, [string, string]> = {
 
 /** The button that has a chore seen to, or leaves it to the player. */
 const autoButton = (world: World, steward: Steward): string => {
+  if (!world.quick) return '';
   const on = isAuto(here(world), steward);
   return `<button class="btn" data-act="auto" data-arg="${steward}" aria-pressed="${on}" title="${STEWARDS[steward][1]}">${STEWARDS[steward][0]}: ${on ? 'auto' : 'by hand'}</button>`;
 };
@@ -146,8 +147,8 @@ const renameForm = (current: string, what: string): string => `<div class="flex 
 
 const TEMPLATE = `
 <div data-ref="screen" class="scanlines pointer-events-auto absolute inset-0 z-20 hidden flex-col gap-2 bg-void p-2 font-mono text-[11px] uppercase tracking-widest text-phos">
-  <header class="bevel flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5">
-    <span class="text-amber">Area 1207 <span class="hidden sm:inline">· <span data-ref="baseName"></span></span></span>
+  <header class="bevel flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 max-sm:gap-y-1.5 max-sm:px-2">
+    <span class="hidden text-amber sm:inline">Area 1207 <span>· <span data-ref="baseName"></span></span></span>
     <span class="flex items-center gap-1">
       <button class="btn" data-act="menu" title="Pause: save, load, settings">Menu</button>
       <button class="btn" data-act="tab" data-arg="${TABS.indexOf('Archive')}" data-ref="docsBtn" title="Docs: the archive and the player's manual (${TABS.indexOf('Archive') + 1})">Docs</button>
@@ -156,12 +157,12 @@ const TEMPLATE = `
     <span data-ref="clock" class="hidden text-ice tabular-nums lg:inline"></span>
     <span>Funds <b data-ref="funds" class="font-normal text-ice tabular-nums"></b></span>
     <span class="hidden md:inline" title="What the regions pay each month, less pay, upkeep and the aircraft">A month <b data-ref="balance" class="font-normal tabular-nums"></b></span>
-    <span class="ml-auto flex flex-wrap items-center gap-1">
-      <span data-ref="tabs" class="flex flex-wrap gap-1">
+    <span class="contents items-center gap-1 sm:ml-auto sm:flex sm:flex-wrap">
+      <span data-ref="tabs" class="flex flex-wrap gap-1 max-sm:order-last max-sm:grid max-sm:w-full max-sm:grid-cols-3">
         ${TABS.map((name, n) => (name === 'Archive' ? '' : `<button class="btn" data-act="tab" data-arg="${n}" title="${name} (${n + 1})">${name}</button>`)).join('')}
       </span>
-      <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      <button class="btn btn-go w-16" data-act="close" title="Back to the map (Esc, or B)">Map</button>
+      <span class="mx-1 hidden h-5 w-px bg-edge-hi sm:block"></span>
+      <button class="btn btn-go w-16 max-sm:ml-auto" data-act="close" title="Back to the map (Esc, or B)">Map</button>
     </span>
   </header>
 
@@ -200,10 +201,11 @@ const TEMPLATE = `
     </section>
 
     <section data-pane="Research" class="hidden min-h-0 flex-col gap-2 md:h-full md:flex-row">
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:overflow-auto">
-        <section data-ref="labBenches" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
+      <!-- on a small screen: what can be started or bought first, then what is picked, and the benches last -->
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 max-md:contents md:overflow-auto">
+        <section data-ref="labBenches" class="bevel max-md:order-last flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="labTree" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
-        <div class="grid gap-2 lg:grid-cols-2">
+        <div class="grid gap-2 max-md:order-1 lg:grid-cols-2">
           <section data-ref="labQueue" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
           <section data-ref="labStaff" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         </div>
@@ -212,8 +214,9 @@ const TEMPLATE = `
     </section>
 
     <section data-pane="Workshop" class="hidden min-h-0 flex-col gap-2 md:h-full md:flex-row">
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:overflow-auto">
-        <section data-ref="shopBenches" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
+      <!-- on a small screen: what can be started or bought first, then what is picked, and the benches last -->
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 max-md:contents md:overflow-auto">
+        <section data-ref="shopBenches" class="bevel max-md:order-last flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="shopStock" class="bevel flex flex-col gap-1 px-3 py-2 normal-case tracking-normal"></section>
       </div>
       <aside class="flex w-full shrink-0 flex-col gap-2 md:w-96 md:overflow-auto">
@@ -766,7 +769,8 @@ export class BaseScreen {
         break;
       }
       case 'startProject':
-        this.done(pursue(world, arg), `${projectById(arg)?.name ?? 'It'}: in hand, with every scientist at a bench.`);
+        if (world.quick) this.done(pursue(world, arg), `${projectById(arg)?.name ?? 'It'}: in hand, with every scientist at a bench.`);
+        else this.done(startProject(world, arg), `${projectById(arg)?.name ?? 'It'}: in hand, with every scientist who was free.`);
         break;
       case 'dropProject':
         setAuto(here(world), 'labs', false);
@@ -1194,7 +1198,7 @@ export class BaseScreen {
             </span>
           </span>
           <span class="w-12 shrink-0 sm:w-14" title="Health ${s.health}/${s.stats.health}">${meter(s.health / s.stats.health, 'bg-alert')}</span>
-          ${strip(s)}
+          <span class="contents max-sm:hidden">${strip(s)}</span>
         </button>
         ${presets.length ? `<select data-act="preset" data-arg="${s.id}" aria-label="The role ${s.name} has: choose one to give them its kit"
           title="The role whose kit they have: choose one to give it to them"
@@ -1652,8 +1656,9 @@ export class BaseScreen {
       </div>
       <blockquote class="m-0 flex flex-col gap-1 border-l-2 border-phos-dim pl-2 leading-relaxed"><p class="m-0 italic text-phos-dim">“${p.note}”</p><footer class="text-[0.85em] uppercase tracking-widest text-phos-dim">${HEAD_OF_RESEARCH}</footer></blockquote>
       ${state === 'known' ? `<p class="m-0 leading-relaxed"><span class="uppercase tracking-widest text-ice">Found</span> ${p.finding}</p>` : ''}
-      ${state === 'open' ? `<div>${button('Start it', 'startProject', p.id, { tone: 'btn-go', cls: 'uppercase tracking-widest', off: atWork(world).scientists <= 0 ? 'Nobody at a bench' : null })}</div>
-        ${dim('Every scientist at a bench goes on it, and what it uses up comes off the shelves now. Projects in hand keep the work done on them.')}` : ''}
+      ${state === 'open' ? `<div>${button('Start it', 'startProject', p.id, { tone: 'btn-go', cls: 'uppercase tracking-widest', off: world.quick ? (atWork(world).scientists <= 0 ? 'Nobody at a bench' : null) : freeScientists(world) <= 0 ? 'Nobody free to put on it' : null })}</div>
+        ${dim(world.quick ? 'Every scientist at a bench goes on it, and what it uses up comes off the shelves now. Projects in hand keep the work done on them.'
+          : `Every scientist who is free goes on it, and what it uses up comes off the shelves now. ${plural(freeScientists(world), 'scientist')} free.`)}` : ''}
       ${state === 'needs' ? dim('What the squads bring home is what the laboratories have to work on: their alloy, their power sources, their dead, and the living.') : ''}`);
   }
 
@@ -1662,6 +1667,7 @@ export class BaseScreen {
    *  selling them. */
   private showWorkshop(world: World): void {
     const jobs = here(world).jobs;
+    this.ref('shopAuto').classList.toggle('!hidden', !world.quick);
     this.fill('shopAuto', head('Restocking', autoButton(world, 'shelves')) + dim(`Buys in what the kits, the holds and the fighters are short of, and never takes the funds below ${money(FLOAT)}.`));
     this.fill('shopStaff', this.staffPanel(world, 'engineer', 'Engineers'));
 
@@ -1734,7 +1740,8 @@ export class BaseScreen {
       }
       return n > 0 ? { n, ...next! } : null;
     };
-    const COLS = 'grid-cols-[30px_minmax(9rem,1fr)_3.5rem_9.5rem_6.5rem_6.5rem_7rem]';
+    // on a small screen, two rows for each: what it is and how many, then its buttons
+    const COLS = 'max-sm:grid-cols-[30px_1fr_1fr_1fr] max-sm:gap-y-1 sm:grid-cols-[30px_minmax(9rem,1fr)_3.5rem_9.5rem_6.5rem_6.5rem_7rem]';
     const small = '!w-full !px-1 !py-1 text-[10px]';
     const line = (id: string): string => {
       const make = itemById(id);
@@ -1766,10 +1773,10 @@ export class BaseScreen {
         : '';
       return `<div class="shop-line grid ${COLS} cursor-pointer items-center gap-x-2 border-b border-edge-hi/20 px-1 py-1" data-act="shopItem" data-arg="${id}" aria-pressed="${id === this.shopItem}">
         <span class="kit-cell ${pic ? '' : 'empty'}">${pic ? `<img src="${pic.src}" alt="">` : ''}</span>
-        <span class="min-w-0" title="${about}"><span class="block truncate">${name}</span>${madeOf ? `<span class="block truncate text-[10px] text-phos-dim">${madeOf}</span>` : ''}</span>
+        <span class="min-w-0 max-sm:col-span-2" title="${about}"><span class="block truncate">${name}</span>${madeOf ? `<span class="block truncate text-[10px] text-phos-dim">${madeOf}</span>` : ''}</span>
         <span class="text-right tabular-nums" title="${kept ? `${kept} more spoken for: in kits, in the hold or loaded` : 'On the shelves'}">${have - kept}${kept ? `<span class="text-phos-dim">+${kept}</span>` : ''}</span>
-        <span>${comingCell}</span>
-        <span>${sellCell}</span><span>${buyCell}</span><span>${makeCell}</span>
+        <span class="${comingCell ? '' : 'max-sm:hidden'} max-sm:order-last max-sm:col-span-3 max-sm:col-start-2">${comingCell}</span>
+        <span class="max-sm:col-start-2">${sellCell}</span><span>${buyCell}</span><span>${makeCell}</span>
       </div>`;
     };
     const [, , ids] = tabs.find(([key]) => key === this.shopTab)!;
@@ -1785,8 +1792,8 @@ export class BaseScreen {
           <span class="tabular-nums ${shelved(world) >= capacity.shelves ? 'text-amber' : 'text-phos'}">${shelved(world)}/${capacity.shelves}</span>
           <span class="w-24">${meter(capacity.shelves ? shelved(world) / capacity.shelves : 0, 'bg-phos')}</span></span>
       </div>
-      <div class="overflow-x-auto"><div class="min-w-[46rem]">
-        <div class="grid ${COLS} items-end gap-x-2 border-b border-edge-hi/40 pt-2 pb-1 text-[10px] uppercase tracking-widest text-phos-dim">
+      <div class="overflow-x-auto"><div class="sm:min-w-[46rem]">
+        <div class="hidden ${COLS} items-end sm:grid gap-x-2 border-b border-edge-hi/40 pt-2 pb-1 text-[10px] uppercase tracking-widest text-phos-dim">
           <span></span><span></span><span class="text-right">Here</span><span>Coming</span><span class="text-center">Sell</span><span class="text-center">Buy</span><span class="text-center">Make</span>
         </div>
         ${lines || `<p class="m-0 py-2 text-phos-dim">Nothing here yet. ${this.shopTab === 'salvage' ? 'What the squads bring home from a site comes here.' : 'More comes with research.'}</p>`}

@@ -32,7 +32,7 @@ export const DEV_MISSION_NAMES: Record<MissionKind, string> = {
 };
 
 /** A mission of the kind asked for, with the squad of a skirmish. */
-export function devMission(seed: number, spec: DevMission): GameState {
+export function devMission(seed: number, spec: DevMission, quick = false): GameState {
   const names = makeRng((seed ^ 0x51f15e5) >>> 0);
   const taken = new Set<string>();
   // the skirmish's own four, made again in the same way
@@ -53,7 +53,7 @@ export function devMission(seed: number, spec: DevMission): GameState {
   const cause = spec.kind === 'terror' ? 'terror' : hidden ? 'outpost' : spec.landed ? 'landing' : 'crash';
   const crew = crewAt({ kind: spec.craft, cause }, FAIR, spec.months);
   const { mission, rng } = missionFor(seed, loads, spec.kind === 'defence' ? { ...crew, warders: crew.warders + 1, skitters: crew.skitters + 2 } : crew, {
-    hold: ['carbineClip', 'carbineClip', 'grenade'], kind: spec.kind, alloys: hidden ? 60 : INTRUDERS[spec.craft].alloys,
+    hold: ['carbineClip', 'carbineClip', 'grenade'], kind: spec.kind, quick, alloys: hidden ? 60 : INTRUDERS[spec.craft].alloys,
     ...(spec.kind === 'defence' ? { facilities: starterBase() } : {}),
     site: { terrain: spec.kind === 'terror' ? 'town' : 'farmland', craft: { kind: spec.craft, landed: spec.landed }, night: spec.night },
   });
@@ -124,9 +124,9 @@ const DAY = 86_400_000;
 
 /** A campaign as it would be at a stage of its development: the date, what is known, what is built, who and what there is
  *  at the base, the aircraft in the hangars. Its base is placed (in the Alps, as every campaign made behind the title is). */
-export function campaignAtPhase(seed: number, phaseId: string): Campaign {
+export function campaignAtPhase(seed: number, phaseId: string, quick = false): Campaign {
   const phase = PHASES.find((p) => p.id === phaseId) ?? PHASES[0]!;
-  const campaign = newCampaign(seed);
+  const campaign = newCampaign(seed, { quick });
   const world = campaign.world!;
   world.nextRaid = world.started + (1 + phase.months * 30) * DAY + 6 * 3_600_000;
   world.time = world.started + phase.months * 30.5 * DAY;

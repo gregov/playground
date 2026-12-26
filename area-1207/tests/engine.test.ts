@@ -665,7 +665,6 @@ test('a patrol keeps half its time units back to react with, however many legs t
   let moved = 0;
   for (let turn = 0; turn < 6; turn++) {
     assert.equal(foesInSight(battle, 'hostile').length, 0, 'nobody in sight');
-    mission.quiet = 0; // not long enough for it to come looking
     const events = run(endTurn(battle));
     moved += events.filter((e) => e.type === 'step' && e.unitId === foe.id).length;
     assert.ok(foe.tu >= Math.ceil(foe.stats.timeUnits / 2), `turn ${turn}: ${foe.tu} of ${foe.stats.timeUnits} left`);

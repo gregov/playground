@@ -16,7 +16,7 @@ import { promote } from './ranks.ts';
 import { cleanName, drawHold, drawKit, drawPlatforms, learn, putBack, starterKits } from './roster.ts';
 import { edgeFrom } from './tech.ts';
 import { craftById, makeCraft, monthOf, note, siteById, squadFor, sway, tallyActivity } from './world.ts';
-import { replaceFallen } from './stewards.ts';
+import { STEWARDS, replaceFallen } from './stewards.ts';
 import { unload } from './transports.ts';
 import { atBase, baseById, here, soldiersAt } from './here.ts';
 
@@ -30,6 +30,8 @@ export interface CampaignOptions {
   unsited?: boolean;
   /** With the guide for a first campaign. */
   guide?: boolean;
+  /** Quick mode: chores seen to, shorter missions. */
+  quick?: boolean;
 }
 
 /** A new campaign: one base, in the Alps until the player chooses somewhere else, two fighters and a transport
@@ -55,9 +57,11 @@ export function newCampaign(seed: number, options: CampaignOptions = {}): Campai
     jobs: [],
     exposure: 0,
     platforms: [],
+    ...(options.quick ? { auto: [...STEWARDS] } : {}),
   };
   const start = Date.UTC(2031, 0, 1, 6, 0, 0);
   const world: World = {
+    ...(options.quick ? { quick: true as const } : {}),
     time: start,
     started: start,
     funds: 1200,
@@ -179,7 +183,7 @@ function assaultFrom(campaign: Campaign, world: World, craftId: number): Mission
   const platforms = kind === 'infiltration' ? [] : drawPlatforms(world, craft);
   const alloys = site.cause === 'outpost' ? 60 : INTRUDERS[site.kind].alloys * (site.cause === 'crash' ? 1 : 2);
   const { mission } = missionFor(site.seed, loads, crewAt(site, world.level, monthsIn(world)), {
-    edge: edgeFrom(world), hold, alloys, level: world.level, kind, platforms,
+    edge: edgeFrom(world), hold, alloys, level: world.level, kind, platforms, quick: world.quick,
     site: {
       terrain: site.cause === 'terror' ? 'town' : terrainAt(site),
       craft: { kind: site.kind, landed: site.cause !== 'crash' },
@@ -216,7 +220,7 @@ function defendFrom(campaign: Campaign, world: World, raider: Intruder): Mission
   const loads: (Loadout & { short: string[] })[] = home.map((soldier) => ({ soldier, ...drawKit(world, soldier.kit, soldier.vest) }));
   const crew = crewAt({ kind: raider.kind, cause: 'landing' }, world.level, monthsIn(world));
   const { mission } = missionFor((raider.id * 7919 + world.time) >>> 0, loads, { ...crew, warders: crew.warders + 1, skitters: crew.skitters + 2 }, {
-    edge: edgeFrom(world), alloys: 0, level: world.level, kind: 'defence', facilities: here(world).facilities,
+    edge: edgeFrom(world), alloys: 0, level: world.level, kind: 'defence', facilities: here(world).facilities, quick: world.quick,
   });
   campaign.mission = mission;
   world.away = { siteId: 0, craftId: 0, soldierIds: home.map((s) => s.id) };

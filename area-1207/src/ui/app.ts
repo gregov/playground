@@ -3,7 +3,7 @@
 
 import type { Campaign, MissionKind } from '../state/types.ts';
 import { type Rng, bindRng } from '../state/rng.ts';
-import { hasSave, listSaves, loadGame, loadSettings, saveGame, saveSettings } from '../state/save.ts';
+import { hasSave, listSaves, loadGame, loadSettings, saveGame, saveSettings, useSavesOf } from '../state/save.ts';
 import { battleOf, beginAssault, beginDefence, endAssault, newCampaign } from '../engine/campaign.ts';
 import { followGuide, guideButton } from '../engine/guide.ts';
 import { GuidePanel } from './guide.ts';
@@ -38,6 +38,8 @@ export class App {
   private readonly guide: GuidePanel;
   private readonly sfx = new Sfx();
   private readonly settings = loadSettings();
+  /** Quick mode, from the page's address (?mode=quick): the front page has a card for each. */
+  private readonly quick = new URLSearchParams(location.search).get('mode') === 'quick';
   /** A world to turn slowly behind the title screen. */
   private readonly backdrop = newCampaign(1207);
   private mode: 'world' | 'tactical' = 'world';
@@ -46,10 +48,11 @@ export class App {
   private sinceGuide = 0;
 
   constructor(canvas: HTMLCanvasElement, tacticalRoot: HTMLElement, worldRoot: HTMLElement, baseRoot: HTMLElement, shellRoot: HTMLElement, guideRoot: HTMLElement) {
+    useSavesOf(this.quick ? 'quick' : 'classic');
     this.sfx.enabled = this.settings.sound;
     this.sfx.music.enabled = this.settings.music;
     const blocked = (): boolean => this.shell.open !== null || this.base.open;
-    this.shell = new Shell(shellRoot, (action, arg) => this.act(action, arg));
+    this.shell = new Shell(shellRoot, this.quick, (action, arg) => this.act(action, arg));
     // one set of sprites, for the site and for the archive's pictures
     const atlas = buildAtlas();
     this.tactical = new Game(canvas, tacticalRoot, atlas, this.sfx, this.settings, {
@@ -297,14 +300,14 @@ export class App {
         this.shell.showSetup();
         break;
       case 'start':
-        this.play(newCampaign(this.newSeed(), { level: this.shell.level, unsited: true, guide: this.shell.guide }));
+        this.play(newCampaign(this.newSeed(), { level: this.shell.level, unsited: true, guide: this.shell.guide, quick: this.quick }));
         break;
       case 'back':
         if (this.shell.backTo === 'menu' && this.campaign) this.showMenu();
         else this.shell.showTitle(hasSave());
         break;
       case 'skirmish':
-        this.play({ ...newGame(this.newSeed()), world: null });
+        this.play({ ...newGame(this.newSeed(), this.quick), world: null });
         break;
       case 'dev':
         this.shell.showDev(this.shell.open === 'menu' ? 'menu' : 'title');
@@ -320,10 +323,10 @@ export class App {
         break;
       }
       case 'devMission':
-        this.play({ ...devMission(this.newSeed(), { ...this.shell.dev, kind: arg as MissionKind }), world: null });
+        this.play({ ...devMission(this.newSeed(), { ...this.shell.dev, kind: arg as MissionKind }, this.quick), world: null });
         break;
       case 'devPhase':
-        this.play(campaignAtPhase(this.newSeed(), arg));
+        this.play(campaignAtPhase(this.newSeed(), arg, this.quick));
         break;
       case 'continue': {
         const file = loadGame();

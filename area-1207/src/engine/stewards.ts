@@ -1,6 +1,6 @@
 /* The chores of a base, done without being asked: the shelves filled up again, the scientists kept busy, and the
- * wounded of a squad stood down for someone fit until they have mended. Each can be left to the player instead
- * (`Base.manual`). They run once an hour, at the base the rules are looking at, and only ever do what the player
+ * wounded of a squad stood down for someone fit until they have mended. Only those in `Base.auto` are done: all of
+ * them to begin with in quick mode, none in the classic game. They run once an hour, at the base the rules are looking at, and only ever do what the player
  * could do by hand, by the same rules. */
 
 import type { Base, Craft, Soldier, Steward, World } from '../state/types.ts';
@@ -19,11 +19,13 @@ export const FIT = 0.75;
 /** Too dear to be bought without being asked. */
 const ASK_FIRST: readonly string[] = ['cannonPlatform', 'rocketPlatform'];
 
-export const isAuto = (base: Base, steward: Steward): boolean => !base.manual?.includes(steward);
+export const STEWARDS: readonly Steward[] = ['shelves', 'labs', 'rota'];
+
+export const isAuto = (base: Base, steward: Steward): boolean => base.auto?.includes(steward) ?? false;
 
 export function setAuto(base: Base, steward: Steward, on: boolean): void {
-  const rest = (base.manual ?? []).filter((s) => s !== steward);
-  base.manual = on ? rest : [...rest, steward];
+  const rest = (base.auto ?? []).filter((s) => s !== steward);
+  base.auto = on ? [...rest, steward] : rest;
   // those standing in stay where they are: from here on the squad is the player's to pick
   if (steward === 'rota' && !on) base.standIns = [];
 }

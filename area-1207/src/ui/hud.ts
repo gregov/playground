@@ -2,6 +2,7 @@
  * minimap, the selected operative's card with what it holds and its orders, the inventory, the map
  * screen, and the summary that closes a mission. Plain DOM, styled with Tailwind classes. */
 
+import { foldHead, foldPress, moreButton, showMore } from './fold.ts';
 import type { Mission, MissionKind, Unit } from '../state/types.ts';
 import { COST } from '../engine/tiles.ts';
 import { DIR_NAMES } from '../engine/grid.ts';
@@ -111,6 +112,8 @@ export interface HudView {
   resetArmed: boolean;
   /** Walks are for the whole squad (the Squad button); and whether that can be, with no hostile in view. */
   squadMode: boolean;
+  /** Quick mode: the squad walks together unless told otherwise, and Overwatch has a button. */
+  quick: boolean;
   /** Whether the selected operative has the time units, and the gun, to go on watch. */
   canWatch: boolean;
   squadOk: boolean;
@@ -160,6 +163,9 @@ const bar = (id: string, label: string, fill: string, kept = false): string => `
     <span data-ref="${id}Num" class="w-11 text-right tabular-nums"></span>
   </div>`;
 
+/** The orders that wait for a target. */
+const AIMS: ReadonlySet<string> = new Set(['snap', 'aimed', 'auto', 'throw', 'strike', 'control', 'turn']);
+
 const FUSES = [0, 1, 2, 3, 4, 5, 8, 12];
 
 const HAND_NAMES = { R: 'The right hand', L: 'The left hand' } as const;
@@ -173,21 +179,21 @@ function kitBox(g: KitGroup, locked: boolean): string {
         title="${HAND_NAMES[g.where]}${g.lit ? ', the one in use: the keys and a plain click on a hostile go by it' : ': make it the one in use'}"><span class="text-phos-dim">${g.where}</span> ${what}</button>`
     : `<span class="px-1.5 normal-case tracking-normal" title="${g.where === 'Belt' ? 'On the belt' : 'In the pack'}: an order for it takes it up into a free hand first"><span class="text-phos-dim">${g.where}</span> ${what}</span>`;
   const orders = g.orders.map((o) =>
-    `<button class="btn" data-act="${o.act}" data-arg="${g.at}" aria-pressed="${o.on}" title="${o.title}${o.why ? ` ${o.why}.` : ''}" ${locked || o.why ? 'disabled' : ''}>${o.mark ? '› ' : ''}${o.label} ${o.cost}</button>`).join('');
+    `<button class="btn ${o.act === 'reload' && o.why ? 'extra' : ''}" data-act="${o.act}" data-arg="${g.at}" aria-pressed="${o.on}" title="${o.title}${o.why ? ` ${o.why}.` : ''}" ${locked || o.why ? 'disabled' : ''}>${o.mark ? '› ' : ''}${o.label} ${o.cost}</button>`).join('');
   const fuses = g.fusing
     ? `<span class="text-phos-dim">Turns:</span>${FUSES.map((n) => `<button class="btn !px-2" data-act="fuse" data-arg="${n}" title="${n === 0 ? 'Goes off at the end of this turn' : `Goes off at the end of the turn ${n} after this one`}" ${locked ? 'disabled' : ''}>${n}</button>`).join('')}`
     : '';
-  return `<span class="bevel-in flex flex-wrap items-center gap-1 p-[2px]" role="group" aria-label="${g.where}">${head}${orders}${fuses}</span>`;
+  return `<span class="bevel-in ${g.lit ? '' : 'extra'} flex flex-wrap items-center gap-1 p-[2px]" role="group" aria-label="${g.where}">${head}${orders}${fuses}</span>`;
 }
 
 const TEMPLATE = `
 <div class="absolute inset-0 flex flex-col gap-2 p-2 font-mono text-[11px] uppercase tracking-widest text-phos">
 
   <header class="bevel pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 short:py-1">
-    <span class="text-amber">Area 1207</span>
+    <span class="hidden text-amber sm:inline">Area 1207</span>
     <span class="hidden sm:inline short:hidden">Op <b data-ref="codename" class="font-normal text-ice"></b></span>
     <span>Turn <b data-ref="turn" class="font-normal text-ice tabular-nums"></b></span>
-    <span class="flex items-center gap-2">
+    <span class="hidden items-center gap-2 sm:flex">
       <span class="hidden md:inline short:hidden">Surveyed</span>
       <span class="bevel-in relative hidden h-3 w-24 md:block short:hidden"><span data-ref="surveyFill" class="absolute inset-y-0 left-0 bg-phos"></span></span>
       <b data-ref="survey" class="font-normal text-ice tabular-nums"></b>
@@ -195,11 +201,11 @@ const TEMPLATE = `
     <span data-ref="contacts" class="flex flex-wrap items-center gap-1 text-alert"></span>
     <span class="ml-auto flex flex-wrap items-center gap-1">
       <button class="btn" data-act="levelDown" title="Show one level less (Page Down)" aria-label="Level down">▼</button>
-      <button class="btn w-20" data-act="levelAuto" data-ref="level" title="Let the view pick the level (Home)"></button>
+      <button class="btn w-20 sm:w-24" data-act="levelAuto" data-ref="level" title="Let the view pick the level (Home)"></button>
       <button class="btn" data-act="levelUp" title="Show one level more (Page Up)" aria-label="Level up">▲</button>
       <button class="btn hidden sm:inline-flex short:hidden" data-act="allLevels" data-ref="allLevels" title="Every level at once, roofs and all (0)">All</button>
-      <button class="btn" data-act="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
-      <button class="btn" data-act="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <button class="btn hidden sm:inline-flex" data-act="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <button class="btn hidden sm:inline-flex" data-act="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
       <button class="btn" data-act="map" title="The map of the site, a level at a time (P)">Site</button>
       <button class="btn hidden sm:inline-flex short:hidden" data-act="reach" data-ref="reach" title="Show where the operative can get to this turn (R)">Reach</button>
       <button class="btn hidden sm:inline-flex" data-act="sound" data-ref="sound" title="Sound (M)">Sound</button>
@@ -208,18 +214,18 @@ const TEMPLATE = `
     </span>
   </header>
 
-  <div class="flex min-h-0 flex-1 items-start justify-between gap-2">
-    <aside data-ref="roster" class="pointer-events-auto flex w-36 flex-col gap-1 sm:w-44 short:w-auto short:flex-row"></aside>
+  <div class="flex min-h-0 flex-1 items-start justify-between gap-2 max-sm:flex-wrap max-sm:content-start">
+    <aside data-ref="roster" class="pointer-events-auto flex w-full flex-wrap gap-1 sm:w-44 sm:flex-col sm:flex-nowrap short:w-auto short:flex-row"></aside>
     <!-- what happened to the squad in the other side's turn: until it is put away, or the next order is given -->
     <section data-ref="report" class="bevel pointer-events-auto hidden w-[min(28rem,100%)] flex-col gap-1.5 px-3 py-2" aria-live="polite">
       <div class="flex items-center gap-2"><h2 class="m-0 text-[10px] font-normal text-amber">While they moved</h2>
         <button class="btn ml-auto !px-2 !py-0.5" data-act="closeReport" title="Put the report away">Close</button></div>
       <ul data-ref="reportLines" class="m-0 flex list-none flex-col gap-1 p-0 normal-case tracking-normal"></ul>
     </section>
-    <aside class="flex w-44 flex-col items-end gap-2 sm:w-52 short:hidden">
-      <section class="bevel pointer-events-auto w-full px-2 py-1.5">
-        <h2 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">Orders</h2>
-        <ul data-ref="objectives" class="m-0 flex list-none flex-col gap-1 p-0 normal-case tracking-normal"></ul>
+    <aside class="flex max-w-60 flex-col items-end gap-2 max-sm:ml-auto sm:w-52 short:hidden">
+      <section class="fold bevel pointer-events-auto w-full px-2 py-1.5 max-sm:py-0.5">
+        ${foldHead('Orders', 'ordersDone')}
+        <ul data-ref="objectives" class="fold-body m-0 flex list-none flex-col gap-1 p-0 normal-case tracking-normal"></ul>
       </section>
       <section class="bevel pointer-events-auto hidden p-1 sm:block">
         <div class="bevel-in relative h-[92px] w-[176px] overflow-hidden">
@@ -232,16 +238,16 @@ const TEMPLATE = `
 
   <div data-ref="banner" class="pointer-events-none absolute inset-x-0 top-[22%] text-center" aria-live="polite"></div>
 
-  <ul data-ref="log" class="pointer-events-none m-0 flex list-none flex-col gap-0.5 p-0 normal-case tracking-normal [text-shadow:0_1px_0_#000,0_0_4px_#000] short:[&>li:nth-last-child(n+3)]:hidden" aria-live="polite"></ul>
+  <ul data-ref="log" class="pointer-events-none m-0 flex list-none flex-col gap-0.5 p-0 normal-case tracking-normal [text-shadow:0_1px_0_#000,0_0_4px_#000] short:[&>li:nth-last-child(n+3)]:hidden max-sm:[&>li:nth-last-child(n+2)]:hidden" aria-live="polite"></ul>
 
-  <footer class="bevel pointer-events-auto flex flex-col gap-2 p-2 short:gap-1 short:p-1.5">
+  <footer class="bevel pointer-events-auto flex flex-col gap-2 p-2 max-sm:gap-1.5 max-sm:p-1.5 short:gap-1 short:p-1.5">
     <div data-ref="readout" class="bevel-in min-h-6 truncate px-2 py-1 normal-case tracking-normal"></div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 short:hidden">
-        <button class="bevel-in h-[52px] w-[50px] shrink-0 cursor-pointer overflow-hidden p-0" data-act="inventory" title="The operative's card (I)"><canvas data-ref="portrait" width="92" height="96" class="block h-[48px] w-[46px]"></canvas></button>
-        <div class="flex w-36 flex-col gap-1">
+        <button class="bevel-in h-[52px] w-[50px] shrink-0 max-sm:hidden cursor-pointer overflow-hidden p-0" data-act="inventory" title="The operative's card (I)"><canvas data-ref="portrait" width="92" height="96" class="block h-[48px] w-[46px]"></canvas></button>
+        <div class="flex w-24 flex-col gap-1 sm:w-36">
           <b data-ref="name" class="truncate font-normal text-amber"></b>
-          <span data-ref="rank" class="truncate text-[10px] text-phos-dim"></span>
+          <span data-ref="rank" class="truncate max-sm:hidden text-[10px] text-phos-dim"></span>
           <span data-ref="stance" class="truncate text-[10px]"></span>
         </div>
       </div>
@@ -258,23 +264,24 @@ const TEMPLATE = `
     <div class="flex flex-wrap items-center gap-1">
       <!-- a box for each thing the operative can act with, with every order it can be given -->
       <span data-ref="kit" class="contents"></span>
-      <button class="btn" data-act="strike" data-ref="strike" title="A blow at someone right next to you, with what is in the hand in use: a baton knocks out, a gun butt hurts, a fist dazes (H)"></button>
-      <button class="btn" data-act="inventory" title="The operative's card: how they stand, their wounds and armour, what they carry and what lies at their feet (I)">Card</button>
-      <span class="mx-1 h-5 w-px bg-edge-hi"></span>
-      <button class="btn" data-act="reserve" data-ref="reserve" title="Keep time units back from walking: none, or enough for a snap shot, an aimed shot or a burst, so the operative stays on watch: while they still have all of it, they fire first at a hostile moving in their sight. It only holds walking back; it does not stop them firing (G)"></button>
-      <button class="btn" data-act="hold" data-ref="hold" title="Hold fire: they shoot at nobody of their own accord, on either side's turn, until told otherwise. Orders to fire still fire (Shift+G)">Hold fire</button>
+      <button class="btn extra" data-act="strike" data-ref="strike" title="A blow at someone right next to you, with what is in the hand in use: a baton knocks out, a gun butt hurts, a fist dazes (H)"></button>
+      <button class="btn extra" data-act="inventory" title="The operative's card: how they stand, their wounds and armour, what they carry and what lies at their feet (I)">Card</button>
+      <span class="extra mx-1 h-5 w-px bg-edge-hi max-sm:hidden"></span>
+      <button class="btn extra" data-act="reserve" data-ref="reserve" title="Keep time units back from walking: none, or enough for a snap shot, an aimed shot or a burst, so the operative stays on watch: while they still have all of it, they fire first at a hostile moving in their sight. It only holds walking back; it does not stop them firing (G)"></button>
+      <button class="btn extra" data-act="hold" data-ref="hold" title="Hold fire: they shoot at nobody of their own accord, on either side's turn, until told otherwise. Orders to fire still fire (Shift+G)">Hold fire</button>
       <button class="btn" data-act="kneel" data-ref="kneel" title="Kneeling steadies the aim and is harder to see (K)"></button>
       <button class="btn hidden" data-act="rise" data-ref="rise" title="Straight up a level: flying, or on a lift pad (.)"></button>
       <button class="btn hidden" data-act="sink" data-ref="sink" title="Straight down a level: flying, or on a lift pad (,)"></button>
-      <button class="btn" data-act="turn" data-ref="turnBtn" title="Then click the tile to face. Right click does the same in one go (T).">Turn</button>
+      <button class="btn extra" data-act="turn" data-ref="turnBtn" title="Then click the tile to face. Right click does the same in one go (T).">Turn</button>
       <button class="btn" data-act="door" data-ref="door" title="The door beside the operative (O)"></button>
       <!-- the turn's own orders, at the bottom right -->
       <span class="ml-auto flex flex-wrap items-center gap-1">
         <button class="btn" data-act="overwatch" data-ref="overwatch" title="On watch until the next turn: stay here, turn to the nearest hostile in view, and keep a snap shot ready for whatever moves (Shift+N)">Overwatch</button>
-        <button class="btn" data-act="squadMode" data-ref="squadMode" title="On: a click moves the whole squad while no hostile is in view, the selected operative first; Shift+click moves one. Off: the other way round">Squad</button>
-        <button class="btn" data-act="done" data-ref="doneBtn" title="Done with this one for the turn: Tab passes it by until the next (N)">Done</button>
+        <button class="btn extra" data-act="squadMode" data-ref="squadMode">Squad</button>
+        <button class="btn extra" data-act="done" data-ref="doneBtn" title="Done with this one for the turn: Tab passes it by until the next (N)">Done</button>
         <button class="btn" data-act="next" title="The next operative not marked done (Tab)">Next</button>
-        <button class="btn" data-act="resetTurn" data-ref="resetTurn" title="Undo everything done this turn, and start it again: once a turn. Pressed twice, to be sure (Backspace)">Reset turn</button>
+        <button class="btn extra" data-act="resetTurn" data-ref="resetTurn" title="Undo everything done this turn, and start it again: once a turn. Pressed twice, to be sure (Backspace)">Reset turn</button>
+        ${moreButton()}
         <button class="btn btn-go" data-act="endTurn" data-ref="endTurn" title="The squad's turn is over: theirs begins (Enter)">End turn</button>
       </span>
     </div>
@@ -352,7 +359,9 @@ export class Hud {
       const button = target.closest<HTMLElement>('[data-act]');
       if (button) {
         (button as HTMLButtonElement).blur(); // or the next press of Enter or Space would click it again
-        if ((button as HTMLButtonElement).disabled) return;
+        if ((button as HTMLButtonElement).disabled || foldPress(root, button)) return;
+        // what comes next is a tap on the ground: out of its way
+        if (AIMS.has(button.dataset.act!)) showMore(root, false);
         onAction(button.dataset.act as HudAction, button.dataset.arg ?? '');
         return;
       }
@@ -443,10 +452,10 @@ export class Hud {
           const low = u.health > 0 && u.health * 2 < u.stats.health;
           const title = `${u.rank} ${u.name}: health ${Math.max(0, u.health)} of ${u.stats.health}${bleeding ? `, bleeding ${bleeding} a turn` : ''}${u.stun > 0 && !down ? `, dazed ${u.stun}` : ''}; ${u.tu} of ${u.stats.timeUnits} time units${u.holdFire ? '; holding fire' : ''}${revive > 0 ? `; a medkit can still bring them back: ${revive === 1 ? 'this turn only' : `${revive} turns left, this one included`}` : ''}`;
           return `
-          <button data-unit="${u.id}" class="btn !justify-start !gap-2 !px-1.5 !py-1 text-left short:w-14 ${on ? '!text-amber' : u.done ? 'opacity-70' : ''}" style="${low ? 'box-shadow:inset 0 0 0 1px #ff4b3a' : ''}" aria-pressed="${on}" title="${title}" ${down ? 'disabled' : ''}>
+          <button data-unit="${u.id}" class="btn !justify-start !gap-2 !px-1.5 !py-1 text-left max-sm:min-w-0 max-sm:grow max-sm:basis-[42px] short:w-14 ${on ? '!text-amber' : u.done ? 'opacity-70' : ''}" style="${low ? 'box-shadow:inset 0 0 0 1px #ff4b3a' : ''}" aria-pressed="${on}" title="${title}" ${down ? 'disabled' : ''}>
             <span class="h-7 w-1.5 shrink-0" style="background:${!down ? ACCENTS[accentOf(u) % ACCENTS.length] : '#2a3a31'};box-shadow:${!down ? accentEdge(ACCENTS[accentOf(u) % ACCENTS.length]!) || 'none' : 'none'}"></span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate">${n + 1} ${badge(u.rank)}<span class="short:hidden"> ${u.name.split(' ').pop()}</span>${mark}${bleeding ? ` <span class="text-alert">+${bleeding}</span>` : ''}${hurt ? `<span class="short:hidden ${low ? 'text-alert' : 'text-phos-dim'}"> ${u.health}/${u.stats.health}</span>` : ''}</span>
+              <span class="truncate">${n + 1} ${badge(u.rank)}<span class="short:hidden ${squad.length > 5 ? 'max-sm:hidden' : ''}"> ${u.name.split(' ').pop()}</span>${mark}${bleeding ? ` <span class="text-alert">+${bleeding}</span>` : ''}${hurt ? `<span class="short:hidden max-sm:hidden ${low ? 'text-alert' : 'text-phos-dim'}"> ${u.health}/${u.stats.health}</span>` : ''}</span>
               <span class="bevel-in relative block h-1.5"><span class="absolute inset-y-0 left-0 bg-phos" style="width:${tu}%"></span></span>
               <span class="bevel-in relative block h-1.5"><span class="absolute inset-y-0 left-0 bg-alert" style="width:${health}%"></span></span>
             </span>
@@ -458,6 +467,7 @@ export class Hud {
     const objectivesKey = mission.objectives.map((o) => `${o.done}:${o.at !== undefined}`).join();
     if (objectivesKey !== this.objectivesKey) {
       this.objectivesKey = objectivesKey;
+      this.ref('ordersDone').textContent = `${mission.objectives.filter((o) => o.done).length}/${mission.objectives.length}`;
       // an order met to find something has a button that brings the view back to it: the power source's, not the
       // wreck's (the site map marks that on every level)
       this.ref('objectives').innerHTML = mission.objectives
@@ -492,6 +502,10 @@ export class Hud {
     endTurn.textContent = view.over ? 'Report' : 'End turn';
     endTurn.title = view.over ? 'The mission is over: its report, and the way home (Esc)' : "The squad's turn is over: theirs begins (Enter)";
     const squadMode = this.ref('squadMode') as HTMLButtonElement;
+    squadMode.title = view.quick
+      ? 'On: a click moves the whole squad while no hostile is in view, the selected operative first; Shift+click moves one. Off: the other way round'
+      : 'Walks for the whole squad: the selected operative leads, the others follow, while no hostile is in view. Shift+click does the same for one walk';
+    this.ref('overwatch').classList.toggle('hidden', !view.quick);
     squadMode.setAttribute('aria-pressed', String(view.squadMode));
     squadMode.classList.toggle('opacity-50', view.squadMode && !view.squadOk);
     const reset = this.ref('resetTurn') as HTMLButtonElement;
@@ -500,6 +514,7 @@ export class Hud {
     reset.classList.toggle('!text-alert', view.resetArmed && view.canReset);
     // greyed out too when the time units left do not pay for turning to the door and working it
     (this.ref('door') as HTMLButtonElement).disabled = locked || view.door === null || (selected?.tu ?? 0) < (view.doorCost ?? 0);
+    this.ref('door').classList.toggle('extra', view.door === null);
     this.ref('door').innerHTML = `${view.door === 'open' ? 'Shut door' : 'Open door'}${view.doorCost !== null ? ` ${view.doorCost}` : ''}`;
     this.ref('kneel').innerHTML = selected?.kneeling ? `Stand ${COST.stand}` : `Kneel ${COST.kneel}`;
     for (const [name, cost] of [['rise', view.rise], ['sink', view.sink]] as const) {

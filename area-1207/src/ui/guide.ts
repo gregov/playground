@@ -2,7 +2,7 @@
  * can be folded down to its title. The steps, and when each is done, are in engine/guide.ts. */
 
 import type { Campaign } from '../state/types.ts';
-import { GUIDE, type GuideView } from '../engine/guide.ts';
+import { type GuideView, guideStep } from '../engine/guide.ts';
 
 export type GuideAction = 'guideNext' | 'guideSkip' | 'guideFold';
 
@@ -46,7 +46,7 @@ export class GuidePanel {
   /** Shows the step the campaign has reached, on the screen that is showing; nothing if there is no guide. */
   show(campaign: Campaign | null, screen: GuideView['screen'] | null): void {
     const id = campaign?.guide ?? null;
-    const step = id ? GUIDE[id] : undefined;
+    const step = campaign ? guideStep(campaign) : undefined;
     const key = step && screen ? `${id}|${screen}|${this.folded}` : '';
     if (key === this.shown) {
       if (screen === 'map') this.clearHeader();

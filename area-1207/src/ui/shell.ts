@@ -68,6 +68,12 @@ const ON_THE_MAP: readonly (readonly [string, string])[] = [
   ['Esc', 'pause'],
 ];
 
+/** What quick mode adds. */
+const QUICK: readonly (readonly [string, string])[] = [
+  ['Click a tile', 'the whole squad walks there while no hostile is in view; Shift+click, one operative'],
+  ['Shift+N', 'overwatch: stay here, a snap shot kept ready, done for the turn'],
+];
+
 const ON_THE_GROUND: readonly (readonly [string, string])[] = [
   ['Click an operative', 'select'],
   ['Click a tile', 'walk there (tap twice on a touch screen)'],
@@ -81,7 +87,7 @@ const ON_THE_GROUND: readonly (readonly [string, string])[] = [
   ['Y', 'use what is in hand: treat with a medkit, sweep with the sensor'],
   ['I', 'the pack: move things between hands, belt, pack and the ground'],
   ['P · 0', 'the map of the site; every level at once'],
-  ['N · Shift+N', 'done with this operative for the turn; on overwatch'],
+  ['N', 'done with this operative for the turn'],
   ['G', 'time units kept back for firing when you walk'],
   ['Right click', 'turn to face, or stop aiming'],
   ['Drag · arrows · WASD', 'move the view'],
@@ -108,34 +114,32 @@ const IN_THE_BASE: readonly (readonly [string, string])[] = [
   ['Esc', 'back to the map'],
 ];
 
-const controlsHtml = (): string => `
+const controlsHtml = (quick: boolean): string => `
   <h3 class="m-0 mb-1 text-[10px] font-normal text-phos-dim">On the map</h3>${list(ON_THE_MAP)}
   <h3 class="m-0 mb-1 mt-3 text-[10px] font-normal text-phos-dim">In the base</h3>${list(IN_THE_BASE)}
-  <h3 class="m-0 mb-1 mt-3 text-[10px] font-normal text-phos-dim">On the ground</h3>${list(ON_THE_GROUND)}`;
+  <h3 class="m-0 mb-1 mt-3 text-[10px] font-normal text-phos-dim">On the ground</h3>${list(quick ? [...QUICK, ...ON_THE_GROUND.filter(([keys]) => keys !== 'Click a tile')] : ON_THE_GROUND)}`;
 
-const TEMPLATE = `
+const template = (quick: boolean): string => `
 <div data-ref="title" class="scanlines pointer-events-auto absolute inset-0 z-30 hidden place-items-center overflow-auto bg-void/70 p-3 font-mono text-[11px] uppercase tracking-widest text-phos">
   <div class="bevel flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
     <canvas data-ref="logo" class="pixelated h-auto w-full max-w-md" aria-label="Area 1207"></canvas>
-    <p class="m-0 text-amber">Field containment unit</p>
+    <p class="m-0 text-amber">${quick ? 'Quick mode' : 'Field containment unit'}</p>
     <p class="m-0 max-w-md text-xs normal-case leading-relaxed tracking-normal text-phos">
-      Things are coming down out of the sky, and something walks away from each of them. One base, wherever you
-      put it, two fighters, a transport and eight people: watch the radar, bring them down, send a squad to what
-      is left, and let the laboratories work out where they come from before the money runs out.
+      Things are coming down out of the sky, and something walks away from each of them. Watch the radar, bring them
+      down, send a squad to what is left, and find out where they come from before the money runs out.
+      ${quick ? 'In this mode the base sees to its own chores, and the last kill ends a mission.' : ''}
     </p>
+    <div class="flex w-full max-w-xs flex-col gap-2">
+      <button class="btn btn-go !py-3" data-act="continue" data-ref="continueBtn">Continue</button>
+      <button class="btn !py-3" data-act="campaign" data-ref="campaignBtn">New campaign</button>
+      <button class="btn !py-3" data-act="skirmish" title="One mission on the ground, with a squad made up for the occasion">Skirmish</button>
+    </div>
     <div class="flex flex-wrap justify-center gap-2">
-      <button class="btn btn-go" data-act="campaign">New campaign</button>
-      <button class="btn" data-act="continue" data-ref="continueBtn">Continue</button>
       <button class="btn" data-act="load" data-ref="titleLoadBtn">Load</button>
-      <button class="btn" data-act="skirmish" title="One mission on the ground, with a squad made up for the occasion">Skirmish</button>
       <a class="btn" href="manual.html" target="_blank" rel="noopener" title="The player's manual, in a new tab">Manual</a>
+      <a class="btn" data-ref="otherMode" title="${quick ? 'The game at its own pace, with everything done by hand. Its saves are kept apart' : 'The base sees to its own chores, and missions are shorter. Its saves are kept apart'}">${quick ? 'Classic mode' : 'Quick mode'}</a>
       <a class="btn" data-ref="home" href="#">All games</a>
     </div>
-    <details class="w-full">
-      <summary class="cursor-pointer text-phos-dim">Controls</summary>
-      <div class="bevel-in mt-2 max-h-[40vh] overflow-auto p-3">${controlsHtml()}</div>
-    </details>
-    <p class="m-0 text-[10px] text-phos-dim">The world, the base and the ground</p>
   </div>
 </div>
 
@@ -143,15 +147,15 @@ const TEMPLATE = `
   <div class="bevel flex w-full max-w-lg flex-col gap-3 p-5">
     <h2 class="m-0 text-center text-sm font-normal text-amber">A new campaign</h2>
     <p class="m-0 text-phos-dim">How hard</p>
-    <div data-ref="levels" class="flex flex-col gap-1"></div>
+    <div data-ref="levels" class="flex flex-wrap gap-1"></div>
+    <p data-ref="levelText" class="bevel-in m-0 min-h-12 p-2 normal-case leading-relaxed tracking-normal"></p>
     <button class="btn !justify-start gap-2 !whitespace-normal !leading-snug text-left normal-case tracking-normal" data-act="guide" data-ref="guideBtn" aria-pressed="false">
       <span data-ref="guideMark" class="w-4 text-amber"></span>
-      <span>With the guide: a first interception, a first mission and the base, a step at a time</span>
+      <span>Show me how, a step at a time</span>
     </button>
-    <p class="m-0 normal-case tracking-normal text-phos-dim">Next, the globe: click on land to put the base there. What its radar reaches is where the unit will see them coming.</p>
     <div class="grid grid-cols-2 gap-2">
       <button class="btn" data-act="back">Back</button>
-      <button class="btn btn-go" data-act="start">Choose the base's place</button>
+      <button class="btn btn-go" data-act="start" title="Next, the globe: click on land to put the base there">Place the base</button>
     </div>
   </div>
 </div>
@@ -189,19 +193,22 @@ const TEMPLATE = `
   <div class="bevel flex w-full max-w-md flex-col gap-3 p-5">
     <h2 class="m-0 text-center text-sm font-normal text-amber">Paused</h2>
     <div class="grid grid-cols-2 gap-2">
-      <button class="btn btn-go col-span-2" data-act="resume">Resume</button>
+      <button class="btn btn-go col-span-2 !py-3" data-act="resume">Resume</button>
       <button class="btn" data-act="save" data-ref="saveBtn">Save</button>
       <button class="btn" data-act="load" data-ref="loadBtn">Load</button>
       <button class="btn col-span-2" data-act="withdraw" data-ref="withdrawBtn" title="The squad takes off. Only those on the landing zone go home.">Withdraw the squad</button>
       <p data-ref="withdrawNote" class="col-span-2 m-0 hidden normal-case tracking-normal text-alert"></p>
-      <a class="btn col-span-2" href="manual.html" target="_blank" rel="noopener" title="The player's manual, in a new tab">The manual</a>
-      <button class="btn col-span-2" data-act="quit">Leave for the title screen</button>
+      <a class="btn" href="manual.html" target="_blank" rel="noopener" title="The player's manual, in a new tab">Manual</a>
+      <button class="btn" data-act="quit" title="Save, and leave for the title screen">Title screen</button>
     </div>
     <details class="w-full">
       <summary class="cursor-pointer text-phos-dim">Settings</summary>
       <div data-ref="settings" class="bevel-in mt-2 flex flex-col gap-2 p-3"></div>
     </details>
-    <div class="bevel-in max-h-[40vh] overflow-auto p-3">${controlsHtml()}</div>
+    <details class="w-full">
+      <summary class="cursor-pointer text-phos-dim">Controls</summary>
+      <div class="bevel-in mt-2 max-h-[40vh] overflow-auto p-3">${controlsHtml(quick)}</div>
+    </details>
   </div>
 </div>`;
 
@@ -242,8 +249,8 @@ export class Shell {
   private withdrawArmed = false;
   private withdrawNote = '';
 
-  constructor(root: HTMLElement, onAction: (action: ShellAction, arg: string) => void) {
-    root.innerHTML = TEMPLATE;
+  constructor(root: HTMLElement, quick: boolean, onAction: (action: ShellAction, arg: string) => void) {
+    root.innerHTML = template(quick);
     for (const el of root.querySelectorAll<HTMLElement>('[data-ref]')) this.refs[el.dataset.ref!] = el;
     drawLogo(this.refs.logo as HTMLCanvasElement, 'AREA 1207');
     root.addEventListener('click', (event) => {
@@ -265,6 +272,8 @@ export class Shell {
       }
       onAction(action, button.dataset.arg ?? '');
     });
+    // the same page in the other mode: loaded afresh, so that nothing of this one stays behind
+    (this.refs.otherMode as HTMLAnchorElement).href = quick ? location.pathname : '?mode=quick';
     // The way back to the list of games, when the build was told where that is (see .env.production).
     const home: string | undefined = import.meta.env.VITE_HOME_URL;
     if (home) (this.refs.home as HTMLAnchorElement).href = home;
@@ -286,18 +295,17 @@ export class Shell {
   showTitle(hasSave: boolean): void {
     this.only('title');
     this.from = 'title';
-    (this.refs.continueBtn as HTMLButtonElement).disabled = !hasSave;
-    (this.refs.titleLoadBtn as HTMLButtonElement).disabled = !hasSave;
+    for (const name of ['continueBtn', 'titleLoadBtn']) this.refs[name]!.classList.toggle('hidden', !hasSave);
+    this.refs.campaignBtn!.classList.toggle('btn-go', !hasSave);
   }
 
   /** The choices for a new campaign: how hard, and whether to have the guide. */
   showSetup(): void {
     this.only('setup');
     this.from = 'title';
-    this.refs.levels!.innerHTML = LEVELS.map((level, n) => `
-      <button class="btn !justify-start gap-3 !whitespace-normal !leading-snug text-left" data-act="level" data-arg="${n}" aria-pressed="${n === this.level}">
-        <span class="w-20 shrink-0">${level.name}</span><span class="normal-case tracking-normal text-phos-dim">${level.text}</span>
-      </button>`).join('');
+    this.refs.levels!.innerHTML = LEVELS.map((level, n) =>
+      `<button class="btn grow" data-act="level" data-arg="${n}" aria-pressed="${n === this.level}">${level.name}</button>`).join('');
+    this.refs.levelText!.textContent = LEVELS[this.level]!.text;
     this.refs.guideBtn!.setAttribute('aria-pressed', String(this.guide));
     this.refs.guideMark!.textContent = this.guide ? '■' : '□';
   }

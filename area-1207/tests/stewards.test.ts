@@ -1,4 +1,4 @@
-/* The chores a base sees to by itself (the shelves, the laboratories, the rota of the squad), and what keeps a
+/* Quick mode. The chores a base sees to by itself (the shelves, the laboratories, the rota of the squad), and what keeps a
  * mission moving: hostiles who come looking, and going on watch. */
 
 import assert from 'node:assert/strict';
@@ -6,20 +6,20 @@ import { test } from 'node:test';
 
 import type { Campaign, World } from '../src/state/types.ts';
 import { type Rng, bindRng } from '../src/state/rng.ts';
-import { deserialize, serialize } from '../src/state/save.ts';
-import { hostilesOf, openBattle, overwatch, squadOf } from '../src/engine/actions.ts';
+import { deserialize, hasSave, loadGame, saveGame, serialize, useSavesOf } from '../src/state/save.ts';
+import { checkOutcome, hostilesOf, openBattle, overwatch, squadOf } from '../src/engine/actions.ts';
 import { endTurn } from '../src/engine/ai.ts';
 import { claimed, release } from '../src/engine/base.ts';
-import { newCampaign } from '../src/engine/campaign.ts';
+import { beginAssault, newCampaign } from '../src/engine/campaign.ts';
 import { onWatch } from '../src/engine/combat.ts';
 import { here, soldiersAt } from '../src/engine/here.ts';
-import { newGame, recruit } from '../src/engine/mission.ts';
+import { missionFor, newGame, recovery, recruit, summarize } from '../src/engine/mission.ts';
 import { FLOAT, pursue, replaceFallen, restock, rotate, setAuto, staffLabs, wanted } from '../src/engine/stewards.ts';
 import { freeScientists } from '../src/engine/tech.ts';
 import { advance } from '../src/engine/world.ts';
 
 function fresh(seed = 5): { campaign: Campaign; world: World; rng: Rng } {
-  const campaign = newCampaign(seed);
+  const campaign = newCampaign(seed, { quick: true });
   const world = campaign.world!;
   world.nextRaid = Infinity;
   return { campaign, world, rng: bindRng(campaign) };
@@ -121,7 +121,7 @@ test('left to the player, no chore is done', () => {
 });
 
 test('after two rounds with no contact, every hostile leaves its post and comes for the squad', () => {
-  const battle = openBattle(newGame(3));
+  const battle = openBattle(newGame(3, true));
   const { mission } = battle.game;
   mission.quiet = 1;
   // nobody moves, so that nobody comes into view
@@ -134,7 +134,7 @@ test('after two rounds with no contact, every hostile leaves its post and comes 
 });
 
 test('on watch: a snap shot kept back, fire no longer held, done for the turn; not without the time for it', () => {
-  const battle = openBattle(newGame(3));
+  const battle = openBattle(newGame(3, true));
   const [unit, other] = squadOf(battle.game.mission);
   unit!.holdFire = true;
   assert.ok(!overwatch(battle, unit!).some((e) => e.type === 'denied'));
@@ -144,10 +144,65 @@ test('on watch: a snap shot kept back, fire no longer held, done for the turn; n
   assert.equal(other!.done, false);
 });
 
-test('a save from when a cleared site still had to be searched is loaded as won', () => {
-  const game = newGame(3);
-  for (const h of hostilesOf(game.mission)) h.health = 0;
-  const campaign = { ...game, world: null, guide: null } as unknown as Campaign;
-  (game.mission as unknown as { cleared: boolean }).cleared = true;
-  assert.equal(deserialize(serialize(campaign, null))?.game.mission?.outcome, 'won');
+test('the last of them down wins, and their power source comes home whether it was found or not', () => {
+  const site = { craft: { kind: 'dart', landed: true } } as const;
+  const end = (found: boolean) => {
+    const base = newGame(3, true).mission;
+    const loads = squadOf(base).map((_, id) => ({ soldier: recruit(bindRng(newCampaign(id)), id, new Set()), kit: { hands: [null, null] as [null, null], belt: [], pack: [] }, vest: 'field' as const }));
+    const { mission, rng } = missionFor(7, loads, { warders: 1, skitters: 1 }, { site, quick: true });
+    const core = mission.objectives.find((o) => o.id === 'core')!;
+    assert.match(core.text, /^Bonus/);
+    core.done = found;
+    for (const h of hostilesOf(mission)) h.health = 0;
+    checkOutcome(openBattle({ version: 5, rng, mission }));
+    const points = summarize(mission).lines.find((l) => l.label === 'Power source found in the fight')?.points ?? 0;
+    return [mission.outcome, recovery(mission).cores, points];
+  };
+  assert.deepEqual(end(false), ['won', 1, 0]);
+  assert.deepEqual(end(true), ['won', 1, 25]);
+});
+
+test('the classic game has none of it: no chores, nobody comes looking', () => {
+  const world = newCampaign(5).world!;
+  assert.deepEqual([world.quick, here(world).auto], [undefined, undefined]);
+  const battle = openBattle(newGame(3));
+  const { mission } = battle.game;
+  for (const h of hostilesOf(mission)) h.stats.timeUnits = h.tu = 0;
+  const events = [0, 1, 2, 3].flatMap(() => [...endTurn(battle)].flatMap((b) => b.events));
+  assert.ok(!events.some((e) => e.type === 'hunt'));
+  assert.deepEqual([mission.quick, mission.quiet], [undefined, undefined]);
+});
+
+test('the mode goes with the campaign: into its missions, and through a save', () => {
+  const { campaign, world } = fresh();
+  assert.equal(deserialize(serialize(campaign, null))!.game.world!.quick, true);
+  const heron = world.craft.find((c) => c.kind === 'heron')!;
+  world.sites.push({ id: 900, kind: 'dart', cause: 'crash', lon: 7, lat: 46, region: 'weu', expires: Infinity, seed: 4, intruderId: null, known: true });
+  Object.assign(heron, { status: 'onStation', lon: 7, lat: 46, target: { kind: 'site', id: 900 } });
+  const mission = beginAssault(campaign, heron.id);
+  assert.equal(typeof mission === 'string' ? mission : mission.quick, true);
+});
+
+test('each mode has its own saves', () => {
+  const kept = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) },
+  });
+  try {
+    useSavesOf('classic');
+    saveGame(newCampaign(1), null);
+    useSavesOf('quick');
+    assert.equal(hasSave(), false);
+    saveGame(newCampaign(2, { quick: true }), null);
+    assert.equal(loadGame()!.game.world!.quick, true);
+    useSavesOf('classic');
+    assert.equal(loadGame()!.game.world!.quick, undefined);
+    assert.ok(kept.has('area-1207.save') && kept.has('area-1207.quick.save'));
+  } finally {
+    useSavesOf('classic');
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
 });

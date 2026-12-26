@@ -221,6 +221,7 @@ export interface MissionOptions {
   civilians?: number;
   /** Heavy weapon platforms in the transport, and how many loads each has for its weapon. */
   platforms?: readonly { kind: PlatformKind; clips: number }[];
+  quick?: boolean | undefined;
 }
 
 /** A heavy weapon platform: no nerve, no hands but for its own weapon, loaded if there was a load for it. */
@@ -238,16 +239,17 @@ function platformUnit(mission: Pick<Mission, 'nextItem'>, kind: PlatformKind, cl
 }
 
 /** What each kind of mission is sent to do. */
-function objectivesFor(kind: MissionKind, core: boolean): Objective[] {
+function objectivesFor(kind: MissionKind, core: boolean, quick: boolean): Objective[] {
+  const find = (what: string): Objective => ({ id: 'core', text: quick ? `Bonus: find its ${what} before the last of them falls` : `Find its ${what}`, done: false });
   const clear = (text: string): Objective => ({ id: 'clear', text, done: false });
   if (kind === 'terror') return [clear('Neutralise them'), { id: 'civilians', text: 'Keep the townspeople alive', done: false }];
-  if (kind === 'outpost') return [clear('Neutralise its garrison'), { id: 'core', text: 'Bonus: find its control room before the last of them falls', done: false }];
+  if (kind === 'outpost') return [clear('Neutralise its garrison'), find('control room')];
   if (kind === 'infiltration') {
     return [
       { id: 'ingress', text: 'Find the way into their outpost', done: false },
       { id: 'quiet', text: 'Get inside before they raise the alarm', done: false },
       clear('Neutralise its garrison'),
-      { id: 'core', text: 'Bonus: find its control room before the last of them falls', done: false },
+      find('control room'),
       { id: 'unharmed', text: 'Let no townsperson come to harm', done: false },
     ];
   }
@@ -256,7 +258,7 @@ function objectivesFor(kind: MissionKind, core: boolean): Objective[] {
     clear('Neutralise its crew'),
     { id: 'locate', text: 'Locate the wreck', done: false },
     { id: 'enter', text: 'Get an operative inside', done: false },
-    ...(core ? [{ id: 'core' as const, text: 'Bonus: find its power source before the last of them falls', done: false }] : []),
+    ...(core ? [find('power source')] : []),
   ];
 }
 
@@ -370,6 +372,7 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
   const items = holdOnTheGround(site, units, lz, (options.hold ?? []).map((kind) => makeItem(counter, kind, GEAR[kind].gun?.clips[0] as AmmoId | undefined)));
 
   const mission: Mission = {
+    ...(options.quick ? { quick: true as const } : {}),
     seed,
     codename: `${rng.pick(CODE_FIRST)} ${rng.pick(CODE_SECOND)}`,
     turn: 1,
@@ -377,7 +380,7 @@ export function missionFor(seed: number, squad: readonly Loadout[], crew: Crew, 
     map,
     units,
     selectedId: units[0]?.id ?? null,
-    objectives: objectivesFor(kind, site.core),
+    objectives: objectivesFor(kind, site.core, options.quick ?? false),
     walkable: countStandable(map, false),
     outcome: null,
     stats: { shots: 0, hits: 0 },
@@ -415,7 +418,7 @@ export const INVESTIGATOR_KIT: Kit = {
 };
 
 /** A mission on its own, with a squad made up for the occasion: a skirmish. */
-export function newGame(seed: number): GameState {
+export function newGame(seed: number, quick = false): GameState {
   const names = makeRng((seed ^ 0x51f15e5) >>> 0);
   const taken = new Set<string>();
   const squad: Loadout[] = [0, 1, 2, 3].map((id) => {
@@ -423,7 +426,7 @@ export function newGame(seed: number): GameState {
     soldier.rank = RANKS[id === 0 ? 2 : 1];
     return { soldier, kit: SKIRMISH_KITS[id]!, vest: 'field' as VestId };
   });
-  const { mission, rng } = missionFor(seed, squad, { warders: 2, skitters: 3 }, { hold: ['carbineClip', 'carbineClip', 'grenade'] });
+  const { mission, rng } = missionFor(seed, squad, { warders: 2, skitters: 3 }, { hold: ['carbineClip', 'carbineClip', 'grenade'], quick });
   return { version: 5, rng, mission };
 }
 
@@ -509,7 +512,7 @@ export function recovery(mission: Mission): Recovery {
   for (const unit of squad) (leavingIds.has(unit.id) && unit.health > 0 ? result.home : result.lost).push(unit.id);
   if (won) {
     result.alloys = mission.alloys;
-    result.cores = mission.objectives.some((o) => o.id === 'core') ? 1 : 0;
+    result.cores = mission.objectives.some((o) => o.id === 'core' && (o.done || mission.quick)) ? 1 : 0;
   }
   return result;
 }
@@ -569,7 +572,7 @@ export function summarize(mission: Mission): Summary {
     { label: 'Their weapons recovered', count: theirs, points: theirs * 5 },
     { label: 'Their alloy recovered', count: back.alloys, points: back.alloys },
     { label: 'Power source recovered', count: back.cores, points: back.cores * 50 },
-    { label: 'Power source found in the fight', count: mission.outcome === 'won' ? met('core') : 0, points: 25 },
+    { label: 'Power source found in the fight', count: mission.quick && mission.outcome === 'won' ? met('core') : 0, points: 25 },
     { label: 'Townspeople saved', count: saved, points: saved * 8 },
     { label: 'Townspeople killed', count: civiliansLost, points: -civiliansLost * (hidden ? 50 : 10) },
     { label: 'Outpost destroyed', count: (kind === 'outpost' || hidden) && mission.outcome === 'won' ? 1 : 0, points: 250 },

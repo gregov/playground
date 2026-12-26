@@ -146,6 +146,76 @@
     outline-offset: 1px;
   }
 
+  /* Folded away on a small screen until asked for: see ui/fold.ts. */
+  .more-btn {
+    display: none;
+  }
+
+  .fold-head {
+    display: block;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-phos-dim);
+    font: inherit;
+    font-size: 10px;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-align: left;
+  }
+
+  .fold-head > span {
+    display: none;
+  }
+
+  @media (width < 40rem), (height <= 520px) {
+    .extra:not(.more *) {
+      display: none !important;
+    }
+
+    .more-btn {
+      display: inline-flex;
+    }
+  }
+
+  @media (width < 40rem) {
+    #hud :is(header, footer) .btn {
+      padding-inline: 5px;
+      letter-spacing: 0.03em;
+    }
+
+    .extra-sm:not(.more *),
+    .fold:not(.open) > .fold-body {
+      display: none !important;
+    }
+
+    .fold-head {
+      margin: 0;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+
+    .fold.open > .fold-head {
+      margin-bottom: 4px;
+    }
+
+    .fold-head > span {
+      display: inline;
+    }
+
+    .fold-head::after {
+      content: '▾';
+      float: right;
+      margin-left: 8px;
+    }
+
+    .fold.open > .fold-head::after {
+      content: '▴';
+    }
+  }
+
   .btn-go {
     color: var(--color-amber);
   }

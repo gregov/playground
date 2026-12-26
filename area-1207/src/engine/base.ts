@@ -357,7 +357,7 @@ export function cannotSpare(base: Base, what: 'scientist' | 'engineer'): string 
   if (base.staff[key] <= 0) return 'nobody';
   const busy = what === 'scientist' ? base.research.reduce((sum, p) => sum + p.scientists, 0) : base.jobs.reduce((sum, j) => sum + j.engineers, 0);
   // scientists nobody assigned by hand can be taken off what they are on
-  if (what === 'scientist' && !base.manual?.includes('labs')) return null;
+  if (what === 'scientist' && base.auto?.includes('labs')) return null;
   if (busy >= base.staff[key]) return `Every ${what} here is at work: take one off a ${what === 'scientist' ? 'project' : 'job'} first`;
   return null;
 }
@@ -496,7 +496,7 @@ export function foundBase(world: World, at: LonLat, name: string): string | null
   world.ledger.construction += cost;
   const base: Base = {
     id: world.nextId++, name: called, lon: at.lon, lat: at.lat, radar: 0, detect: 0, facilities: [], staff: { scientists: 0, engineers: 0 },
-    stores: {}, hold: {}, arrivals: [], research: [], jobs: [], exposure: 0, platforms: [],
+    stores: {}, hold: {}, arrivals: [], research: [], jobs: [], exposure: 0, platforms: [], ...(world.quick ? { auto: ['shelves', 'labs', 'rota'] } : {}),
   };
   world.bases.push(base);
   world.here = base.id;
