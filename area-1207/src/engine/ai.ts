@@ -385,6 +385,22 @@ function* panicPhase(battle: Battle, side: Faction): Script {
   }
 }
 
+/** Rounds with no contact before the others leave their posts and come looking. */
+const PATIENCE = 2;
+
+/** Counts the rounds in which nothing happens. After a few, every hostile leaves its post and knows where the squad
+ *  is, so that nobody has to be hunted for. Not where they do not know yet that the squad is there. */
+function hunt(battle: Battle): GameEvent[] {
+  const { mission } = battle.game;
+  if (mission.kind === 'infiltration' && !mission.alarm) return [];
+  const contact = foesInSight(battle, 'squad').some((u) => u.faction === 'hostile') || foesInSight(battle, 'hostile').some((u) => u.faction === 'squad');
+  mission.quiet = contact ? 0 : (mission.quiet ?? 0) + 1;
+  if (mission.quiet < PATIENCE) return [];
+  for (const unit of hostilesOf(mission)) unit.post = null;
+  for (const unit of squadOf(mission)) mission.lastKnown[unit.id] = { x: unit.x, y: unit.y, z: unit.z, turn: mission.turn };
+  return mission.quiet === PATIENCE ? [{ type: 'hunt' }] : [];
+}
+
 /** The squad has finished. Fuses burn down; the hostiles take their turn, and fuses burn down again;
  *  fires and smoke move on by a round; then a new turn starts for the squad. */
 export function* endTurn(battle: Battle): Script {
@@ -396,7 +412,7 @@ export function* endTurn(battle: Battle): Script {
   mission.moved = [];
   const events: GameEvent[] = [{ type: 'side', side: 'hostile' }, ...releaseControl(battle)];
   if (shutHatches(battle)) events.push({ type: 'door', open: false, hatch: true }, ...look(battle));
-  events.push(...startOfTurn(battle, 'hostile'), ...hostilePsi(battle));
+  events.push(...startOfTurn(battle, 'hostile'), ...hunt(battle), ...hostilePsi(battle));
   yield beat(events, { kind: 'hold', seconds: 0.4 });
   if (mission.outcome) return;
   yield* panicPhase(battle, 'hostile');

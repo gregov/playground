@@ -333,10 +333,21 @@ export function hire(world: World, what: keyof typeof STAFF): string | null {
 export function release(world: World, what: 'scientist' | 'engineer'): string | null {
   const refused = cannotSpare(here(world), what);
   if (refused) return refused === 'nobody' ? 'There is nobody to let go' : refused;
+  freeOne(here(world), what);
   here(world).staff[what === 'scientist' ? 'scientists' : 'engineers']--;
   // one of the free ones goes, by name, as when one is sent to another base
   sendOff(here(world), what);
   return null;
+}
+
+/** Before a scientist leaves: takes one off the last project with anyone on it, if none is free. */
+function freeOne(base: Base, what: 'scientist' | 'engineer'): void {
+  if (what !== 'scientist' || base.research.reduce((sum, p) => sum + p.scientists, 0) < base.staff.scientists) return;
+  const project = [...base.research].reverse().find((p) => p.scientists > 0);
+  if (!project) return;
+  project.scientists--;
+  const person = [...(base.people?.scientists ?? [])].reverse().find((p) => p.on === project.id);
+  if (person) person.on = null;
 }
 
 /** Why no scientist or engineer at a base can be spared, to be let go or sent away: 'nobody' if there is none at all,
@@ -345,6 +356,8 @@ export function cannotSpare(base: Base, what: 'scientist' | 'engineer'): string 
   const key = what === 'scientist' ? 'scientists' : 'engineers';
   if (base.staff[key] <= 0) return 'nobody';
   const busy = what === 'scientist' ? base.research.reduce((sum, p) => sum + p.scientists, 0) : base.jobs.reduce((sum, j) => sum + j.engineers, 0);
+  // scientists nobody assigned by hand can be taken off what they are on
+  if (what === 'scientist' && !base.manual?.includes('labs')) return null;
   if (busy >= base.staff[key]) return `Every ${what} here is at work: take one off a ${what === 'scientist' ? 'project' : 'job'} first`;
   return null;
 }
@@ -552,6 +565,7 @@ export function transfer(world: World, what: Transfer, toId: number): string | n
     if (spare) return spare === 'nobody' ? `No ${what.kind} here to send` : spare;
     const refused = pay(terms.person);
     if (refused) return refused;
+    freeOne(from, what.kind);
     from.staff[key]--;
     // one of the free ones goes, by name, if the base knows them by name
     const name = sendOff(from, what.kind);

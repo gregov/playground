@@ -89,7 +89,7 @@ export const GUIDE: Record<string, GuideStep> = {
   },
   turn: {
     part: 'On the ground',
-    text: () => 'When everyone has done what they can, end the turn: press Enter, or END TURN at the bottom right. Then the others move. Anyone who kept time units back, and sees one of them, may fire on their own.',
+    text: () => 'A click moves the whole squad while nobody is in sight; Shift+click, one operative. OVERWATCH keeps a shot ready. When everyone has done what they can, end the turn: press Enter, or END TURN at the bottom right. Then the others move. Anyone who kept time units back, and sees one of them, may fire on their own.',
     done: (c) => c.mission === null || c.mission.turn > 1,
     then: (c) => (c.mission ? 'shoot' : 'home'),
   },
@@ -119,14 +119,14 @@ export const GUIDE: Record<string, GuideStep> = {
   },
   research: {
     part: 'The base',
-    text: () => 'Now RESEARCH (4). The tree shows every project and what it follows. Pick one that can be started and start it: every free scientist goes on it. Some need something brought home from a site, and use it up; the panel says what. Several can run at once.',
-    done: (c) => here(c.world!).research.length > 0,
+    text: () => 'Now RESEARCH (4). The tree shows every project and what it follows. The scientists keep themselves busy, on the shortest project first. To choose for them, pick one that can be started and press START IT: they all go on it. Some need something brought home from a site, and use it up; the panel says what.',
+    button: 'Go on',
     then: () => 'buy',
   },
   buy: {
     part: 'The base',
-    text: () => 'Last, the WORKSHOP (5). Its list holds everything the base keeps: the workshop makes what research has made possible, and the rest is bought in there, and comes in a day or two. Buy something: grenades, say. What is not needed, and not in a kit, can be sold.',
-    done: (c) => c.world!.ledger.purchases > 0 || here(c.world!).arrivals.some((a) => a.what === 'goods'),
+    text: () => 'Last, the WORKSHOP (5). Its list holds everything the base keeps: the workshop makes what research has made possible, and the rest is bought in there, and comes in a day or two. What the kits and the fighters are short of is ordered by itself; the rest is up to you. What is not needed, and not in a kit, can be sold.',
+    button: 'Go on',
     then: () => 'end',
   },
   end: {

@@ -8,7 +8,7 @@ import type { Dir, Intruder, MapState, Mission, Unit, UnitKind, World } from '..
 import { type Rng, bindRng, makeRng } from '../src/state/rng.ts';
 import { type Battle, checkOutcome, look, openBattle } from '../src/engine/actions.ts';
 import { civilianTurn, foesInSight } from '../src/engine/ai.ts';
-import { fall, startOfTurn } from '../src/engine/body.ts';
+import { fall } from '../src/engine/body.ts';
 import { beginAssault, beginDefence, endAssault, newCampaign } from '../src/engine/campaign.ts';
 import { terrainAt } from '../src/engine/earth.ts';
 import { distanceKm } from '../src/engine/geo.ts';
@@ -364,7 +364,7 @@ test('missile defence enough to bring a raider down', () => {
   assert.ok(distanceKm(wreck, here(world)) < 260);
 });
 
-test('an order to find something keeps where it was found; with the last of them down and the power source not found, the mission goes on until it is', () => {
+test('an order to find something keeps where it was found; the last of them down wins the mission, the power source found or not', () => {
   // a crashed dart that kept its power source
   const seed = Array.from({ length: 40 }, (_, n) => 100 + n).find((n) => generateSite(n, { craft: { kind: 'dart', landed: false } }).core)!;
   const { mission } = missionFor(seed, squadOf(4), { warders: 1, skitters: 1 }, { site: { craft: { kind: 'dart', landed: false } } });
@@ -380,31 +380,21 @@ test('an order to find something keeps where it was found; with the last of them
   assert.ok(core.done && core.at);
   assert.equal(map.obj[idx(map, core.at.x, core.at.y, core.at.z)], O.Core, 'the power source where it was found');
 
-  // another time, the last of them falls before anyone has seen it: the fight is over, the mission is not
+  // found in the fight, it is worth more
+  for (const u of mission.units) if (u.faction === 'hostile') u.health = 0;
+  checkOutcome(battle);
+  const points = (m: Mission, label: string): number => summarize(m).lines.find((l) => l.label === label)?.points ?? 0;
+  assert.deepEqual([points(mission, 'Power source recovered'), points(mission, 'Power source found in the fight')], [50, 25]);
+
+  // another time, the last of them falls before anyone has seen it: that wins the mission, and it comes home all the same
   const again = missionFor(seed, squadOf(4), { warders: 1, skitters: 1 }, { site: { craft: { kind: 'dart', landed: false } } }).mission;
   const battle2 = openBattle({ version: 5, rng: 7, mission: again });
   assert.equal(again.objectives.find((o) => o.id === 'core')!.done, false, 'not seen from the landing zone');
   const [first, ...rest] = again.units.filter((u) => u.faction === 'hostile');
   for (const u of rest) u.health = 0;
-  // the last one knocked out, as a blow would: it falls, and the fight is over
   first!.stun = first!.health;
-  const events = fall(battle2, first!, null, false).filter((e) => e.type === 'cleared' || e.type === 'ended');
-  assert.equal(again.outcome, null, 'not over yet');
-  assert.equal(again.cleared, true);
-  assert.deepEqual(events.map((e) => e.type), ['cleared']);
-  assert.deepEqual(checkOutcome(battle2), [], 'said once');
-  // their turns go by with nobody to fight, and the one knocked out stays down
-  for (let turn = 0; turn < 6; turn++) startOfTurn(battle2, 'hostile');
-  assert.ok(first!.stun >= first!.health, 'held while the site is searched');
-  // the power source seen: the mission is won, and it comes home, counted once
-  again.map.explored.fill(7);
-  const found = look(battle2);
-  assert.ok(found.some((e) => e.type === 'objective' && e.id === 'core'));
-  assert.ok(found.some((e) => e.type === 'ended' && e.outcome === 'won'), 'and that ends it');
-  assert.equal(again.outcome, 'won');
+  assert.ok(fall(battle2, first!, null, false).some((e) => e.type === 'ended' && e.outcome === 'won'));
   assert.equal(recovery(again).cores, 1);
-  assert.equal(recovery(again).live.skitter + recovery(again).live.warder, first!.health > 0 ? 1 : 0, 'the one knocked out taken alive');
-  const lines = summarize(again).lines.filter((l) => l.label === 'Power source recovered');
-  assert.deepEqual(lines.map((l) => [l.count, l.points]), [[1, 50]]);
+  assert.equal(recovery(again).live.skitter + recovery(again).live.warder, 1, 'the one knocked out taken alive');
+  assert.deepEqual([points(again, 'Power source recovered'), points(again, 'Power source found in the fight')], [50, 0]);
 });
-

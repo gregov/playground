@@ -81,7 +81,7 @@ const ON_THE_GROUND: readonly (readonly [string, string])[] = [
   ['Y', 'use what is in hand: treat with a medkit, sweep with the sensor'],
   ['I', 'the pack: move things between hands, belt, pack and the ground'],
   ['P · 0', 'the map of the site; every level at once'],
-  ['N', 'done with this operative for the turn'],
+  ['N · Shift+N', 'done with this operative for the turn; on overwatch'],
   ['G', 'time units kept back for firing when you walk'],
   ['Right click', 'turn to face, or stop aiming'],
   ['Drag · arrows · WASD', 'move the view'],

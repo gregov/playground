@@ -1,7 +1,7 @@
 /* Where the two layers meet: starting a campaign, putting a squad down at a site (which starts a
  * mission on the ground), and bringing home whoever comes back from it. */
 
-import type { Base, Campaign, GameState, Intruder, IntruderKind, LonLat, Mission, MissionKind, Site, World } from '../state/types.ts';
+import type { Base, Campaign, Craft, GameState, Intruder, IntruderKind, LonLat, Mission, MissionKind, Site, Soldier, World } from '../state/types.ts';
 import { makeRng } from '../state/rng.ts';
 import { type Battle, openBattle } from './actions.ts';
 import { REGIONS, isLand, nearestCity, regionAt, regionById, terrainAt } from './earth.ts';
@@ -16,6 +16,7 @@ import { promote } from './ranks.ts';
 import { cleanName, drawHold, drawKit, drawPlatforms, learn, putBack, starterKits } from './roster.ts';
 import { edgeFrom } from './tech.ts';
 import { craftById, makeCraft, monthOf, note, siteById, squadFor, sway, tallyActivity } from './world.ts';
+import { replaceFallen } from './stewards.ts';
 import { unload } from './transports.ts';
 import { atBase, baseById, here, soldiersAt } from './here.ts';
 
@@ -306,6 +307,7 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
   const rng = makeRng((mission.seed ^ 0x2545f491) >>> 0);
 
   const fought = new Set<number>();
+  const fallenFrom: { soldier: Soldier; seat: Craft }[] = [];
   let alloyVests = 0;
   let flightSuits = 0;
   // a base lost or given up is gone with everyone in it, those who got to the lift too
@@ -321,8 +323,10 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
     if (!soldier.alive) {
       // whatever they carried stays where they fell
       (unit.health > 0 ? report.left : report.lost).push(soldier.name);
+      const seat = soldier.squad && craft && !(mission.outcome === 'lost' && mission.kind !== 'defence') ? craft : null;
       soldier.squad = false;
       delete soldier.craft;
+      if (seat) fallenFrom.push({ soldier, seat });
       continue;
     }
     // wounds that were never treated are treated now: they heal with the rest
@@ -347,6 +351,11 @@ function settle(campaign: Campaign, world: World, mission: Mission): AssaultRepo
   for (const [kind, n] of Object.entries(back.gear)) {
     if (!n || GEAR[kind as keyof typeof GEAR].issue) continue;
     report.gear.push(`${n} × ${GEAR[kind as keyof typeof GEAR].name.toLowerCase()}`);
+  }
+  // once everyone's wounds are known: the reserve has to be fit
+  for (const { soldier, seat } of fallenFrom) {
+    const next = replaceFallen(world, soldier, seat);
+    if (next) note(world, `${next.name} takes the seat of ${soldier.name}.`);
   }
   report.promoted = promote(world.soldiers, fought);
 

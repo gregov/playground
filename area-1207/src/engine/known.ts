@@ -174,8 +174,6 @@ export interface KnownGround {
   turn: number;
   side: Unit['faction'];
   outcome: 'won' | 'lost' | 'withdrawn' | null;
-  /** Every one of them is down, and what is still to be found keeps the mission going. */
-  cleared: boolean;
   size: { w: number; h: number; levels: number };
   night: boolean;
   selectedId: number | null;
@@ -205,7 +203,6 @@ export function knownGround(battle: Battle): KnownGround {
     turn: mission.turn,
     side: mission.side,
     outcome: mission.outcome,
-    cleared: mission.cleared ?? false,
     size: { w: map.w, h: map.h, levels: map.levels },
     night: !!map.night,
     selectedId: mission.selectedId,

@@ -2,7 +2,7 @@
  * laboratories are working on and what the workshop is making. The clock stands still while it is
  * open. The rules are in src/engine (base, roster, tech); this turns clicks into calls to them. */
 
-import type { AirWeaponId, AmmoId, Campaign, Craft, CraftKind, Facility, FacilityKind, IntruderKind, ItemKind, KitSlot, PlatformKind, Soldier, World } from '../state/types.ts';
+import type { AirWeaponId, AmmoId, Campaign, Craft, CraftKind, Facility, FacilityKind, IntruderKind, ItemKind, KitSlot, PlatformKind, Soldier, Steward, World } from '../state/types.ts';
 import {
   DELIVERY, FACILITIES, GRID, HOLDS, RADAR_KM, STAFF, armBay, build, canDismantle, canPlace, cannotSpare, capacityOf, claimed, craftComing, dismantle, facilityAt,
   free, hangarsOf, headcount, held, hire, monthlyCosts, orderCraft, release, shelved, type Transfer, transfer, transferTerms,
@@ -20,13 +20,14 @@ import { ALL_KINDS, BELT_SIZE, GEAR, PACK_SIZE, VEST_NAMES } from '../engine/ite
 import { badge } from './hud.ts';
 import {
   GOODS, ITEMS, HEAD_OF_RESEARCH, PROJECTS, type ProjectDef, SALE, STORE_NAMES, atWork, buy, canMake, canResearch, dropJob, dropProject, freeEngineers,
-  freeScientists, itemById, progressWord, projectById, sell, setEngineers, setQuantity, setScientists, startJob, startProject,
+  freeScientists, itemById, progressWord, projectById, sell, setEngineers, setQuantity, setScientists, startJob,
 } from '../engine/tech.ts';
 import { craftLine } from './worldHud.ts';
 import type { Sfx } from '../audio/sfx.ts';
 import { BaseView, CELL, PAD, PULSE_RATE, SIZE, SWEEP_RATE } from '../render/baseView.ts';
 import { ACCENTS, ACCENT_NAMES, type Atlas, accentEdge, figureOf } from '../render/sprites.ts';
 import { isAboard, loadOf, transportOf, transportsAt } from '../engine/transports.ts';
+import { FLOAT, isAuto, pursue, setAuto } from '../engine/stewards.ts';
 import { ArchivePictures, HOSTILES, type Picture } from './archive.ts';
 import { specOf } from './specs.ts';
 
@@ -110,6 +111,19 @@ const holdName = (entry: string): string =>
 const button = (label: string, act: string, arg: string | number = '', options: { off?: string | null; on?: boolean; tone?: string; cls?: string } = {}): string =>
   `<button class="btn ${options.tone ?? ''} ${options.cls ?? ''}" data-act="${act}" data-arg="${arg}"${options.on === undefined ? '' : ` aria-pressed="${options.on}"`}${
     options.off ? ` disabled title="${options.off}"` : ''}>${label}</button>`;
+
+/** What each steward does, on its button. */
+const STEWARDS: Record<Steward, [string, string]> = {
+  shelves: ['Restock', 'Orders what is short by itself'],
+  labs: ['Labs', 'Keeps every scientist on a project, and starts the shortest when none is in hand. Moving scientists by hand turns this off'],
+  rota: ['Rota', 'Stands down the wounded while someone fit can take their seat, and gives it back when they have mended'],
+};
+
+/** The button that has a chore seen to, or leaves it to the player. */
+const autoButton = (world: World, steward: Steward): string => {
+  const on = isAuto(here(world), steward);
+  return `<button class="btn" data-act="auto" data-arg="${steward}" aria-pressed="${on}" title="${STEWARDS[steward][1]}">${STEWARDS[steward][0]}: ${on ? 'auto' : 'by hand'}</button>`;
+};
 
 /** Their craft, in a sentence each, for the archive. */
 const CRAFT_WORDS: Record<IntruderKind, string> = {
@@ -204,6 +218,7 @@ const TEMPLATE = `
       </div>
       <aside class="flex w-full shrink-0 flex-col gap-2 md:w-96 md:overflow-auto">
         <section data-ref="shopItem" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
+        <section data-ref="shopAuto" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="shopQueue" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
         <section data-ref="shopStaff" class="bevel flex flex-col gap-1.5 px-3 py-2 normal-case tracking-normal"></section>
       </aside>
@@ -623,6 +638,7 @@ export class BaseScreen {
       case 'staff': {
         // "scientist:3:beam": the fourth scientist, onto beam weapons ("-" for nothing)
         const [kind, at, to] = arg.split(':') as [StaffKind, string, string];
+        if (kind === 'scientist') setAuto(here(world), 'labs', false);
         this.done(moveStaff(world, kind, Number(at), to === '-' ? null : to));
         break;
       }
@@ -743,16 +759,24 @@ export class BaseScreen {
       case 'buy':
         this.done(buy(world, arg), `${GOODS[arg]?.name ?? 'It'} bought: it will be here in a day or two.`);
         break;
+      case 'auto': {
+        const on = !isAuto(here(world), arg as Steward);
+        setAuto(here(world), arg as Steward, on);
+        this.done(null, on ? 'Seen to from here on, every hour the clock runs.' : 'Left to you from here on.');
+        break;
+      }
       case 'startProject':
-        this.done(startProject(world, arg), `${projectById(arg)?.name ?? 'It'}: in hand, with every scientist who was free.`);
+        this.done(pursue(world, arg), `${projectById(arg)?.name ?? 'It'}: in hand, with every scientist at a bench.`);
         break;
       case 'dropProject':
+        setAuto(here(world), 'labs', false);
         dropProject(world, arg);
         this.done(null, 'Stopped. What it was using is back on the shelves; the work done on it is lost.');
         break;
       case 'scientists': {
         const [project, by] = arg.split(':');
         const now = here(world).research.find((p) => p.id === project)?.scientists ?? 0;
+        setAuto(here(world), 'labs', false);
         setScientists(world, project!, now + Number(by));
         this.done(null);
         break;
@@ -1145,7 +1169,7 @@ export class BaseScreen {
       return `<span class="${n === 0 ? 'text-alert' : 'text-amber'}">${c ? c.name : 'Squad'} ${n}/${roomIn(world, c).seats}</span>`;
     };
     this.fill('rosterHead', head(`${plural(alive.length - investigators, 'operative')}${investigators ? ` · ${plural(investigators, 'investigator')}` : ''}`,
-      `<span class="flex flex-wrap justify-end gap-x-3">${(transports.length ? transports : [undefined]).map(fill).join('')}</span>`));
+      `<span class="flex flex-wrap items-center justify-end gap-x-3">${autoButton(world, 'rota')}${(transports.length ? transports : [undefined]).map(fill).join('')}</span>`));
 
     this.fill('roster', alive.map((s) => {
       const face = this.pictures.head(s.color ?? s.id, figureOf(s));
@@ -1516,7 +1540,7 @@ export class BaseScreen {
           <span class="${rate === 0 ? 'text-alert' : 'text-amber'}">${progressWord(world, p.id)}</span></div>
       </div>`;
     };
-    this.fill('labQueue', `${head('In hand')}
+    this.fill('labQueue', `${head('In hand', autoButton(world, 'labs'))}
       ${active.map(row).join('') || dim('Nothing. Pick something that can be started in the tree above.')}
       ${active.length ? dim('How far along a project is cannot be told for sure, only how well it is going: the more scientists on it, the better.') : ''}`);
 
@@ -1628,8 +1652,8 @@ export class BaseScreen {
       </div>
       <blockquote class="m-0 flex flex-col gap-1 border-l-2 border-phos-dim pl-2 leading-relaxed"><p class="m-0 italic text-phos-dim">“${p.note}”</p><footer class="text-[0.85em] uppercase tracking-widest text-phos-dim">${HEAD_OF_RESEARCH}</footer></blockquote>
       ${state === 'known' ? `<p class="m-0 leading-relaxed"><span class="uppercase tracking-widest text-ice">Found</span> ${p.finding}</p>` : ''}
-      ${state === 'open' ? `<div>${button('Start it', 'startProject', p.id, { tone: 'btn-go', cls: 'uppercase tracking-widest', off: freeScientists(world) <= 0 ? 'Nobody free to put on it' : null })}</div>
-        ${dim(`Every scientist who is free goes on it, and what it uses up comes off the shelves now. ${plural(freeScientists(world), 'scientist')} free.`)}` : ''}
+      ${state === 'open' ? `<div>${button('Start it', 'startProject', p.id, { tone: 'btn-go', cls: 'uppercase tracking-widest', off: atWork(world).scientists <= 0 ? 'Nobody at a bench' : null })}</div>
+        ${dim('Every scientist at a bench goes on it, and what it uses up comes off the shelves now. Projects in hand keep the work done on them.')}` : ''}
       ${state === 'needs' ? dim('What the squads bring home is what the laboratories have to work on: their alloy, their power sources, their dead, and the living.') : ''}`);
   }
 
@@ -1638,6 +1662,7 @@ export class BaseScreen {
    *  selling them. */
   private showWorkshop(world: World): void {
     const jobs = here(world).jobs;
+    this.fill('shopAuto', head('Restocking', autoButton(world, 'shelves')) + dim(`Buys in what the kits, the holds and the fighters are short of, and never takes the funds below ${money(FLOAT)}.`));
     this.fill('shopStaff', this.staffPanel(world, 'engineer', 'Engineers'));
 
     this.fill('shopQueue', `${head('In hand')}

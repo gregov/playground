@@ -241,13 +241,13 @@ function platformUnit(mission: Pick<Mission, 'nextItem'>, kind: PlatformKind, cl
 function objectivesFor(kind: MissionKind, core: boolean): Objective[] {
   const clear = (text: string): Objective => ({ id: 'clear', text, done: false });
   if (kind === 'terror') return [clear('Neutralise them'), { id: 'civilians', text: 'Keep the townspeople alive', done: false }];
-  if (kind === 'outpost') return [clear('Neutralise its garrison'), { id: 'core', text: 'Find its control room', done: false }];
+  if (kind === 'outpost') return [clear('Neutralise its garrison'), { id: 'core', text: 'Bonus: find its control room before the last of them falls', done: false }];
   if (kind === 'infiltration') {
     return [
       { id: 'ingress', text: 'Find the way into their outpost', done: false },
       { id: 'quiet', text: 'Get inside before they raise the alarm', done: false },
       clear('Neutralise its garrison'),
-      { id: 'core', text: 'Find its control room', done: false },
+      { id: 'core', text: 'Bonus: find its control room before the last of them falls', done: false },
       { id: 'unharmed', text: 'Let no townsperson come to harm', done: false },
     ];
   }
@@ -256,7 +256,7 @@ function objectivesFor(kind: MissionKind, core: boolean): Objective[] {
     clear('Neutralise its crew'),
     { id: 'locate', text: 'Locate the wreck', done: false },
     { id: 'enter', text: 'Get an operative inside', done: false },
-    ...(core ? [{ id: 'core' as const, text: 'Find its power source', done: false }] : []),
+    ...(core ? [{ id: 'core' as const, text: 'Bonus: find its power source before the last of them falls', done: false }] : []),
   ];
 }
 
@@ -509,7 +509,7 @@ export function recovery(mission: Mission): Recovery {
   for (const unit of squad) (leavingIds.has(unit.id) && unit.health > 0 ? result.home : result.lost).push(unit.id);
   if (won) {
     result.alloys = mission.alloys;
-    result.cores = mission.objectives.some((o) => o.id === 'core' && o.done) ? 1 : 0;
+    result.cores = mission.objectives.some((o) => o.id === 'core') ? 1 : 0;
   }
   return result;
 }
@@ -569,6 +569,7 @@ export function summarize(mission: Mission): Summary {
     { label: 'Their weapons recovered', count: theirs, points: theirs * 5 },
     { label: 'Their alloy recovered', count: back.alloys, points: back.alloys },
     { label: 'Power source recovered', count: back.cores, points: back.cores * 50 },
+    { label: 'Power source found in the fight', count: mission.outcome === 'won' ? met('core') : 0, points: 25 },
     { label: 'Townspeople saved', count: saved, points: saved * 8 },
     { label: 'Townspeople killed', count: civiliansLost, points: -civiliansLost * (hidden ? 50 : 10) },
     { label: 'Outpost destroyed', count: (kind === 'outpost' || hidden) && mission.outcome === 'won' ? 1 : 0, points: 250 },

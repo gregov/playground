@@ -23,8 +23,8 @@ export type GameEvent =
   | { type: 'denied'; reason: string }
   | { type: 'revealed'; cells: number }
   | { type: 'objective'; id: ObjectiveId; text: string; at?: Cell }
-  /** The last of them is down, and what is still to be found keeps the mission going: `text` is that order. */
-  | { type: 'cleared'; text: string }
+  /** Nothing has happened for a while: the others come looking for the squad. */
+  | { type: 'hunt' }
   /** A hostile has come into the squad's view. */
   | { type: 'spotted'; unitId: number }
   | { type: 'fired'; unitId: number; mode: FireMode; weapon: WeaponId; reaction: boolean }
@@ -111,21 +111,12 @@ export function hostilesOf(mission: Mission): Unit[] {
 
 export const denied = (reason: string): GameEvent[] => [{ type: 'denied', reason }];
 
-/** Ends the mission if one side has nobody left on its feet. With the last of them down but their power source (or
- *  their control room) not found yet, it goes on instead, with nobody to fight, until it is: then it is won. */
+/** Ends the mission if one side has nobody left on its feet. */
 export function checkOutcome(battle: Battle): GameEvent[] {
   const { mission } = battle.game;
   if (mission.outcome) return [];
   if (squadOf(mission).every((u) => u.charmed)) mission.outcome = 'lost';
-  else if (hostilesOf(mission).length === 0) {
-    const open = mission.objectives.find((o) => o.id === 'core' && !o.done);
-    if (open) {
-      if (mission.cleared) return [];
-      mission.cleared = true;
-      return [{ type: 'cleared', text: open.text }];
-    }
-    mission.outcome = 'won';
-  }
+  else if (hostilesOf(mission).length === 0) mission.outcome = 'won';
   // whatever the end, those the squad took over are theirs again
   if (mission.outcome) freeCharmed(mission);
   return mission.outcome ? [{ type: 'ended', outcome: mission.outcome }] : [];
@@ -195,8 +186,6 @@ export function look(battle: Battle): GameEvent[] {
     if (at) objective.at = at;
     events.push({ type: 'objective', id: objective.id, text: objective.text, ...(at ? { at } : {}) });
   }
-  // the site searched once the fight is over: what was still to be found, found, ends it
-  if (mission.cleared) events.push(...checkOutcome(battle));
   return events;
 }
 
@@ -379,6 +368,25 @@ export function turnUnit(battle: Battle, unit: Unit, dir: Dir): GameEvent[] {
 export function faceCell(battle: Battle, unit: Unit, x: number, y: number): GameEvent[] {
   const dir = dirTowards(x - unit.x, y - unit.y);
   return dir === null ? [] : turnUnit(battle, unit, dir);
+}
+
+/** On watch until the next turn: time kept back for a snap shot, turned to the nearest hostile in view, and done for
+ *  the turn. */
+export function overwatch(battle: Battle, unit: Unit): GameEvent[] {
+  const { mission } = battle.game;
+  const cost = keepCost(unit, 'snap');
+  if (!Number.isFinite(cost)) return denied('No gun in hand for a snap shot');
+  if (unit.tu < cost) return denied('Not enough time units left for a snap shot');
+  const apart = (u: Unit): number => Math.max(Math.abs(u.x - unit.x), Math.abs(u.y - unit.y));
+  const threat = hostilesOf(mission).filter((u) => battle.spotted.has(u.id)).sort((a, b) => apart(a) - apart(b))[0];
+  const dir = threat ? dirTowards(threat.x - unit.x, threat.y - unit.y) : null;
+  // turning must not cost the shot it is for
+  const turn = dir !== null && dir !== unit.facing && unit.tu - turnSteps(unit.facing, dir) * COST.turn >= cost;
+  const events = turn ? turnUnit(battle, unit, dir) : [];
+  delete unit.holdFire;
+  unit.reserve = 'snap';
+  unit.done = true;
+  return events;
 }
 
 export function toggleKneel(battle: Battle, unit: Unit): GameEvent[] {

@@ -5,6 +5,7 @@
  * wounds and items on the ground) is brought up to date as it is read. */
 
 import type { Base, Campaign, Craft, FireMode, Item, Kit, Mission, SaveFile, Soldier, Unit, ViewState, World } from './types.ts';
+import { freeCharmed } from '../engine/actions.ts';
 import { AIR_WEAPONS, CRAFT } from '../engine/fleet.ts';
 import { itemById } from '../engine/tech.ts';
 import { FIRST_COLOURS } from '../engine/roster.ts';
@@ -50,6 +51,13 @@ export function deserialize(text: string | null): SaveFile | null {
     if (mission) {
       mission.level ??= 1;
       mission.kind ??= 'wreck';
+      // from when a site had to be searched after the last of them fell: that is the end of it now
+      const old = mission as typeof mission & { cleared?: boolean };
+      if (old.cleared) {
+        freeCharmed(mission);
+        mission.outcome ??= 'won';
+        delete old.cleared;
+      }
     }
     return { version: 5, savedAt: Number(file.savedAt) || 0, game: file.game, view: file.view ?? null, ...(file.name ? { name: String(file.name) } : {}) };
   } catch {
@@ -374,11 +382,13 @@ export interface Settings {
   /** Picking an operative from the roster, with Tab or by number: the view goes to them every time, or only when
    *  they are off the screen, so that what was being looked at stays in view. */
   centreOnPick: 'always' | 'off-screen';
+  /** A click on the ground moves the whole squad while no hostile is in view; Shift+click, one operative. */
+  squadMoves: boolean;
 }
 
 const SETTINGS_KEY = 'area-1207.settings';
 const DEFAULTS: Settings = {
-  sound: true, music: true, showReach: true, fireMode: 'snap', scrollSpeed: 3, shotSpeed: 4, squadSpeed: 4, hostileSpeed: 4, edgeScroll: 'off', centreOnPick: 'off-screen',
+  sound: true, music: true, showReach: true, fireMode: 'snap', scrollSpeed: 3, shotSpeed: 4, squadSpeed: 4, hostileSpeed: 4, edgeScroll: 'off', centreOnPick: 'off-screen', squadMoves: true,
 };
 
 export function loadSettings(): Settings {

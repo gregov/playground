@@ -28,6 +28,7 @@ function fresh(seed = 5): { campaign: Campaign; world: World; rng: Rng } {
   const campaign = newCampaign(seed);
   const world = campaign.world!;
   world.nextRaid = Infinity; // nothing comes unless a test sends it
+  world.bases[0]!.manual = ['shelves', 'labs', 'rota']; // the chores done by hand: stewards.test.ts has them seen to
   return { campaign, world, rng: bindRng(campaign) };
 }
 

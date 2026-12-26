@@ -28,7 +28,7 @@ const KEEP_NAMES: Record<'snap' | 'aimed' | 'auto', string> = { snap: 'snap', ai
 /** What the buttons do. The controller supplies these; some carry an argument (`data-arg`). */
 export type HudAction =
   | 'kneel' | 'turn' | 'door' | 'next' | 'done' | 'centre' | 'endTurn' | 'rise' | 'sink'
-  | 'snap' | 'aimed' | 'auto' | 'throw' | 'prime' | 'fuse' | 'reload' | 'strike' | 'use' | 'control' | 'hand' | 'reserve' | 'hold'
+  | 'snap' | 'aimed' | 'auto' | 'throw' | 'prime' | 'fuse' | 'reload' | 'strike' | 'use' | 'control' | 'hand' | 'reserve' | 'hold' | 'overwatch'
   | 'inventory' | 'inv' | 'map' | 'mapLevel' | 'contact' | 'objective' | 'allLevels'
   | 'dismiss' | 'finish' | 'closeReport' | 'resetTurn' | 'cardStep' | 'squadMode'
   | 'levelUp' | 'levelDown' | 'levelAuto' | 'zoomIn' | 'zoomOut'
@@ -111,6 +111,8 @@ export interface HudView {
   resetArmed: boolean;
   /** Walks are for the whole squad (the Squad button); and whether that can be, with no hostile in view. */
   squadMode: boolean;
+  /** Whether the selected operative has the time units, and the gun, to go on watch. */
+  canWatch: boolean;
   squadOk: boolean;
 }
 
@@ -268,7 +270,8 @@ const TEMPLATE = `
       <button class="btn" data-act="door" data-ref="door" title="The door beside the operative (O)"></button>
       <!-- the turn's own orders, at the bottom right -->
       <span class="ml-auto flex flex-wrap items-center gap-1">
-        <button class="btn" data-act="squadMode" data-ref="squadMode" title="Walks for the whole squad: the selected operative leads, the others follow, while no hostile is in view. Shift+click does the same for one walk">Squad</button>
+        <button class="btn" data-act="overwatch" data-ref="overwatch" title="On watch until the next turn: stay here, turn to the nearest hostile in view, and keep a snap shot ready for whatever moves (Shift+N)">Overwatch</button>
+        <button class="btn" data-act="squadMode" data-ref="squadMode" title="On: a click moves the whole squad while no hostile is in view, the selected operative first; Shift+click moves one. Off: the other way round">Squad</button>
         <button class="btn" data-act="done" data-ref="doneBtn" title="Done with this one for the turn: Tab passes it by until the next (N)">Done</button>
         <button class="btn" data-act="next" title="The next operative not marked done (Tab)">Next</button>
         <button class="btn" data-act="resetTurn" data-ref="resetTurn" title="Undo everything done this turn, and start it again: once a turn. Pressed twice, to be sure (Backspace)">Reset turn</button>
@@ -464,7 +467,7 @@ export class Hud {
     }
 
     const locked = view.busy || !selected;
-    for (const name of ['kneel', 'turnBtn', 'door', 'reserve', 'hold', 'doneBtn']) (this.ref(name) as HTMLButtonElement).disabled = locked;
+    for (const name of ['kneel', 'turnBtn', 'door', 'reserve', 'hold', 'overwatch', 'doneBtn']) (this.ref(name) as HTMLButtonElement).disabled = locked;
     if (selected?.kind === 'platform') (this.ref('kneel') as HTMLButtonElement).disabled = true;
     // and greyed out, what the time units left do not pay for: kneeling or standing up, a turn, a shot to keep time for
     if (selected && selected.tu < (selected.kneeling ? COST.stand : COST.kneel)) (this.ref('kneel') as HTMLButtonElement).disabled = true;
@@ -481,6 +484,7 @@ export class Hud {
     const reserve = selected?.reserve ?? 'none';
     this.ref('reserve').innerHTML = reserve === 'none' ? 'Keep: none' : `Keep: ${KEEP_NAMES[reserve]} ${view.keep}`;
     this.ref('reserve').setAttribute('aria-pressed', String(reserve !== 'none'));
+    if (!view.canWatch) (this.ref('overwatch') as HTMLButtonElement).disabled = true;
     this.ref('hold').setAttribute('aria-pressed', String(selected?.holdFire ?? false));
     this.ref('doneBtn').setAttribute('aria-pressed', String(selected?.done ?? false));
     const endTurn = this.ref('endTurn') as HTMLButtonElement;

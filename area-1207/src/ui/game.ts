@@ -6,7 +6,7 @@
 import type { BodyPart, Cell, Dir, Faction, FireMode, Item, ObjectiveId, Unit, ViewState } from '../state/types.ts';
 import { type Settings, saveSettings } from '../state/save.ts';
 import {
-  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, openBattle, planLift, planMove, reachOf, reserveOf,
+  type Battle, type GameEvent, type MovePlan, canKeep, doorNear, faceCell, keepCost, openBattle, overwatch, planLift, planMove, reachOf, reserveOf,
   selectedUnit, squadOf, toggleKneel, turnUnit, useDoor, whyNoWay,
 } from '../engine/actions.ts';
 import { endTurn } from '../engine/ai.ts';
@@ -144,7 +144,7 @@ export interface JournalEntry {
 /** Events too small to be worth an entry: a footstep, a turn on the spot, ground coming into view. */
 const UNRECORDED = new Set<GameEvent['type']>(['step', 'turn', 'revealed']);
 /** Events everyone knows of, seen or not. */
-const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted', 'cleared']);
+const ANNOUNCED = new Set<GameEvent['type']>(['side', 'newTurn', 'ended', 'objective', 'spotted', 'hunt']);
 
 export class Game {
   /** How the mission's place sounds, and where their power source is (a cell index, or -1): worked out on entering. */
@@ -226,8 +226,9 @@ export class Game {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private drag: { x: number; y: number; moved: boolean; button: number; touch: boolean } | null = null;
   /** A walk is for the whole squad: with Shift held at the click, or with the Squad button on (for a touch screen). */
-  private squadMode = false;
   private shiftHeld = false;
+  /** For a click made by a program: the whole squad or one operative, whatever the settings say. */
+  private whole: boolean | null = null;
   /** For a walk for the whole squad given by a program: who among the others goes. */
   private follows: ((unit: Unit) => boolean) | null = null;
   private pinch = 0;
@@ -350,10 +351,10 @@ export class Game {
       } else this.order((b, unit) => faceCell(b, unit, cell.x, cell.y));
       return;
     }
-    this.shiftHeld = squad;
+    this.whole = squad;
     this.follows = follows ?? null;
     this.clickOn(cell, unitAt(battle.game.mission.units, cell.x, cell.y, cell.z), false);
-    this.shiftHeld = false;
+    this.whole = null;
     this.follows = null;
   }
 
@@ -520,7 +521,8 @@ export class Game {
       over: mission.outcome !== null && this.script === null,
       canReset: this.canReset,
       resetArmed: this.resetArmed,
-      squadMode: this.squadMode,
+      squadMode: this.settings.squadMoves,
+      canWatch: selected !== undefined && keepCost(selected, 'snap') <= selected.tu,
       squadOk: !hostileInView(battle),
     });
     drawMinimap(this.hud.minimap, mission, battle.sight, this.camera.level);
@@ -827,7 +829,7 @@ export class Game {
     if (plan.affordable === plan.steps.length) {
       this.hoverOk = true;
       const following = hostileInView(battle) ? 0 : this.followers(selected).length;
-      const squad = following === 0 ? '' : this.squadMode ? ` The squad follows (${following}).` : ` Shift+click: the squad follows (${following}).`;
+      const squad = following === 0 ? '' : this.settings.squadMoves ? ` The squad follows (${following}). Shift+click: alone.` : ` Shift+click: the squad follows (${following}).`;
       this.hud.readout(`${where}: ${plan.total} TU to walk there, ${selected.tu - plan.total} left.${squad}${this.fromThere(battle, selected, plan, cell)}`, 'good');
     } else if (plan.affordable > 0) {
       this.hoverOk = true;
@@ -1553,15 +1555,13 @@ export class Game {
           break;
         case 'side':
           this.theirTurn = event.side !== 'squad';
-          // with every one of them down, their turn is only the clock going round
-          if (mission.cleared) break;
           this.sfx.hostileTurn();
           this.hud.banner('Hostile activity', 'bad');
           break;
-        case 'cleared':
-          this.sfx.objective();
-          this.hud.banner('The site is clear', 'good');
-          this.note(`The last of them is down. Still to do: ${event.text.toLowerCase()}. The mission ends when it is found; those knocked out stay down meanwhile.`, 'warn');
+        case 'hunt':
+          this.sfx.alarm();
+          this.hud.banner('They are coming', 'bad');
+          this.note('Nothing has happened for a while, and they have left their posts: they are coming for the squad.', 'warn');
           break;
         case 'newTurn': {
           this.theirTurn = false;
@@ -1801,8 +1801,9 @@ export class Game {
       }
       case 'squadMode':
         this.sfx.click();
-        this.squadMode = !this.squadMode;
-        this.hud.log(this.squadMode ? 'Walks are for the whole squad now, while no hostile is in view. Squad again for one at a time.' : 'Walks are for one operative again.');
+        this.settings.squadMoves = !this.settings.squadMoves;
+        saveSettings(this.settings);
+        this.hud.log(this.settings.squadMoves ? 'Walks are for the whole squad now, while no hostile is in view. Squad again for one at a time.' : 'Walks are for one operative again.');
         this.afterChange();
         return;
       case 'closeReport':
@@ -1995,6 +1996,11 @@ export class Game {
         this.hud.log(`${unit.name.split(' ').pop()} ${unit.holdFire ? 'holds fire: no shots of their own accord' : 'fires back again'}.`);
         this.afterChange();
         break;
+      case 'overwatch':
+        if (!unit) break;
+        this.order(overwatch);
+        if (unit.done) this.cycle(1);
+        break;
       case 'done':
         if (!unit) break;
         unit.done = !unit.done;
@@ -2125,7 +2131,9 @@ export class Game {
     if (this.pending === 'throw') this.toss(target);
     else if (this.aim) this.fire();
     else if (!this.armed) {
-      if (this.shiftHeld || this.squadMode) this.squadTo(target);
+      // the squad together while it is safe to; with a hostile in view a plain click is for one
+      const together = this.whole ?? (this.settings.squadMoves ? !this.shiftHeld && !hostileInView(battle) : this.shiftHeld);
+      if (together) this.squadTo(target);
       else this.walkTo(target);
     }
   }
@@ -2304,7 +2312,7 @@ export class Game {
       Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut',
       PageUp: 'levelUp', BracketRight: 'levelUp', PageDown: 'levelDown', BracketLeft: 'levelDown',
     };
-    const action = code === 'KeyG' && shift ? 'hold' : code === 'Backspace' ? 'resetTurn' : actions[code];
+    const action = code === 'KeyG' && shift ? 'hold' : code === 'KeyN' && shift ? 'overwatch' : code === 'Backspace' ? 'resetTurn' : actions[code];
     if (action) {
       this.act(action);
       return true;

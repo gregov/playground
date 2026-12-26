@@ -682,6 +682,7 @@ export class WorldHud {
     const project = projectById(id);
     if (!project) return;
     const opens = unlocks(world, id);
+    const next = here(world).research.filter((p) => p.scientists > 0).map((p) => projectById(p.id)!.name.toLowerCase()).join(', ');
     const list = [
       ...opens.projects.map((p) => `research: ${p.toLowerCase()}`),
       ...opens.items.map((i) => `the workshop: ${i.toLowerCase()}`),
@@ -693,7 +694,7 @@ export class WorldHud {
       <p class="m-0 text-amber">${project.name}</p>
       <p class="bevel-in m-0 p-3 normal-case leading-relaxed tracking-normal">${project.finding}</p>
       ${list.length ? `<p class="m-0 normal-case tracking-normal text-phos-dim">Now possible: ${list.join('; ')}.</p>` : ''}
-      <p class="m-0 normal-case tracking-normal text-phos-dim">The scientists who were on it are free for another project.</p>
+      <p class="m-0 normal-case tracking-normal text-phos-dim">${next ? `The scientists have gone on to: ${next}.` : 'The scientists who were on it are free for another project.'}</p>
       ${actions(`<button class="btn" data-act="base" title="Into the base, to put the next project in hand (B)">To the base</button>
         <button class="btn btn-go" data-act="closeDialog">Continue</button>`)}`, 'report');
   }

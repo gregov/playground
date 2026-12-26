@@ -256,10 +256,12 @@ test('the guide moves on as things are done, and only then', () => {
   followGuide(campaign, { screen: 'base' });
   assert.equal(campaign.guide, 'arm');
   world.craft[0]!.weapons[1] = 'sidewinder';
-  here(world).research.push({ id: 'beam', scientists: 4, progress: 0 });
-  world.ledger.purchases = 6;
   followGuide(campaign, { screen: 'base' });
-  assert.equal(campaign.guide, 'end', 'three steps done at once go by at once');
+  assert.equal(campaign.guide, 'research', 'the laboratories and the shelves see to themselves: these two are to be read');
+  guideButton(campaign);
+  assert.equal(campaign.guide, 'buy');
+  guideButton(campaign);
+  assert.equal(campaign.guide, 'end');
   guideButton(campaign);
   assert.equal(campaign.guide, null);
   assert.ok(Object.values(GUIDE).every((step) => step.done || step.button), 'every step has a way on');

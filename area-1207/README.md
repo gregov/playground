@@ -102,6 +102,7 @@ src/
     base.ts                a base: its grid, what can be built where, room, people, pay, upkeep and leases,
                            aircraft ordered and armed; new bases, and transfers between them
     tech.ts                research and manufacture, several at once; buying, deliveries and selling
+    stewards.ts            the chores each base sees to: restocking, keeping the scientists busy, standing down the wounded
     staff.ts               the scientists and engineers by name, kept in step with the numbers, and moved by name
     roster.ts              who goes out, with what kit, drawn from the stores; roles, colours; what they learn
     transports.ts          each transport's own squad and load (hold, platforms); the largest when none is named
@@ -153,6 +154,7 @@ tests/
   stock.test.ts            gear spoken for in kits, the hold and platforms; what is free; short kits
   squad.test.ts            roles, operatives' colours, and saves from before them
   staff.test.ts            scientists and engineers by name, through hiring, moving and transfers
+  stewards.test.ts         the chores a base sees to; hostiles who come looking, overwatch, saves from before
   tree.test.ts             the research tree, what a finding opens, the archive's figures
   dev.test.ts              the developer menu: every mission starts, every stage of a campaign is whole
   markdown.test.ts         the manual's renderer, and every link in the manual
@@ -263,7 +265,7 @@ reaches further than a spire.
 is done. The transport takes the squad there, as many of those picked in the base as it seats, with what
 they were given to carry; if nobody is picked, the fittest go. The mission that follows is played on the
 ground. Who comes back, hurt or not, is who is on the roster afterwards, and the wounded mend with time.
-A site that is secured gives up its alloy, the crew's dead and its power source, which has to be found first.
+A site that is secured gives up its alloy, the crew's dead and its power source.
 
 **As the months go by** the others send more, and more of them. From the third month the needle comes,
 thin and very fast and hard to hit, which no Kestrel can catch; from the fifth, the spire, huge, with a
@@ -327,6 +329,10 @@ the start, and two more once research allows. A new room has to join on to one
 that is there; it is paid for at once and is of use when it is finished, days later. A room that would
 cut another off from the lift cannot be taken down, nor one whose aircraft, people or gear would then
 have nowhere to go.
+
+**Chores.** Every hour each base orders what its kits, holds and fighters are short of (never below 200K in the
+bank), keeps its scientists on a project, and stands down the wounded while someone fit can take their seat.
+Each has a button, on the Workshop, Research and Squad tabs, that leaves it to the player (`Base.manual`).
 
 | Room | Cost | Days | A month | What it gives |
 | --- | --- | --- | --- | --- |
@@ -465,8 +471,8 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | Do this | To |
 | --- | --- |
 | Click an operative | select |
-| Click a tile | walk there; on a touch screen the first tap shows the route, the second walks it |
-| Shift+click a tile, or Squad then click | the whole squad goes there, while no hostile is in view: the selected operative first, then the others, nearest first, to free cells round where it stopped; anyone marked done stays |
+| Click a tile | the whole squad goes there while no hostile is in view, the selected operative first, then the others, nearest first, to free cells round where it stopped (anyone marked done stays); with one in view, the selected operative alone. On a touch screen the first tap shows the route, the second walks it |
+| Shift+click a tile | one operative walks there alone; with Squad turned off, the other way round |
 | Click a hostile | fire at it with the gun in the hand in use, with the kind of shot marked `›` |
 | The boxes along the bottom | a button for every order, with its price: a box for each hand, and one for each thing on the belt or in the pack with an order of its own (sidearm, grenade, medkit). An order for something on the belt takes it into a free hand first (both hands full, what one holds changes places with it, if it goes on the belt); one for the other hand makes it the hand in use |
 | Z, X, V | arm a snap shot, an aimed shot or a burst: the next click fires it, at a hostile or at any tile |
@@ -478,6 +484,7 @@ loaded the first time the archive is opened, with a link from each entry to its 
 | I, Card, or the portrait | the operative's card: how they stand against their best, wounds and what each spoils, armour by side, load; under it, hands, belt, pack and the ground underfoot, to move things between. ‹ › step through the squad |
 | G | Keep: how many time units walking leaves untouched, named on the button: none, a snap shot, an aimed shot or a burst |
 | Shift+G | Hold fire: no shots of the operative's own accord, in either turn, until pressed again |
+| Shift+N | Overwatch: stay here until the next turn, turned to the nearest hostile in view, with a snap shot kept ready; the next operative is picked |
 | Right click, or T then click | turn to face; right click also puts away whatever was armed |
 | Drag, arrows, WASD; the screen's edge | move the view (the edge only if the settings say so) |
 | Wheel, + and − | zoom |
@@ -660,7 +667,7 @@ everything on it: the dead, those knocked out, and all the gear lying about, the
 
 **The scorecard** counts what was done and what was lost: 15 for each skitter killed and 25 for each
 warder, twice that for one taken alive, 5 for each of their weapons brought back, 1 for each piece of
-their alloy, 50 for a power source, 8 for each townsperson saved, 250 for an outpost destroyed and 100
+their alloy, 50 for a power source (25 more if it was found before the end), 8 for each townsperson saved, 250 for an outpost destroyed and 100
 for a raid beaten off; 10 off for each townsperson killed, 20 for each operative lost (30 for an
 officer), 100 for the transport and 500 for the base. The total, in a word from *a disaster* to *excellent*, goes into the unit's score.
 
@@ -686,10 +693,9 @@ They differ in how much each of those weighs. What one of them sees, all of them
 past one of its own standing in the way of the shot, and a patrol keeps half its time units back to
 react with.
 
-The mission is won when the crew is neutralised and, if their craft still has its power source (or their
-outpost its control room), when it has been found; it is lost when the squad is. With the last of them down
-and that still to find, the mission goes on, with nobody to fight, until someone sees it: the log says what
-is left to do, those knocked out stay down, and one taken over with the psi lens stays the squad's.
+The mission is won when the crew is neutralised, and lost when the squad is. After two rounds with no contact,
+every hostile leaves its post and comes for the squad (`hunt` in `ai.ts`), so that nobody has to be searched for;
+not in a town where their outpost is hidden, before the alarm. Their power source comes home with the rest.
 Withdrawing is still open, and gives up all but the landing zone. Locating the wreck and getting someone
 inside count towards the score.
 

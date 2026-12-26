@@ -25,6 +25,7 @@ function fresh(seed = 5): { campaign: ReturnType<typeof newCampaign>; world: Wor
   const campaign = newCampaign(seed);
   const world = campaign.world!;
   world.nextRaid = Infinity;
+  world.bases[0]!.manual = ['shelves', 'labs', 'rota']; // the chores done by hand: stewards.test.ts has them seen to
   world.funds = 20_000;
   return { campaign, world, rng: bindRng(campaign) };
 }

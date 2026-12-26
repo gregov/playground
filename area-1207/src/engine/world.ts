@@ -16,9 +16,10 @@ import { distanceKm, offset, towards } from './geo.ts';
 import { recruit } from './mission.ts';
 import { freeColour, roomIn } from './roster.ts';
 import { isAboard, mainTransport } from './transports.ts';
-import { LAST_PROJECT, itemById, researchHour, workshopHour } from './tech.ts';
+import { GOODS, LAST_PROJECT, itemById, projectById, researchHour, workshopHour } from './tech.ts';
 import { levelOf } from './levels.ts';
 import { trainPsi } from './psi.ts';
+import { isAuto, restock, rotate, staffLabs } from './stewards.ts';
 import { atBase, baseById, craftAt, here } from './here.ts';
 
 /** The clock's settings: seconds of the game's time to one second of the player's. */
@@ -880,6 +881,24 @@ function hourAt(world: World, rng: Rng, events: WorldEvent[]): void {
   for (const item of workshopHour(world)) {
     if (itemById(item.id)?.craft) deliver(itemById(item.id)!.craft!);
     events.push({ type: 'made', item: item.id });
+  }
+  if (!world.outcome) seeToChores(world);
+}
+
+function seeToChores(world: World): void {
+  const base = here(world);
+  if (isAuto(base, 'labs')) {
+    const started = staffLabs(world);
+    if (started) note(world, `The laboratories have started on ${projectById(started)!.name.toLowerCase()}.`);
+  }
+  if (isAuto(base, 'rota')) {
+    for (const { resting, standIn, back } of rotate(world)) {
+      note(world, back ? `${resting.name} is fit again and has their seat back from ${standIn.name}.` : `${resting.name} is stood down to mend. ${standIn.name} stands in.`);
+    }
+  }
+  if (isAuto(base, 'shelves')) {
+    const ordered = Object.entries(restock(world));
+    if (ordered.length > 0) note(world, `Ordered for the shelves: ${ordered.map(([item, n]) => `${n > 1 ? `${n} x ` : ''}${GOODS[item]!.name.toLowerCase()}`).join(', ')}.`);
   }
 }
 
