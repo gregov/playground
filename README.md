@@ -4,7 +4,7 @@ Small games to play in the browser: **https://gregov.github.io/playground/**
 
 Each game has its own folder. Most are plain HTML, CSS and JavaScript and run as they are. `area-1207` and
 `team-spirit` are built with Vite: `npm ci && npm run build` in their folder writes their `dist/`, which the front
-page links to.
+page links to. `dist/` is not committed: the Pages run builds it.
 
 Every push to `main` publishes the site on GitHub Pages. [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
 tests and builds the Vite games, and [`.github/scripts/build-site.sh`](.github/scripts/build-site.sh) picks what

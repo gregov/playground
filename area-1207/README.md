@@ -39,9 +39,8 @@ browsers do not load script modules from `file://`.
 
 In the playground the folder is served as plain files, with no build step: the home page links to
 `dist/index.html`, and `index.html` here forwards to `dist/` when it finds it is not being run by Vite.
-So `dist/` is committed, and has to be rebuilt (`npm run build`) whenever the source changes. Do it last, on
-what goes to main, and leave it out of other branches: its file names change from build to
-build, so two branches would always clash. The
+`dist/` is not committed: the Pages run builds it afresh on every push to main. To play from a local copy of the
+playground, run `npm run build` here first. The
 "All games" buttons lead where `VITE_HOME_URL` in `.env.production` says; without it they are left out.
 
 Add `?seed=1207` to the address to get the same campaign, or the same skirmish, every time.

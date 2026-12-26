@@ -27,8 +27,8 @@ npm run preview   # serve dist/ locally
 
 The built game has to be served over http(s); browsers refuse to load its script modules from `file://`.
 
-In this repository the playground's home page links to `team-spirit/dist/index.html`, so rebuild and commit
-`dist/` after changing the game. The folder's own `index.html` is the source page, which a plain file server
+In this repository the playground's home page links to `team-spirit/dist/index.html`. `dist/` is not committed:
+the Pages run builds it afresh on every push to main; to play from a local copy, run `npm run build` here first. The folder's own `index.html` is the source page, which a plain file server
 cannot run; a few lines at its top notice that case and forward the visitor to `dist/`. The "All games" button on the title screen leads back there; its address
 is `VITE_HOME_URL` in `.env.production`. Remove that line to build the game for a site of its own.
 
